@@ -1,0 +1,180 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
+import { useRouter } from 'next/navigation'
+import { useSupabase } from '../providers/SupabaseProvider'
+import { useLanguage } from '../providers/LanguageProvider'
+import { GoogleAuthButton } from '../components/GoogleAuthButton'
+import { Header } from '../components/Header'
+import { ArrowLeft, Shield, Globe, Heart } from 'lucide-react'
+
+export default function LoginPage() {
+  const { user, loading } = useSupabase()
+  const { t } = useLanguage()
+  const router = useRouter()
+  const [isClient, setIsClient] = useState(false)
+
+  useEffect(() => {
+    setIsClient(true)
+  }, [])
+
+  useEffect(() => {
+    if (!loading && user) {
+      router.push('/')
+    }
+  }, [user, loading, router])
+
+  const handleGuestLogin = () => {
+    // ゲストログインの処理
+    localStorage.setItem('auth_method', 'guest')
+    localStorage.setItem('user_id', `guest_${Date.now()}`)
+    router.push('/')
+  }
+
+  if (!isClient || loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20 flex items-center justify-center">
+        <div className="animate-pulse space-y-4 text-center">
+          <div className="w-16 h-16 bg-primary/20 rounded-full mx-auto"></div>
+          <div className="h-4 bg-primary/20 rounded w-32 mx-auto"></div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20">
+      <Header />
+      
+      <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)] p-4">
+        <div className="w-full max-w-md">
+          {/* Back Button */}
+          <motion.button
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            onClick={() => router.back()}
+            className="flex items-center space-x-2 text-text/70 hover:text-text mb-6 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span className="text-sm">戻る</span>
+          </motion.button>
+
+          {/* Main Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="bg-white rounded-2xl shadow-xl p-8"
+          >
+            {/* Header */}
+            <div className="text-center mb-8">
+              <motion.div
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{ delay: 0.3, type: "spring", stiffness: 200 }}
+                className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-4"
+              >
+                <img src="/rabbit-stay.png" alt="TE・A・TE" className="w-10 h-10" />
+              </motion.div>
+              
+              <h1 className="text-2xl font-bold text-text mb-2">
+                TE・A・TEへようこそ
+              </h1>
+              <p className="text-text/70">
+                あなたの心に寄り添うパートナー
+              </p>
+            </div>
+
+            {/* Login Options */}
+            <div className="space-y-4">
+              {/* Google Login */}
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.4 }}
+              >
+                <GoogleAuthButton mode="signin" />
+              </motion.div>
+
+              {/* Divider */}
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-gray-300" />
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="px-2 bg-white text-gray-500">または</span>
+                </div>
+              </div>
+
+              {/* Guest Login */}
+              <motion.button
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.5 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={handleGuestLogin}
+                className="w-full flex items-center justify-center space-x-3 bg-gray-100 hover:bg-gray-200 rounded-lg px-6 py-3 transition-colors"
+              >
+                <Shield className="w-5 h-5 text-gray-600" />
+                <span className="text-gray-700 font-medium">ゲストとして続行</span>
+              </motion.button>
+            </div>
+
+            {/* Features */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6 }}
+              className="mt-8 pt-6 border-t border-gray-200"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center space-x-3 text-sm text-gray-600">
+                  <Shield className="w-4 h-4 text-green-500" />
+                  <span>データは安全に暗号化されて保存されます</span>
+                </div>
+                <div className="flex items-center space-x-3 text-sm text-gray-600">
+                  <Globe className="w-4 h-4 text-blue-500" />
+                  <span>9言語対応でグローバルにアクセス可能</span>
+                </div>
+                <div className="flex items-center space-x-3 text-sm text-gray-600">
+                  <Heart className="w-4 h-4 text-red-500" />
+                  <span>24/7 メンタルヘルスサポート</span>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Privacy Note */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.8 }}
+              className="mt-6 text-center"
+            >
+              <p className="text-xs text-gray-500">
+                ログインすることで、
+                <a href="/privacy" className="text-primary hover:underline">プライバシーポリシー</a>
+                と
+                <a href="/terms" className="text-primary hover:underline">利用規約</a>
+                に同意したものとみなされます。
+              </p>
+            </motion.div>
+          </motion.div>
+
+          {/* Additional Info */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.7 }}
+            className="mt-6 text-center"
+          >
+            <p className="text-sm text-text/60">
+              アカウントをお持ちでない場合、Googleログインで自動的にアカウントが作成されます
+            </p>
+          </motion.div>
+        </div>
+      </div>
+    </div>
+  )
+}

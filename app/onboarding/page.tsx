@@ -5,15 +5,15 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Globe, User, ArrowRight, Sparkles } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useLanguage } from '../providers/LanguageProvider'
-
-// import { createSupabaseClient } from '../../lib/supabase'
-
+import { useSupabase } from '../providers/SupabaseProvider'
+import { GoogleAuthButton } from '../components/GoogleAuthButton'
 
 type OnboardingStep = 'language' | 'auth' | 'video-animation' | 'animation' | 'rabbit-name' | 'user-name' | 'complete'
 
 export default function OnboardingPage() {
   const router = useRouter()
   const { language, setLanguage, t, getSupportedLanguages, translateText } = useLanguage()
+  const { user, loading } = useSupabase()
   
   const [step, setStep] = useState<OnboardingStep>('language')
   const [isClient, setIsClient] = useState(false)
@@ -27,7 +27,6 @@ export default function OnboardingPage() {
   const [videoLoading, setVideoLoading] = useState(true)
   const [videoError, setVideoError] = useState(false)
   const [translatedTexts, setTranslatedTexts] = useState<{[key: string]: string}>({
-    // 初期状態でのデフォルトテキスト（Hydrationエラーを防ぐため）
     'choose_language': 'Choose your language / 言語を選択してください',
     'lets_get_started': "Let's get started with your journey!",
     'supporting_mental_wellness': 'Supporting your mental wellness journey',
@@ -54,10 +53,22 @@ export default function OnboardingPage() {
     setIsClient(true)
   }, [])
 
+  // ユーザーの認証状態を監視
+  useEffect(() => {
+    if (!loading && user) {
+      // ログイン済みユーザーの場合、名前設定ステップに進む
+      const hasCompletedNames = localStorage.getItem('rabbitName') && localStorage.getItem('userName')
+      if (hasCompletedNames) {
+        router.push('/')
+      } else {
+        setStep('rabbit-name')
+      }
+    }
+  }, [user, loading, router])
+
   // 翻訳の初期化
   useEffect(() => {
     const initializeTranslations = async () => {
-      // クライアントサイドでのみ実行、かつ翻訳が未初期化の場合のみ
       if (!isClient || !language || translationsInitialized) return
       
       console.log('Initializing translations for language:', language)
@@ -102,17 +113,13 @@ export default function OnboardingPage() {
 
       const translations: {[key: string]: string} = {}
       
-      // 言語に応じてテキストを選択
       if (language === 'ja') {
-        // 日本語の場合
         for (const [key, text] of Object.entries(textsToTranslate)) {
           if (key.endsWith('_ja')) {
-            // 日本語テキストを使用
             const cleanKey = key.replace('_ja', '')
             translations[cleanKey] = text
             console.log(`Japanese text for ${cleanKey}:`, text)
           } else {
-            // 英語テキストは使用しない（日本語テキストがある場合）
             if (!textsToTranslate[`${key}_ja`]) {
               translations[key] = text
               console.log(`English text for ${key} (no Japanese version):`, text)
@@ -121,7 +128,6 @@ export default function OnboardingPage() {
         }
         setTranslatedTexts(prev => ({ ...prev, ...translations }))
       } else if (language === 'en') {
-        // 英語の場合
         for (const [key, text] of Object.entries(textsToTranslate)) {
           if (!key.endsWith('_ja')) {
             translations[key] = text
@@ -130,20 +136,17 @@ export default function OnboardingPage() {
         }
         setTranslatedTexts(prev => ({ ...prev, ...translations }))
       } else {
-        // その他の言語の場合（中国語、韓国語、スペイン語、フランス語、ドイツ語、ヒンディー語、アラビア語）
         setIsTranslating(true)
         
         try {
           for (const [key, text] of Object.entries(textsToTranslate)) {
             if (!key.endsWith('_ja')) {
               try {
-                // API翻訳を試みる
                 const translation = await translateText(text)
                 translations[key] = translation
                 console.log(`${language} translation for ${key}:`, translation)
               } catch (error) {
                 console.warn(`Translation failed for ${key}, using English:`, error)
-                // 翻訳失敗時は英語を使用
                 translations[key] = text
               }
             }
@@ -156,11 +159,9 @@ export default function OnboardingPage() {
         setTranslatedTexts(prev => ({ ...prev, ...translations }))
       }
       
-      // 翻訳の初期化が完了したことをログ出力
       console.log('Translation initialization completed for language:', language)
       console.log('Updated translations:', translations)
       
-      // 翻訳初期化完了フラグを設定
       setTranslationsInitialized(true)
     }
 
@@ -169,7 +170,6 @@ export default function OnboardingPage() {
     }
   }, [language, isClient, translationsInitialized])
 
-  // デバッグ用：現在のステップをログ出力
   useEffect(() => {
     if (isClient) {
       console.log('Current step:', step)
@@ -179,25 +179,22 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (!isClient) return
     
-    // 初期化処理を一度だけ実行
     if (!isInitialized) {
       setIsInitialized(true)
 
-    // 既存ユーザーかチェック
-    const hasCompletedOnboarding = localStorage.getItem('onboarding_completed')
+      const hasCompletedOnboarding = localStorage.getItem('onboarding_completed')
       const hasCompletedNames = localStorage.getItem('rabbitName') && localStorage.getItem('userName')
       
       if (hasCompletedOnboarding && hasCompletedNames) {
-      router.push('/')
-      return
-    }
+        router.push('/')
+        return
+      }
     }
   }, [isInitialized, router, isClient])
 
   const handleLanguageSelect = (lang: 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi' | 'ar') => {
     console.log('Language selected:', lang)
     setLanguage(lang)
-    // 翻訳をリセットして新しい言語で再初期化
     setTranslationsInitialized(false)
     setTranslatedTexts({
       'choose_language': 'Choose your language / 言語を選択してください',
@@ -224,52 +221,24 @@ export default function OnboardingPage() {
   const handleAuthSelect = async (method: 'google' | 'guest') => {
     setAuthMethod(method)
     
-    if (method === 'google') {
-      // 一時的にGoogle認証を無効化
-      console.log('Google authentication is temporarily disabled')
-      alert('Google認証は一時的に無効化されています。ゲストログインをご利用ください。')
-      return
-      
-      // try {
-      //   const supabase = createSupabaseClient()
-      //   const { data, error } = await supabase.auth.signInWithOAuth({
-      //     provider: 'google',
-      //     options: {
-      //       redirectTo: 'http://localhost:3001/auth/callback'
-      //     }
-      //   })
-
-      //   if (error) {
-      //     console.error('Google auth error:', error)
-      //     return
-      //   }
-
-      //   // リダイレクトされるので、ここには到達しない
-      // } catch (error) {
-      //   console.error('Google auth error:', error)
-      // }
-    } else {
-      // ゲストログインの処理
+    if (method === 'guest') {
       localStorage.setItem('auth_method', 'guest')
       localStorage.setItem('user_id', `guest_${Date.now()}`)
       
-      // 名前設定が完了しているかチェック
       const hasCompletedNames = localStorage.getItem('rabbitName') && localStorage.getItem('userName')
       console.log('hasCompletedNames:', hasCompletedNames)
       
       if (hasCompletedNames) {
-        // 名前設定が完了している場合は、アニメーションステップに直接進む
         console.log('Names completed, going to animation step')
         setStep('animation')
       } else {
-        // 名前設定が未完了の場合はビデオアニメーションを再生
         console.log('Names not completed, showing video animation step')
-        // ビデオの状態をリセット
         setVideoLoading(true)
         setVideoError(false)
         setStep('video-animation')
       }
     }
+    // Google認証の場合は、GoogleAuthButtonコンポーネントが処理する
   }
 
   const handleVideoComplete = () => {
@@ -314,7 +283,6 @@ export default function OnboardingPage() {
   const handleUserNameSubmit = () => {
     if (userName.trim()) {
       localStorage.setItem('userName', userName.trim())
-      // 名前設定完了時にビデオを見たことを記録
       localStorage.setItem('has_seen_intro_video', 'true')
       localStorage.setItem('onboarding_completed', 'true')
       setStep('complete')
@@ -325,7 +293,6 @@ export default function OnboardingPage() {
     }
   }
 
-  // クライアントサイドでのみレンダリング
   if (!isClient) {
     return (
       <div style={{
@@ -489,7 +456,7 @@ export default function OnboardingPage() {
                 ) : (
                   translatedTexts['lets_get_started'] || "Let's get started with your journey!"
                 )}
-        </h1>
+              </h1>
               <p style={{ 
                 fontSize: '14px',
                 color: '#3a4664',
@@ -500,31 +467,24 @@ export default function OnboardingPage() {
                 {isTranslating ? 'Please wait while we translate the content...' : (
                   translatedTexts['supporting_mental_wellness'] || 'Supporting your mental wellness journey'
                 )}
-        </p>
-      </div>
+              </p>
+            </div>
 
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <button
-          onClick={() => handleAuthSelect('google')}
-                style={{ 
-                  width: '100%',
-                  padding: '0',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer'
-                }}
-              >
-                <img
-                  src="/web_neutral_rd_ctn@2x.png"
-                  alt="Googleでログイン"
-                  style={{ 
-                    width: '100%',
-                    maxWidth: '320px',
-                    margin: '0 auto',
-                    display: 'block'
-                  }}
-                />
-              </button>
+              <GoogleAuthButton 
+                mode="signin" 
+                redirectTo="/"
+                className="w-full"
+              />
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-gray-300" />
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="px-2 bg-white text-gray-500">または</span>
+                </div>
+              </div>
 
               <button
                 onClick={() => handleAuthSelect('guest')}
@@ -618,7 +578,6 @@ export default function OnboardingPage() {
                 onClick={() => {
                   setVideoError(false)
                   setVideoLoading(true)
-                  // ビデオを再読み込み
                   const video = document.querySelector('video') as HTMLVideoElement
                   if (video) {
                     video.load()
@@ -687,7 +646,6 @@ export default function OnboardingPage() {
             </p>
           </video>
 
-          {/* ミュートボタン */}
           <button
             onClick={toggleMute}
             style={{
@@ -725,56 +683,55 @@ export default function OnboardingPage() {
           padding: '2rem 1.5rem',
           textAlign: 'center'
         }}>
-      <motion.div
-        initial={{ scale: 0, rotate: -180 }}
-        animate={{ scale: 1, rotate: 0 }}
-        transition={{ duration: 1, ease: "easeOut" }}
-        className="relative"
-            style={{ marginBottom: '2rem' }}
-      >
-        <div className="w-32 h-32 mx-auto relative">
           <motion.div
-            className="absolute inset-0 bg-gradient-to-br from-primary/30 to-secondary/30 rounded-full"
-            animate={{ 
-              scale: [1, 1.2, 1],
-              opacity: [0.5, 0.8, 0.5]
-            }}
-            transition={{ 
-              duration: 2,
-              repeat: Infinity,
-              ease: "easeInOut"
-            }}
-          />
+            initial={{ scale: 0, rotate: -180 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ duration: 1, ease: "easeOut" }}
+            className="relative"
+            style={{ marginBottom: '2rem' }}
+          >
+            <div className="w-32 h-32 mx-auto relative">
+              <motion.div
+                className="absolute inset-0 bg-gradient-to-br from-primary/30 to-secondary/30 rounded-full"
+                animate={{ 
+                  scale: [1, 1.2, 1],
+                  opacity: [0.5, 0.8, 0.5]
+                }}
+                transition={{ 
+                  duration: 2,
+                  repeat: Infinity,
+                  ease: "easeInOut"
+                }}
+              />
               <img
                 src="/rabbit-stay.png"
                 alt="Rabbit"
                 className="relative z-10 w-20 h-20"
-          />
-        </div>
+              />
+            </div>
 
-        {/* Sparkles */}
-        {[...Array(8)].map((_, i) => (
-          <motion.div
-            key={i}
-            className="absolute w-2 h-2 bg-yellow-400 rounded-full"
-            style={{
-              left: '50%',
-              top: '50%',
-              transformOrigin: `0 ${60 + i * 10}px`,
-              transform: `rotate(${i * 45}deg) translateY(-${60 + i * 10}px)`
-            }}
-            animate={{
-              opacity: [0, 1, 0],
-              scale: [0, 1, 0]
-            }}
-            transition={{
-              duration: 2,
-              repeat: Infinity,
-              delay: i * 0.2
-            }}
-          />
-        ))}
-      </motion.div>
+            {[...Array(8)].map((_, i) => (
+              <motion.div
+                key={i}
+                className="absolute w-2 h-2 bg-yellow-400 rounded-full"
+                style={{
+                  left: '50%',
+                  top: '50%',
+                  transformOrigin: `0 ${60 + i * 10}px`,
+                  transform: `rotate(${i * 45}deg) translateY(-${60 + i * 10}px)`
+                }}
+                animate={{
+                  opacity: [0, 1, 0],
+                  scale: [0, 1, 0]
+                }}
+                transition={{
+                  duration: 2,
+                  repeat: Infinity,
+                  delay: i * 0.2
+                }}
+              />
+            ))}
+          </motion.div>
 
           <div className="space-y-4 text-center">
             <h1 style={{
@@ -786,7 +743,7 @@ export default function OnboardingPage() {
               whiteSpace: 'pre-line'
             }}>
               {translatedTexts['welcome_message'] || 'Welcome to your mental wellness journey!'}
-        </h1>
+            </h1>
             <p style={{
               fontSize: '14px',
               color: '#3a4664',
@@ -795,48 +752,47 @@ export default function OnboardingPage() {
               whiteSpace: 'pre-line'
             }}>
               {translatedTexts['welcome_sub_message'] || 'I hope that you will find this journey helpful.'}
-        </p>
+            </p>
           </div>
 
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 2 }}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 2 }}
             className="space-y-2 mt-6"
-      >
-        <div className="flex justify-center space-x-1">
-          {[...Array(3)].map((_, i) => (
-            <motion.div
-              key={i}
-              className="w-2 h-2 bg-primary rounded-full"
-              animate={{ 
-                opacity: [0.3, 1, 0.3],
-                scale: [1, 1.2, 1]
-              }}
-              transition={{ 
-                duration: 1.5,
-                repeat: Infinity,
-                delay: i * 0.3
-              }}
-            />
-          ))}
-        </div>
+          >
+            <div className="flex justify-center space-x-1">
+              {[...Array(3)].map((_, i) => (
+                <motion.div
+                  key={i}
+                  className="w-2 h-2 bg-primary rounded-full"
+                  animate={{ 
+                    opacity: [0.3, 1, 0.3],
+                    scale: [1, 1.2, 1]
+                  }}
+                  transition={{ 
+                    duration: 1.5,
+                    repeat: Infinity,
+                    delay: i * 0.3
+                  }}
+                />
+              ))}
+            </div>
             <p style={{
               fontSize: '14px',
               color: '#3a4664',
               opacity: 0.8
             }}>
               {translatedTexts['setup_complete'] || 'Setup Complete!'}
-        </p>
-      </motion.div>
+            </p>
+          </motion.div>
 
-      {/* Auto-advance after animation */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 4 }}
-        onAnimationComplete={handleAnimationComplete}
-      />
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 4 }}
+            onAnimationComplete={handleAnimationComplete}
+          />
         </div>
       </div>
     </div>
@@ -862,7 +818,7 @@ export default function OnboardingPage() {
             whiteSpace: 'pre-line'
           }}>
             {translatedTexts['enter_rabbit_name'] || 'What would you like to name this friend?'}
-        </h1>
+          </h1>
           
           <p style={{
             fontSize: '14px',
@@ -873,12 +829,12 @@ export default function OnboardingPage() {
             lineHeight: '1.6'
           }}>
             {translatedTexts['rabbit_intro'] || 'Meet your friend who will guide you through this journey.'}
-        </p>
+          </p>
 
           <div className="mb-3">
-        <input
-          type="text"
-          value={rabbitName}
+            <input
+              type="text"
+              value={rabbitName}
               onChange={handleRabbitNameChange}
               placeholder={translatedTexts['rabbit_name_placeholder'] || 'Enter a name'}
               style={{
@@ -898,8 +854,8 @@ export default function OnboardingPage() {
 
           <div style={{ width: '100%', marginBottom: '8px' }}>
             <button
-          onClick={handleRabbitNameSubmit}
-          disabled={!rabbitName.trim()}
+              onClick={handleRabbitNameSubmit}
+              disabled={!rabbitName.trim()}
               style={{
                 width: '100%',
                 height: '44px',
@@ -929,7 +885,7 @@ export default function OnboardingPage() {
                 <ArrowRight size={18} color="white" />
               </div>
             </button>
-      </div>
+          </div>
 
           <p style={{
             fontSize: '12px',
@@ -964,7 +920,7 @@ export default function OnboardingPage() {
             whiteSpace: 'pre-line'
           }}>
             {translatedTexts['enter_your_name'] || 'What should we call you?'}
-        </h1>
+          </h1>
           
           <p style={{
             fontSize: '14px',
@@ -975,12 +931,12 @@ export default function OnboardingPage() {
             lineHeight: '1.6'
           }}>
             {translatedTexts['rabbit_intro'] || 'Meet your companion who will guide you through this journey.'}
-        </p>
+          </p>
 
           <div className="mb-3">
-        <input
-          type="text"
-          value={userName}
+            <input
+              type="text"
+              value={userName}
               onChange={handleUserNameChange}
               placeholder={translatedTexts['your_name_placeholder'] || 'Enter your name (max 30 characters)'}
               style={{
@@ -1000,8 +956,8 @@ export default function OnboardingPage() {
 
           <div style={{ width: '100%', marginBottom: '8px' }}>
             <button
-          onClick={handleUserNameSubmit}
-          disabled={!userName.trim()}
+              onClick={handleUserNameSubmit}
+              disabled={!userName.trim()}
               style={{
                 width: '100%',
                 height: '44px',
@@ -1031,7 +987,7 @@ export default function OnboardingPage() {
                 <ArrowRight size={18} color="white" />
               </div>
             </button>
-      </div>
+          </div>
 
           <p style={{
             fontSize: '12px',
@@ -1057,16 +1013,16 @@ export default function OnboardingPage() {
           padding: '2rem 1.5rem',
           textAlign: 'center'
         }}>
-      <motion.div
-        animate={{ 
-          rotate: [0, 5, -5, 0],
-          scale: [1, 1.1, 1]
-        }}
-        transition={{ 
-          duration: 2,
-          repeat: Infinity,
-          ease: "easeInOut"
-        }}
+          <motion.div
+            animate={{ 
+              rotate: [0, 5, -5, 0],
+              scale: [1, 1.1, 1]
+            }}
+            transition={{ 
+              duration: 2,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
             className="relative"
             style={{ marginBottom: '2rem' }}
           >
@@ -1090,7 +1046,6 @@ export default function OnboardingPage() {
               />
             </div>
 
-            {/* Sparkles */}
             {[...Array(8)].map((_, i) => (
               <motion.div
                 key={i}
@@ -1112,7 +1067,7 @@ export default function OnboardingPage() {
                 }}
               />
             ))}
-      </motion.div>
+          </motion.div>
 
           <div className="space-y-4 text-center">
             <h1 style={{
@@ -1124,7 +1079,7 @@ export default function OnboardingPage() {
               whiteSpace: 'pre-line'
             }}>
               {translatedTexts['setup_complete'] || 'Setup Complete!'}
-        </h1>
+            </h1>
             <p style={{
               fontSize: '14px',
               color: '#3a4664',
@@ -1133,16 +1088,16 @@ export default function OnboardingPage() {
               whiteSpace: 'pre-line'
             }}>
               {translatedTexts['redirecting'] || 'Redirecting to your dashboard...'}
-        </p>
-      </div>
+            </p>
+          </div>
 
-      <motion.div
-        animate={{ opacity: [0.5, 1, 0.5] }}
-        transition={{ duration: 2, repeat: Infinity }}
+          <motion.div
+            animate={{ opacity: [0.5, 1, 0.5] }}
+            transition={{ duration: 2, repeat: Infinity }}
             className="flex justify-center mt-6"
-      >
-        <Sparkles className="w-8 h-8 text-yellow-400" />
-      </motion.div>
+          >
+            <Sparkles className="w-8 h-8 text-yellow-400" />
+          </motion.div>
         </div>
       </div>
     </div>
@@ -1215,7 +1170,7 @@ export default function OnboardingPage() {
             </div>
           )}
         </motion.div>
-        </AnimatePresence>
+      </AnimatePresence>
     </div>
   )
 }

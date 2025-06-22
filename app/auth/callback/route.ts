@@ -5,12 +5,50 @@ import { NextResponse } from 'next/server'
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
   const code = requestUrl.searchParams.get('code')
+  const redirectTo = requestUrl.searchParams.get('redirect') || '/'
 
   if (code) {
-    const supabase = createRouteHandlerClient({ cookies })
-    await supabase.auth.exchangeCodeForSession(code)
+    const cookieStore = await cookies()
+    const supabase = createRouteHandlerClient({ cookies: () => cookieStore })
+    
+    try {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+      
+      if (error) {
+        console.error('Auth callback error:', error)
+        return NextResponse.redirect(new URL('/login?error=auth_failed', requestUrl.origin))
+      }
+
+      if (data.user) {
+        // ユーザー設定の初期化
+        const { error: settingsError } = await supabase
+          .from('user_settings')
+          .upsert({
+            user_id: data.user.id,
+            settings: {
+              language: 'ja',
+              notifications: true,
+              bedtime: '22:00'
+            }
+          }, {
+            onConflict: 'user_id'
+          })
+
+        if (settingsError) {
+          console.error('Error initializing user settings:', settingsError)
+        }
+      }
+
+      // リダイレクト先URLを検証
+      const validRedirectUrl = redirectTo.startsWith('/') ? redirectTo : '/'
+      return NextResponse.redirect(new URL(validRedirectUrl, requestUrl.origin))
+      
+    } catch (error) {
+      console.error('Auth callback error:', error)
+      return NextResponse.redirect(new URL('/login?error=auth_failed', requestUrl.origin))
+    }
   }
 
-  // URL to redirect to after sign in process completes
+  // コードがない場合はホームにリダイレクト
   return NextResponse.redirect(new URL('/', requestUrl.origin))
-} 
+}

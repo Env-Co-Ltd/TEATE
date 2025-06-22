@@ -6,7 +6,8 @@ import { useLanguage } from '../providers/LanguageProvider'
 import { useSupabase } from '../providers/SupabaseProvider'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Settings, Globe, User, ChevronDown } from 'lucide-react'
+import { Settings, Globe, ChevronDown } from 'lucide-react'
+import { UserMenu } from './UserMenu'
 import type { Language } from '../providers/LanguageProvider'
 
 export function Header() {
@@ -15,7 +16,7 @@ export function Header() {
   const [isLanguageDropdownOpen, setIsLanguageDropdownOpen] = useState(false)
 
   const languages = [
-    { code: 'ja', label: '日本語', native: '日本語' },
+    { code: 'ja', label: 'Japanese', native: '日本語' },
     { code: 'en', label: 'English', native: 'English' },
     { code: 'zh', label: '中文', native: '中文' },
     { code: 'ko', label: '한국어', native: '한국어' },
@@ -87,13 +88,8 @@ export function Header() {
           </span>
         </Link>
 
-        {/* Profile/Login */}
-        <Link href={user ? '/profile' : '/login'} className="flex items-center text-white p-2 rounded-md hover:bg-black/20 transition-colors">
-          <User className="w-4 h-4" strokeWidth={1.5} />
-          <span className="ml-1.5 text-xs">
-            {user ? (user.email?.split('@')[0] || 'User') : (t('header.guest'))}
-          </span>
-        </Link>
+        {/* User Menu */}
+        <UserMenu />
       </div>
     </header>
   )

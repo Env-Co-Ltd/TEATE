@@ -87,6 +87,38 @@ export type Database = {
           created_at?: string
         }
       }
+      panic_attack_logs: {
+        Row: {
+          id: string
+          user_id: string
+          had_attack: boolean
+          attack_strength: number | null
+          took_medication: boolean | null
+          recovery_time: number | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          had_attack: boolean
+          attack_strength?: number | null
+          took_medication?: boolean | null
+          recovery_time?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          had_attack?: boolean
+          attack_strength?: number | null
+          took_medication?: boolean | null
+          recovery_time?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+      }
       user_settings: {
         Row: {
           id: string

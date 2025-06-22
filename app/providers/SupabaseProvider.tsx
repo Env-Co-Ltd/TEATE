@@ -28,6 +28,7 @@ export const useSupabase = () => {
 export function SupabaseProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  
   const supabase = createBrowserClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -36,10 +37,15 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const getUser = async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser()
-        setUser(user)
+        const { data: { user }, error } = await supabase.auth.getUser()
+        if (error) {
+          console.error('Auth error:', error)
+          setUser(null)
+        } else {
+          setUser(user)
+        }
       } catch (error) {
-        console.log('Auth error:', error)
+        console.error('Auth error:', error)
         setUser(null)
       } finally {
         setLoading(false)
@@ -50,7 +56,38 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        setUser(session?.user ?? null)
+        console.log('Auth state changed:', event, session?.user?.email)
+        
+        if (event === 'SIGNED_IN' && session?.user) {
+          setUser(session.user)
+          
+          // ユーザー設定の初期化
+          try {
+            const { error } = await supabase
+              .from('user_settings')
+              .upsert({
+                user_id: session.user.id,
+                settings: {
+                  language: 'ja',
+                  notifications: true,
+                  bedtime: '22:00'
+                }
+              }, {
+                onConflict: 'user_id'
+              })
+            
+            if (error) {
+              console.error('Error initializing user settings:', error)
+            }
+          } catch (error) {
+            console.error('Error initializing user settings:', error)
+          }
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null)
+        } else {
+          setUser(session?.user ?? null)
+        }
+        
         setLoading(false)
       }
     )
