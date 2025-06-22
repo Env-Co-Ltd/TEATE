@@ -1,6 +1,7 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect } from 'react'
+import { createClient } from '@supabase/supabase-js'
 
 // サポートする言語の定義
 export type Language = 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi' | 'ar'
@@ -1736,3 +1737,13 @@ export function useLanguage() {
   }
   return context
 }
+
+// Supabaseクライアントのセッションを確認
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+)
+
+// ユーザー情報を確認
+const { data: { user } } = await supabase.auth.getUser()
+console.log('Current user:', user)

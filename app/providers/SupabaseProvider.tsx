@@ -88,6 +88,7 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
             if (error && !error.message.includes('Auth session missing')) {
               console.error('Auth error:', error)
             }
+            console.log('Initial user state:', user)
             setUser(user)
           } catch (authError) {
             console.warn('Auth initialization failed:', authError)
@@ -240,7 +241,18 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
       async (event, session) => {
         console.log('Auth state changed:', event, session?.user?.email)
         
-        if (event === 'SIGNED_IN' && session?.user) {
+        if (event === 'INITIAL_SESSION') {
+          // 初期セッションの処理
+          if (session?.user) {
+            console.log('Initial session found:', session.user.email)
+            setUser(session.user)
+            syncLocalData(session.user.id);
+          } else {
+            console.log('No initial session found')
+            setUser(null)
+          }
+        } else if (event === 'SIGNED_IN' && session?.user) {
+          console.log('User signed in:', session.user.email)
           setUser(session.user)
           syncLocalData(session.user.id);
           
@@ -266,17 +278,19 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
             console.error('Error initializing user settings:', error)
           }
         } else if (event === 'SIGNED_OUT') {
+          console.log('User signed out')
           setUser(null)
-        } else {
-          setUser(session?.user ?? null)
+        } else if (event === 'TOKEN_REFRESHED') {
+          console.log('Token refreshed')
+          if (session?.user) {
+            setUser(session.user)
+          }
         }
-        
-        setLoading(false)
       }
     )
 
     return () => subscription.unsubscribe()
-  }, [isConnected, supabase, supabaseUrl, supabaseKey, user])
+  }, [isConnected, supabaseUrl, supabaseKey, user])
 
   return (
     <SupabaseContext.Provider value={{ supabase, user, loading, isConnected }}>

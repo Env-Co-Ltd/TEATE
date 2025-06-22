@@ -32,6 +32,15 @@ export async function GET(request: Request) {
   }
 
   try {
+    // 環境変数の確認
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    
+    if (!supabaseUrl || !supabaseKey) {
+      console.error('Missing Supabase environment variables');
+      return NextResponse.redirect(new URL('/login?error=config_error&message=サーバー設定エラーが発生しました', requestUrl.origin));
+    }
+
     // Supabaseクライアントを初期化
     const supabase = createRouteHandlerClient({ 
       cookies: () => cookies() 
@@ -61,6 +70,13 @@ export async function GET(request: Request) {
     }
     
     console.log('Session exchanged successfully. User:', data.user?.id);
+    console.log('Session details:', {
+      user: data.user?.email,
+      userId: data.user?.id,
+      sessionExists: !!data.session,
+      accessToken: data.session?.access_token ? 'present' : 'missing',
+      refreshToken: data.session?.refresh_token ? 'present' : 'missing'
+    });
 
     // ユーザー設定の初期化
     if (data.user) {
