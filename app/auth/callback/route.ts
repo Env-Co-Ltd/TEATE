@@ -21,20 +21,24 @@ export async function GET(request: Request) {
 
       if (data.user) {
         // ユーザー設定の初期化
-        const { error: settingsError } = await supabase
-          .from('user_settings')
-          .upsert({
-            user_id: data.user.id,
-            settings: {
-              language: 'ja',
-              notifications: true,
-              bedtime: '22:00'
-            }
-          }, {
-            onConflict: 'user_id'
-          })
+        try {
+          const { error: settingsError } = await supabase
+            .from('user_settings')
+            .upsert({
+              user_id: data.user.id,
+              settings: {
+                language: 'ja',
+                notifications: true,
+                bedtime: '22:00'
+              }
+            }, {
+              onConflict: 'user_id'
+            })
 
-        if (settingsError) {
+          if (settingsError) {
+            console.error('Error initializing user settings:', settingsError)
+          }
+        } catch (settingsError) {
           console.error('Error initializing user settings:', settingsError)
         }
       }

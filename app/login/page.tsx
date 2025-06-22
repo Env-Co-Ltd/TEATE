@@ -10,7 +10,7 @@ import { Header } from '../components/Header'
 import { ArrowLeft, Shield, Globe, Heart } from 'lucide-react'
 
 export default function LoginPage() {
-  const { user, loading } = useSupabase()
+  const { user, loading, isConnected } = useSupabase()
   const { t } = useLanguage()
   const router = useRouter()
   const [isClient, setIsClient] = useState(false)
@@ -88,38 +88,59 @@ export default function LoginPage() {
 
             {/* Login Options */}
             <div className="space-y-4">
-              {/* Google Login */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4 }}
-              >
-                <GoogleAuthButton mode="signin" />
-              </motion.div>
+              {/* Google Login - Supabase接続時のみ表示 */}
+              {isConnected && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.4 }}
+                >
+                  <GoogleAuthButton mode="signin" />
+                </motion.div>
+              )}
 
-              {/* Divider */}
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-300" />
+              {/* Divider - Supabase接続時のみ表示 */}
+              {isConnected && (
+                <div className="relative">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-gray-300" />
+                  </div>
+                  <div className="relative flex justify-center text-sm">
+                    <span className="px-2 bg-white text-gray-500">または</span>
+                  </div>
                 </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white text-gray-500">または</span>
-                </div>
-              </div>
+              )}
 
               {/* Guest Login */}
               <motion.button
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 }}
+                transition={{ delay: isConnected ? 0.5 : 0.4 }}
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={handleGuestLogin}
                 className="w-full flex items-center justify-center space-x-3 bg-gray-100 hover:bg-gray-200 rounded-lg px-6 py-3 transition-colors"
               >
                 <Shield className="w-5 h-5 text-gray-600" />
-                <span className="text-gray-700 font-medium">ゲストとして続行</span>
+                <span className="text-gray-700 font-medium">
+                  {isConnected ? 'ゲストとして続行' : 'アプリを開始'}
+                </span>
               </motion.button>
+
+              {/* Offline Notice */}
+              {!isConnected && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.5 }}
+                  className="p-3 bg-orange-50 border border-orange-200 rounded-lg"
+                >
+                  <p className="text-sm text-orange-700 text-center">
+                    現在オフラインモードで動作しています。<br />
+                    すべての基本機能をご利用いただけます。
+                  </p>
+                </motion.div>
+              )}
             </div>
 
             {/* Features */}
@@ -170,7 +191,10 @@ export default function LoginPage() {
             className="mt-6 text-center"
           >
             <p className="text-sm text-text/60">
-              アカウントをお持ちでない場合、Googleログインで自動的にアカウントが作成されます
+              {isConnected 
+                ? 'アカウントをお持ちでない場合、Googleログインで自動的にアカウントが作成されます'
+                : 'オフラインモードでは、データはデバイスにローカル保存されます'
+              }
             </p>
           </motion.div>
         </div>

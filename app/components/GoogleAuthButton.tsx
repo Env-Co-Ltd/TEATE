@@ -16,12 +16,17 @@ export function GoogleAuthButton({
   redirectTo = '/',
   className = ''
 }: GoogleAuthButtonProps) {
-  const { supabase } = useSupabase()
+  const { supabase, isConnected } = useSupabase()
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
   const handleGoogleAuth = async () => {
+    if (!isConnected) {
+      setError('Supabaseに接続できません。オフラインモードでご利用ください。')
+      return
+    }
+
     try {
       setIsLoading(true)
       setError(null)
@@ -48,6 +53,11 @@ export function GoogleAuthButton({
     } finally {
       setIsLoading(false)
     }
+  }
+
+  // オフラインモードの場合は表示しない
+  if (!isConnected) {
+    return null
   }
 
   return (

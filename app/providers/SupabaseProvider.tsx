@@ -47,8 +47,7 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
           process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://placeholder.supabase.co') {
         console.log('Supabase not configured, running in offline mode')
         setIsConnected(false)
-        setLoading(false)
-        return
+        return false
       }
 
       // 簡単な接続テスト
@@ -60,13 +59,16 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
       if (!error) {
         setIsConnected(true)
         console.log('Supabase connection successful')
+        return true
       } else {
         console.warn('Supabase connection failed:', error.message)
         setIsConnected(false)
+        return false
       }
     } catch (error) {
       console.warn('Supabase connection test failed:', error)
       setIsConnected(false)
+      return false
     }
   }
 
@@ -74,10 +76,10 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
     const initializeAuth = async () => {
       try {
         // 接続テストを実行
-        await testConnection()
+        const connected = await testConnection()
 
-        // 接続が成功した場合のみ認証を試行
-        if (isConnected) {
+        if (connected) {
+          // 接続が成功した場合のみ認証を試行
           const { data: { user }, error } = await supabase.auth.getUser()
           if (error && !error.message.includes('Auth session missing')) {
             console.error('Auth error:', error)
@@ -93,57 +95,52 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
     }
 
     initializeAuth()
+  }, [])
 
+  useEffect(() => {
     // 接続が成功した場合のみ認証状態の監視を設定
-    let subscription: any = null
-    
-    if (isConnected) {
-      const { data } = supabase.auth.onAuthStateChange(
-        async (event, session) => {
-          console.log('Auth state changed:', event, session?.user?.email)
+    if (!isConnected) return
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        console.log('Auth state changed:', event, session?.user?.email)
+        
+        if (event === 'SIGNED_IN' && session?.user) {
+          setUser(session.user)
           
-          if (event === 'SIGNED_IN' && session?.user) {
-            setUser(session.user)
+          // ユーザー設定の初期化（認証済みユーザーのみ）
+          try {
+            const { error } = await supabase
+              .from('user_settings')
+              .upsert({
+                user_id: session.user.id,
+                settings: {
+                  language: 'ja',
+                  notifications: true,
+                  bedtime: '22:00'
+                }
+              }, {
+                onConflict: 'user_id'
+              })
             
-            // ユーザー設定の初期化（認証済みユーザーのみ）
-            try {
-              const { error } = await supabase
-                .from('user_settings')
-                .upsert({
-                  user_id: session.user.id,
-                  settings: {
-                    language: 'ja',
-                    notifications: true,
-                    bedtime: '22:00'
-                  }
-                }, {
-                  onConflict: 'user_id'
-                })
-              
-              if (error) {
-                console.error('Error initializing user settings:', error)
-              }
-            } catch (error) {
+            if (error) {
               console.error('Error initializing user settings:', error)
             }
-          } else if (event === 'SIGNED_OUT') {
-            setUser(null)
-          } else {
-            setUser(session?.user ?? null)
+          } catch (error) {
+            console.error('Error initializing user settings:', error)
           }
-          
-          setLoading(false)
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null)
+        } else {
+          setUser(session?.user ?? null)
         }
-      )
-      subscription = data.subscription
-    }
-
-    return () => {
-      if (subscription) {
-        subscription.unsubscribe()
+        
+        setLoading(false)
       }
-    }
-  }, [isConnected])
+    )
+
+    return () => subscription.unsubscribe()
+  }, [isConnected, supabase])
 
   return (
     <SupabaseContext.Provider value={{ supabase, user, loading, isConnected }}>
