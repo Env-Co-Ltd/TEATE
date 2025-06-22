@@ -31,6 +31,20 @@ export function GoogleAuthButton({
       setIsLoading(true)
       setError(null)
 
+      // Supabase関連のCookieをクリア（PKCEエラー対策）
+      try {
+        const cookies = document.cookie.split(';')
+        cookies.forEach(cookie => {
+          const [name] = cookie.split('=')
+          if (name.trim().startsWith('sb-')) {
+            document.cookie = `${name.trim()}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`
+          }
+        })
+        console.log('Cleared Supabase cookies')
+      } catch (cookieError) {
+        console.log('Could not clear cookies:', cookieError)
+      }
+
       // より基本的な認証フロー（PKCEエラーを防ぐため）
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',

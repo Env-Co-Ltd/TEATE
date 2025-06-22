@@ -2,22 +2,32 @@
 
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { useLanguage } from '../providers/LanguageProvider'
 import { GoogleAuthButton } from '../components/GoogleAuthButton'
 import { Header } from '../components/Header'
-import { ArrowLeft, Shield, Globe, Heart } from 'lucide-react'
+import { ArrowLeft, Shield, Globe, Heart, AlertCircle } from 'lucide-react'
 
 export default function LoginPage() {
   const { user, loading, isConnected } = useSupabase()
   const { t } = useLanguage()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [isClient, setIsClient] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     setIsClient(true)
-  }, [])
+    
+    // URLパラメータからエラーを取得
+    const errorParam = searchParams.get('error')
+    const messageParam = searchParams.get('message')
+    
+    if (errorParam && messageParam) {
+      setError(decodeURIComponent(messageParam))
+    }
+  }, [searchParams])
 
   useEffect(() => {
     if (!loading && user) {
@@ -30,6 +40,15 @@ export default function LoginPage() {
     localStorage.setItem('auth_method', 'guest')
     localStorage.setItem('user_id', `guest_${Date.now()}`)
     router.push('/')
+  }
+
+  const clearError = () => {
+    setError(null)
+    // エラーパラメータをURLから削除
+    const newUrl = new URL(window.location.href)
+    newUrl.searchParams.delete('error')
+    newUrl.searchParams.delete('message')
+    router.replace(newUrl.pathname)
   }
 
   if (!isClient || loading) {
@@ -85,6 +104,33 @@ export default function LoginPage() {
                 あなたの心に寄り添うパートナー
               </p>
             </div>
+
+            {/* Error Message */}
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg"
+              >
+                <div className="flex items-start space-x-3">
+                  <AlertCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-sm text-red-700 mb-2">{error}</p>
+                    {error.includes('code challenge') && (
+                      <p className="text-xs text-red-600 mb-2">
+                        このエラーは通常、ブラウザのCookie設定やセッションの問題が原因です。
+                      </p>
+                    )}
+                    <button
+                      onClick={clearError}
+                      className="text-xs text-red-600 hover:text-red-800 underline"
+                    >
+                      エラーを閉じる
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
 
             {/* Login Options */}
             <div className="space-y-4">
