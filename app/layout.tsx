@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter, Noto_Sans_JP } from 'next/font/google'
 import './globals.css'
-import { Toaster } from 'react-hot-toast'
 import { SupabaseProvider } from './providers/SupabaseProvider'
 import { LanguageProvider, translations, Language } from './providers/LanguageProvider'
-import { cookies } from 'next/headers'
 
 const inter = Inter({ subsets: ['latin'] })
 const notoSansJP = Noto_Sans_JP({ 
@@ -35,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: title,
       images: [
         {
-          url: 'https://teate-app.vercel.app/logo.png', // OGP画像のパスを更新
+          url: 'https://teate-app.vercel.app/logo.png',
           width: 512,
           height: 512,
         },
@@ -47,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: 'summary',
       title: title,
       description: description,
-      images: ['https://teate-app.vercel.app/logo.png'], // OGP画像のパスを更新
+      images: ['https://teate-app.vercel.app/logo.png'],
     },
     appleWebApp: {
       capable: true,
@@ -65,17 +63,13 @@ export const viewport: Viewport = {
   themeColor: '#a6daf4'
 }
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const cookieStore = await cookies()
-  const langCookie = cookieStore.get('preferred_language')
-  const lang = (langCookie?.value as Language) || 'ja'
-
   return (
-    <html lang={lang}>
+    <html lang="ja">
       <body 
         className={`${inter.className} ${notoSansJP.className}`}
         suppressHydrationWarning={true}

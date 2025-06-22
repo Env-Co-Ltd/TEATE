@@ -32,21 +32,25 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [isConnected, setIsConnected] = useState(false)
   
-  // Supabaseクライアントの初期化
+  // 環境変数の存在確認
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+  // Supabaseクライアントの初期化（環境変数がない場合はダミー値を使用）
   const supabase = createBrowserClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    supabaseUrl || 'https://dummy.supabase.co',
+    supabaseKey || 'dummy-key'
   )
 
   // Supabase接続テスト（より詳細なエラーハンドリング）
   const testConnection = async () => {
     try {
       console.log('Testing Supabase connection...')
-      console.log('URL:', process.env.NEXT_PUBLIC_SUPABASE_URL)
-      console.log('Key length:', process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length)
+      console.log('URL:', supabaseUrl)
+      console.log('Key length:', supabaseKey?.length)
 
       // 環境変数チェック
-      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      if (!supabaseUrl || !supabaseKey) {
         console.warn('Supabase environment variables not set')
         setIsConnected(false)
         return false
@@ -64,29 +68,11 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
         return true
       } else {
         console.warn('Supabase connection failed:', error)
-        
-        // 特定のエラーに対する詳細な処理
-        if (error.message.includes('JWT')) {
-          console.error('JWT Token error - API key may be invalid')
-        } else if (error.message.includes('network')) {
-          console.error('Network error - check internet connection')
-        } else if (error.message.includes('CORS')) {
-          console.error('CORS error - check domain configuration')
-        }
-        
         setIsConnected(false)
         return false
       }
     } catch (error: any) {
       console.error('Supabase connection test failed:', error)
-      
-      // ネットワークエラーの詳細分析
-      if (error.name === 'TypeError' && error.message.includes('fetch')) {
-        console.error('Network fetch error - Supabase may be unreachable')
-      } else if (error.message.includes('CORS')) {
-        console.error('CORS policy error - domain not allowed')
-      }
-      
       setIsConnected(false)
       return false
     }
@@ -127,7 +113,7 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // 接続が成功した場合のみ認証状態の監視を設定
-    if (!isConnected) return
+    if (!isConnected || !supabaseUrl || !supabaseKey) return
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
@@ -168,7 +154,7 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
     )
 
     return () => subscription.unsubscribe()
-  }, [isConnected, supabase])
+  }, [isConnected, supabase, supabaseUrl, supabaseKey])
 
   return (
     <SupabaseContext.Provider value={{ supabase, user, loading, isConnected }}>
