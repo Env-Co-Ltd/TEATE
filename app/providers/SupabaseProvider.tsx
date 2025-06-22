@@ -53,10 +53,18 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
       }
 
       // より軽量な接続テスト - プロジェクト情報を取得
-      const { data, error } = await supabase.rpc('get_project_info').catch(() => {
+      let data, error
+      
+      try {
+        const result = await supabase.rpc('get_project_info')
+        data = result.data
+        error = result.error
+      } catch (rpcError) {
         // RPCが失敗した場合は、より基本的なテストを実行
-        return supabase.from('mood_logs').select('count').limit(0)
-      })
+        const fallbackResult = await supabase.from('mood_logs').select('count').limit(0)
+        data = fallbackResult.data
+        error = fallbackResult.error
+      }
       
       if (!error) {
         console.log('Supabase connection successful')
