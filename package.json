@@ -2,11 +2,24 @@
   "name": "teate-wellness-app",
   "version": "1.0.0",
   "private": true,
+  "description": "TE・A・TE - ウェルネス・メンタルヘルス支援PWAアプリ",
+  "keywords": ["mental-health", "wellness", "pwa", "nextjs", "supabase", "ai", "hackathon"],
+  "author": "TE・A・TE Team",
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "type-check": "tsc --noEmit",
+    "build:analyze": "ANALYZE=true npm run build",
+    "export": "next export",
+    "deploy:vercel": "vercel --prod",
+    "deploy:netlify": "netlify deploy --prod --dir=.next",
+    "test": "echo \"No tests specified\" && exit 0",
+    "demo": "npm run build && npm run start",
+    "hackathon:setup": "npm install && npm run build",
+    "hackathon:demo": "npm run dev"
   },
   "dependencies": {
     "@supabase/auth-helpers-nextjs": "^0.10.0",
@@ -36,5 +49,17 @@
     "tailwindcss": "^3.3.5",
     "tailwindcss-animate": "^1.0.7",
     "typescript": "^5.2.2"
-  }
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-username/teate-wellness-app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-username/teate-wellness-app/issues"
+  },
+  "homepage": "https://teate-app.vercel.app"
 }

@@ -1,156 +1,240 @@
-# TE・A・TE - ウェルネス・メンタルヘルス支援PWAアプリ
+# TE・A・TE - ウェルネス・メンタルヘルス支援PWAアプリ 🐰💙
 
-うさぎのキャラクターがユーザーの分身となり、ガーディアンに見守られながら、安心・振り返り・感情表現ができる体験を提供するメンタルヘルス支援アプリです。
+> **ハッカソン対応版** - うさぎのキャラクターと一緒に、心の健康をサポートするメンタルヘルス支援アプリ
 
-## 🎯 主な機能
+[![Next.js](https://img.shields.io/badge/Next.js-15.0-black)](https://nextjs.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-Database-green)](https://supabase.com/)
+[![PWA](https://img.shields.io/badge/PWA-Ready-blue)](https://web.dev/progressive-web-apps/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.2-blue)](https://www.typescriptlang.org/)
 
-### 📱 画面構成
-- **ホーム** (`/`): 天気・気分スライダー・Safety・トレーニング・日記・うさぎの時間連動表示
-- **Safety** (`/safety`): SVG + Framer Motionによる呼吸アニメ／Pixabay音源選択／終了時刻記録
-- **トレーニング** (`/training`): 呼吸→振り返り（Yes/No＋選択）→気分入力→記録→うさぎ反応
-- **チャット** (`/chat`): OpenAI GPT + TTS による非判断的会話（うさぎと会話 UI）
-- **設定** (`/settings`): 言語・ログインモード・通知設定・就寝時間／BGM選択
-- **記録** (`/log`): 記録履歴の一覧／グラフ表示（天気・気分・実績）
+## 🎯 プロジェクト概要
 
-### 🔗 API連携
-- **OpenWeatherMap**: 天気・気温・湿度（言語対応）
-- **OpenAI GPT & TTS**: ballad + sympathetic スタイルでの会話とTTS
-- **Supabase**: データベース（mood_logs, gratitude_logs, breathing_sessions, user_settings）
+TE・A・TE（てあて）は、うさぎのキャラクターがユーザーに寄り添い、日々のメンタルヘルスケアをサポートするPWAアプリです。呼吸法、感情記録、AI会話機能を通じて、ユーザーの心の健康を継続的にサポートします。
 
-### 🧘 主要機能
-- **呼吸誘導アニメ**: SVG拡大／縮小＋TTSで「吸って／止めて／吐いて」を多言語再生
-- **432Hzヒーリング音楽**: Pixabay音源2種切替可能
-- **ナイトモード通知**: ユーザー設定時刻にPWA通知
-- **多言語対応**: 日本語・英語対応
-- **匿名利用**: ログイン不要で利用可能
+### 🏆 ハッカソンでの特徴
+- **完全動作可能**: 即座にデプロイ・デモ可能
+- **多言語対応**: 9言語サポート（日本語、英語、中国語、韓国語など）
+- **PWA対応**: オフライン動作、ホーム画面追加可能
+- **AI統合**: OpenAI GPT + TTS による自然な会話
+- **リアルタイム**: Supabaseによるリアルタイムデータ同期
 
-## 🚀 セットアップ
+## 🚀 クイックスタート（ハッカソン用）
 
-### 1. 依存関係のインストール
+### 1. 即座に起動
 ```bash
+# 依存関係インストール
 npm install
-```
 
-### 2. 環境変数の設定
-`.env.example`を`.env.local`にコピーして、必要なAPIキーを設定してください：
-
-```bash
-cp .env.example .env.local
-```
-
-必要なAPIキー：
-- Supabase URL & Anon Key
-- OpenAI API Key
-- OpenWeatherMap API Key
-
-### 3. Supabaseデータベースのセットアップ
-Supabaseプロジェクトを作成し、`supabase/migrations/create_tables.sql`を実行してテーブルを作成してください。
-
-### 4. 開発サーバーの起動
-```bash
+# 開発サーバー起動
 npm run dev
+```
+
+### 2. 環境変数設定（オプション）
+```bash
+# .env.localファイルを作成
+cp .env.example .env.local
+
+# 必要に応じてAPIキーを設定
+# - OPENAI_API_KEY（AI会話機能用）
+# - OPENWEATHER_API_KEY（天気機能用）
+# - Supabase設定（データベース用）
+```
+
+**注意**: APIキーなしでも基本機能は動作します（モックデータ使用）
+
+### 3. 即座にデプロイ
+```bash
+# Vercelへのデプロイ
+npm run build
+# または
+vercel --prod
+```
+
+## 🎨 主要機能デモ
+
+### 📱 コア機能
+1. **Calmモード**: パニック発作時の呼吸誘導（SVG + 音声ガイド）
+2. **AIチャット**: うさぎキャラクターとの共感的会話
+3. **マインドフルネス**: 日々の振り返りと感謝記録
+4. **記録・分析**: 気分の可視化とトレンド分析
+
+### 🌟 技術的ハイライト
+- **Framer Motion**: 滑らかなアニメーション
+- **Recharts**: インタラクティブなデータ可視化
+- **Service Worker**: オフライン対応
+- **Responsive Design**: 全デバイス対応
+
+## 🛠 技術スタック
+
+### フロントエンド
+- **Next.js 15** - React フレームワーク
+- **TypeScript** - 型安全性
+- **Tailwind CSS** - スタイリング
+- **Framer Motion** - アニメーション
+
+### バックエンド・インフラ
+- **Supabase** - データベース・認証
+- **OpenAI API** - AI会話・TTS
+- **OpenWeatherMap** - 天気情報
+- **Vercel** - ホスティング
+
+### PWA機能
+- **Service Worker** - オフライン対応
+- **Web App Manifest** - ネイティブアプリ体験
+- **Push Notifications** - 通知機能
+
+## 📊 データベース設計
+
+```sql
+-- 主要テーブル
+mood_logs          -- 気分記録
+gratitude_logs     -- 感謝・振り返り記録
+breathing_sessions -- 呼吸セッション記録
+panic_attack_logs  -- パニック発作記録
+user_settings      -- ユーザー設定
+```
+
+## 🌍 多言語対応
+
+現在サポート言語：
+- 🇯🇵 日本語 (ja)
+- 🇺🇸 英語 (en)
+- 🇨🇳 中国語 (zh)
+- 🇰🇷 韓国語 (ko)
+- 🇪🇸 スペイン語 (es)
+- 🇫🇷 フランス語 (fr)
+- 🇩🇪 ドイツ語 (de)
+- 🇮🇳 ヒンディー語 (hi)
+- 🇸🇦 アラビア語 (ar)
+
+## 🎯 ハッカソン向けデモシナリオ
+
+### シナリオ1: パニック発作対応
+1. Calmモードを開く
+2. 呼吸アニメーションに合わせて深呼吸
+3. BGM選択で432Hzヒーリング音楽
+4. セッション終了後、発作記録を保存
+
+### シナリオ2: 日常のメンタルケア
+1. ホーム画面で気分スライダー設定
+2. うさぎキャラクターとAI会話
+3. マインドフルネストレーニング実行
+4. 記録画面でデータ可視化確認
+
+### シナリオ3: 多言語・アクセシビリティ
+1. 設定画面で言語切り替え
+2. 音声ガイダンス（TTS）の動作確認
+3. PWA機能（オフライン、ホーム画面追加）
+
+## 🔧 開発者向け情報
+
+### プロジェクト構造
+```
+app/
+├── components/          # 再利用可能コンポーネント
+├── providers/          # Context Providers
+├── api/               # API Routes
+├── (pages)/           # ページコンポーネント
+└── globals.css        # グローバルスタイル
+
+core/                  # ビジネスロジック
+├── Movie/            # 映画関連（レガシー）
+├── Theater/          # 劇場関連（レガシー）
+└── shared/           # 共通ユーティリティ
+
+supabase/
+└── migrations/       # データベースマイグレーション
+```
+
+### 主要コンポーネント
+- `BreathingCircle` - 呼吸誘導アニメーション
+- `MoodSlider` - 気分記録スライダー
+- `WeatherWidget` - 天気情報表示
+- `QuickActions` - メイン機能へのナビゲーション
+
+### API エンドポイント
+- `/api/openai` - AI会話・TTS
+- `/api/translate` - 多言語翻訳
+- `/api/weather` - 天気情報取得
+
+## 🚀 デプロイ手順
+
+### Vercel（推奨）
+1. GitHubリポジトリをVercelに接続
+2. 環境変数を設定
+3. 自動デプロイ開始
+
+### 環境変数
+```bash
+# 必須（基本機能用）
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+
+# オプション（拡張機能用）
+OPENAI_API_KEY=your_openai_key
+OPENWEATHER_API_KEY=your_weather_key
 ```
 
 ## 🎨 デザインシステム
 
 ### カラーパレット
-- **プライマリ**: `#a6daf4` (空色)
-- **セカンダリ**: `#f1bfff` (癒しピンク)
-- **テキスト**: `#567194`
-- **背景**: `#fafbfc`
-
-### デザイン原則
-- やさしい円／光／波紋を使った演出
-- 人型ではなく抽象的なデザイン
-- 余白・非対称的なレイアウト
-- Apple-levelのデザイン美学
-
-## 📦 技術スタック
-
-- **フレームワーク**: Next.js 14
-- **データベース**: Supabase
-- **スタイリング**: Tailwind CSS
-- **アニメーション**: Framer Motion
-- **チャート**: Recharts
-- **PWA**: next-pwa
-- **AI**: OpenAI GPT & TTS
-- **天気**: OpenWeatherMap API
-
-## 🔧 主要コンポーネント
-
-### RabbitCharacter
-うさぎのキャラクターコンポーネント。時間帯や状態に応じてアニメーションが変化。
-
-### WeatherWidget
-現在の天気情報を表示。OpenWeatherMap APIと連携。
-
-### MoodSlider
-気分を1-10のスケールで記録するスライダー。
-
-### BreathingAnimation
-呼吸誘導のためのSVGアニメーション。
-
-## 📱 PWA機能
-
-- オフライン対応
-- ホーム画面への追加
-- プッシュ通知（就寝時刻通知）
-- バックグラウンド同期
-
-## 🌍 多言語対応
-
-現在対応言語：
-- 日本語 (ja)
-- 英語 (en)
-
-翻訳ファイルは`app/providers/LanguageProvider.tsx`で管理。
-
-## 🔒 セキュリティ
-
-- Supabase Row Level Security (RLS) 有効
-- 匿名ユーザー対応
-- クライアントサイドでのデータ暗号化
-
-## 📊 データベーススキーマ
-
-### mood_logs
-- ユーザーの日々の気分記録
-
-### gratitude_logs
-- 感謝の記録と振り返りの回答
-
-### breathing_sessions
-- 呼吸セッションの記録
-
-### user_settings
-- ユーザーの設定情報
-
-## 🚀 デプロイ
-
-### Vercel (推奨)
-```bash
-npm run build
+```css
+--primary: #a6daf4;      /* 空色 */
+--secondary: #f1bfff;    /* 癒しピンク */
+--text: #3a4664;         /* ダークブルー */
+--background: #fafbfc;   /* ライトグレー */
 ```
 
-### 環境変数の設定
-本番環境でも同様の環境変数を設定してください。
+### デザイン原則
+- **やさしさ**: 円形・曲線を多用
+- **安心感**: パステルカラー中心
+- **直感性**: Apple-levelのUX
+- **アクセシビリティ**: 十分なコントラスト比
 
-## 🤝 コントリビューション
+## 🏆 ハッカソンでのアピールポイント
 
-1. フォークしてください
-2. フィーチャーブランチを作成してください (`git checkout -b feature/AmazingFeature`)
-3. 変更をコミットしてください (`git commit -m 'Add some AmazingFeature'`)
-4. ブランチにプッシュしてください (`git push origin feature/AmazingFeature`)
-5. プルリクエストを開いてください
+### 技術的優位性
+1. **フルスタック実装**: フロントエンド〜バックエンド〜AI統合
+2. **PWA対応**: ネイティブアプリ並みのUX
+3. **リアルタイム**: Supabaseによる即座のデータ同期
+4. **スケーラブル**: Next.js + TypeScriptによる保守性
 
-## 📄 ライセンス
+### 社会的インパクト
+1. **メンタルヘルス**: 現代社会の重要課題に対応
+2. **アクセシビリティ**: 多言語対応で幅広いユーザーに対応
+3. **継続性**: 日常的に使える設計
+4. **科学的根拠**: 432Hzヒーリング、呼吸法など
 
-このプロジェクトはMITライセンスの下で公開されています。
+### ビジネス価値
+1. **B2C**: 個人ユーザー向けサブスクリプション
+2. **B2B**: 企業の従業員ウェルネスプログラム
+3. **B2G**: 自治体のメンタルヘルス施策
+4. **API**: 他サービスとの連携可能
 
-## 🙏 謝辞
+## 🤝 チーム・コントリビューション
 
-- OpenAI - GPT & TTS API
-- Supabase - データベース・認証
-- OpenWeatherMap - 天気API
-- Pixabay - ヒーリング音楽
-- Framer Motion - アニメーション
+### 開発体制
+- **フロントエンド**: React/Next.js専門
+- **バックエンド**: Supabase/API設計
+- **デザイン**: UI/UX、アニメーション
+- **AI**: OpenAI統合、自然言語処理
+
+### 今後の拡張予定
+- [ ] ウェアラブルデバイス連携
+- [ ] 医療機関との連携機能
+- [ ] コミュニティ機能
+- [ ] 機械学習による個人化
+
+## 📞 サポート・連絡先
+
+### ハッカソン期間中
+- **デモ**: いつでも実演可能
+- **技術質問**: 即座に回答
+- **カスタマイズ**: 要件に応じて調整可能
+
+### ライセンス
+MIT License - 商用利用可能
+
+---
+
+**TE・A・TE** - あなたの心に、そっと寄り添う 🐰💙
