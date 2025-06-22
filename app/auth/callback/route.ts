@@ -8,20 +8,33 @@ export const dynamic = 'force-dynamic'
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
   const code = requestUrl.searchParams.get('code')
-  const redirectTo = requestUrl.searchParams.get('redirect') || '/'
   
   console.log('Auth callback received. Code:', code ? 'present' : 'missing');
   console.log('Origin:', requestUrl.origin);
 
   if (code) {
-    const supabase = createRouteHandlerClient({ cookies: () => cookies() })
+    // Cookieストアを明示的に取得
+    const cookieStore = cookies()
+    
+    // Supabaseクライアントを初期化
+    const supabase = createRouteHandlerClient({ 
+      cookies: () => cookieStore 
+    })
     
     try {
       console.log('Exchanging code for session...');
+      
+      // セッション交換を実行
       const { data, error } = await supabase.auth.exchangeCodeForSession(code)
       
       if (error) {
         console.error('Auth callback exchangeCodeForSession error:', error);
+        console.error('Error details:', {
+          message: error.message,
+          status: error.status,
+          code: error.code
+        });
+        
         const errorMessage = encodeURIComponent(error.message);
         return NextResponse.redirect(new URL(`/login?error=auth_failed&message=${errorMessage}`, requestUrl.origin))
       }
@@ -55,10 +68,9 @@ export async function GET(request: Request) {
         }
       }
 
-      // リダイレクト先URLを検証
-      const validRedirectUrl = redirectTo.startsWith('/') ? redirectTo : '/'
-      console.log('Redirecting to:', validRedirectUrl);
-      return NextResponse.redirect(new URL(validRedirectUrl, requestUrl.origin))
+      // 成功時はホームページにリダイレクト
+      console.log('Redirecting to home page');
+      return NextResponse.redirect(new URL('/', requestUrl.origin))
       
     } catch (error: any) {
       console.error('Auth callback general catch block error:', error);
