@@ -66,6 +66,14 @@ export default function HomePage() {
       setUserName(savedUserName)
       setRabbitName(savedRabbitName)
 
+      // 認証状態のデバッグ情報をログ出力
+      console.log('Home page auth state:', {
+        user: user,
+        isConnected: isConnected,
+        authMethod: localStorage.getItem('auth_method'),
+        userId: localStorage.getItem('user_id')
+      })
+
       // Supabaseテストパネルの表示判定
       const hasSeenTest = localStorage.getItem('supabase_test_seen')
       if (!hasSeenTest && !isConnected) {
@@ -80,7 +88,7 @@ export default function HomePage() {
         localStorage.setItem('supabase_security_seen', 'true')
       }
     }
-  }, [isLoading, isConnected])
+  }, [isLoading, isConnected, user])
 
   const getTimeBasedGreeting = () => {
     const hour = currentTime.getHours()
