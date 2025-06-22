@@ -24,6 +24,8 @@ export default function OnboardingPage() {
   const [rabbitName, setRabbitName] = useState('')
   const [userName, setUserName] = useState('')
   const [isMuted, setIsMuted] = useState(false)
+  const [videoLoading, setVideoLoading] = useState(true)
+  const [videoError, setVideoError] = useState(false)
   const [translatedTexts, setTranslatedTexts] = useState<{[key: string]: string}>({
     // 初期状態でのデフォルトテキスト（Hydrationエラーを防ぐため）
     'choose_language': 'Choose your language / 言語を選択してください',
@@ -189,13 +191,6 @@ export default function OnboardingPage() {
       router.push('/')
       return
     }
-
-    // 言語設定後、認証ステップへ
-      const timer = setTimeout(() => {
-        setStep('auth')
-      }, 2000)
-      
-      return () => clearTimeout(timer)
     }
   }, [isInitialized, router, isClient])
 
@@ -269,6 +264,9 @@ export default function OnboardingPage() {
       } else {
         // 名前設定が未完了の場合はビデオアニメーションを再生
         console.log('Names not completed, showing video animation step')
+        // ビデオの状態をリセット
+        setVideoLoading(true)
+        setVideoError(false)
         setStep('video-animation')
       }
     }
@@ -579,58 +577,139 @@ export default function OnboardingPage() {
   const renderVideoAnimationStep = () => {
     console.log('Rendering video animation step')
     return (
-      <div className="relative w-full h-full flex items-center justify-center">
-        {/* ビデオプレーヤー */}
-        <video
-          autoPlay
-          muted={isMuted}
-          playsInline
-          className="w-full h-full object-cover"
-          onEnded={handleVideoComplete}
-          onLoadStart={() => console.log('Video loading started')}
-          onCanPlay={() => console.log('Video can play')}
-          onError={(e) => console.error('Video error:', e)}
-          style={{
-            position: 'absolute',
-            top: '50%',
-            left: '50%',
-            transform: 'translate(-50%, -50%)',
-            width: 'auto',
-            height: '80%',
-            maxWidth: '400px',
-            maxHeight: '1200px',
-            objectFit: 'contain',
-            borderRadius: '20px',
-            boxShadow: '0 20px 40px rgba(0, 0, 0, 0.3)',
-            backgroundColor: 'white'
-          }}
-        >
-          <source src="/I am the protector of light. I've been waiting for you.mp4" type="video/mp4" />
-          {translatedTexts['video_not_supported'] || 'Your browser does not support the video tag.'}
-        </video>
+      <div
+        className="min-h-screen flex items-center justify-center"
+        style={{ 
+          position: 'relative',
+          backgroundImage: "url('/opening.png')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat'
+        }}
+      >
+        <div className="relative w-full h-full flex items-center justify-center p-4">
+          {videoLoading && (
+            <div style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              color: 'white',
+              fontSize: '18px',
+              zIndex: 150
+            }}>
+              Loading video...
+            </div>
+          )}
+          
+          {videoError && (
+            <div style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              color: 'white',
+              fontSize: '18px',
+              textAlign: 'center',
+              zIndex: 150
+            }}>
+              <p>Video could not be loaded.</p>
+              <button
+                onClick={() => {
+                  setVideoError(false)
+                  setVideoLoading(true)
+                  // ビデオを再読み込み
+                  const video = document.querySelector('video') as HTMLVideoElement
+                  if (video) {
+                    video.load()
+                  }
+                }}
+                style={{
+                  marginTop: '10px',
+                  padding: '8px 16px',
+                  background: 'rgba(255, 255, 255, 0.2)',
+                  border: 'none',
+                  borderRadius: '8px',
+                  color: 'white',
+                  cursor: 'pointer'
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          
+          <video
+            autoPlay
+            muted={isMuted}
+            playsInline
+            onEnded={handleVideoComplete}
+            onLoadStart={() => {
+              console.log('Video loading started')
+              setVideoLoading(true)
+              setVideoError(false)
+            }}
+            onCanPlay={() => {
+              console.log('Video can play')
+              setVideoLoading(false)
+            }}
+            onError={(e) => {
+              console.error('Video error:', e)
+              setVideoError(true)
+              setVideoLoading(false)
+            }}
+            onLoadedData={() => {
+              console.log('Video data loaded')
+              setVideoLoading(false)
+            }}
+            onPlay={() => {
+              console.log('Video started playing')
+              setVideoLoading(false)
+            }}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'contain',
+              maxWidth: '70vw',
+              maxHeight: '70vh',
+              borderRadius: '20px',
+              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.3)',
+              backgroundColor: 'white',
+              zIndex: 100,
+              display: 'block',
+              minHeight: '200px',
+              opacity: videoLoading ? 0.5 : 1
+            }}
+          >
+            <source src="/opening.mp4" type="video/mp4" />
+            <p style={{ color: 'white', textAlign: 'center', padding: '20px' }}>
+              {translatedTexts['video_not_supported'] || 'Your browser does not support the video tag.'}
+            </p>
+          </video>
 
-        {/* ミュートボタン */}
-        <button
-          onClick={toggleMute}
-          style={{
-            position: 'absolute',
-            top: '20px',
-            right: '20px',
-            background: 'rgba(0, 0, 0, 0.5)',
-            color: 'white',
-            border: 'none',
-            borderRadius: '50%',
-            width: '40px',
-            height: '40px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            zIndex: 10
-          }}
-        >
-          {isMuted ? '🔇' : '🔊'}
-        </button>
+          {/* ミュートボタン */}
+          <button
+            onClick={toggleMute}
+            style={{
+              position: 'absolute',
+              top: '20px',
+              right: '20px',
+              background: 'rgba(0, 0, 0, 0.5)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '50%',
+              width: '40px',
+              height: '40px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              zIndex: 200
+            }}
+          >
+            {isMuted ? '🔇' : '🔊'}
+          </button>
+        </div>
       </div>
     )
   }
@@ -1107,7 +1186,7 @@ export default function OnboardingPage() {
           )}
           
           {step === 'video-animation' && (
-            <div className="h-full w-full">
+            <div className="w-full h-full">
               {renderVideoAnimationStep()}
             </div>
           )}
