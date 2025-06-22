@@ -9,21 +9,29 @@ export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
   const code = requestUrl.searchParams.get('code')
   const redirectTo = requestUrl.searchParams.get('redirect') || '/'
+  
+  console.log('Auth callback received. Code:', code ? 'present' : 'missing');
+  console.log('Origin:', requestUrl.origin);
 
   if (code) {
     const supabase = createRouteHandlerClient({ cookies: () => cookies() })
     
     try {
+      console.log('Exchanging code for session...');
       const { data, error } = await supabase.auth.exchangeCodeForSession(code)
       
       if (error) {
-        console.error('Auth callback error:', error)
-        return NextResponse.redirect(new URL('/login?error=auth_failed', requestUrl.origin))
+        console.error('Auth callback exchangeCodeForSession error:', error);
+        const errorMessage = encodeURIComponent(error.message);
+        return NextResponse.redirect(new URL(`/login?error=auth_failed&message=${errorMessage}`, requestUrl.origin))
       }
+      
+      console.log('Session exchanged successfully. User:', data.user?.id);
 
       if (data.user) {
         // ユーザー設定の初期化
         try {
+          console.log('Upserting user settings for user:', data.user.id);
           const { error: settingsError } = await supabase
             .from('user_settings')
             .upsert({
@@ -39,22 +47,27 @@ export async function GET(request: Request) {
 
           if (settingsError) {
             console.error('Error initializing user settings:', settingsError)
+          } else {
+            console.log('User settings upserted successfully.');
           }
         } catch (settingsError) {
-          console.error('Error initializing user settings:', settingsError)
+          console.error('Catch block: Error initializing user settings:', settingsError)
         }
       }
 
       // リダイレクト先URLを検証
       const validRedirectUrl = redirectTo.startsWith('/') ? redirectTo : '/'
+      console.log('Redirecting to:', validRedirectUrl);
       return NextResponse.redirect(new URL(validRedirectUrl, requestUrl.origin))
       
-    } catch (error) {
-      console.error('Auth callback error:', error)
-      return NextResponse.redirect(new URL('/login?error=auth_failed', requestUrl.origin))
+    } catch (error: any) {
+      console.error('Auth callback general catch block error:', error);
+      const errorMessage = encodeURIComponent(error.message);
+      return NextResponse.redirect(new URL(`/login?error=auth_failed&message=${errorMessage}`, requestUrl.origin))
     }
   }
 
+  console.log('No code found in request. Redirecting to home.');
   // コードがない場合はホームにリダイレクト
   return NextResponse.redirect(new URL('/', requestUrl.origin))
 }
