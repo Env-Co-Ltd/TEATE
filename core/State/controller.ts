@@ -3,7 +3,7 @@ import Service from './service';
 const service = new Service();
 
 const Controller = {
-  list: (partnershipSlug: string) => service.getAll(partnershipSlug),
+  list: () => service.getAll(),
   citiesByState: (UF: string) => service.getByCitiesByUF(UF),
   cityById: (cityId: number) => service.getByCityById(cityId),
   cityByUrlKey: (urlKey: string) => service.getByCityByUrlKey(urlKey),
