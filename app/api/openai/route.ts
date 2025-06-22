@@ -1,12 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 
+// 環境変数チェック - ビルド時エラーを防ぐ
+const apiKey = process.env.OPENAI_API_KEY || 'dummy-key-for-build'
+
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: apiKey,
 })
 
 export async function POST(request: NextRequest) {
   try {
+    // 実際のAPIキーがない場合はエラーレスポンスを返す
+    if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'dummy-key-for-build') {
+      return NextResponse.json(
+        { error: 'OpenAI API key is not configured' },
+        { status: 500 }
+      )
+    }
+
     const { message, type, language } = await request.json()
 
     if (type === 'chat') {
