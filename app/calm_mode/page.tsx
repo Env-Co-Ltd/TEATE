@@ -253,7 +253,7 @@ export default function CalmModePage() {
       const { data, error } = await supabase
         .from('breathing_sessions')
         .insert({
-          user_id: user.id, // userがnullでないことを確認済みなので ?. は不要
+          user_id: user.id,
           duration: totalTime,
           date: today,
           cycles: cycle,
@@ -367,24 +367,29 @@ export default function CalmModePage() {
     }
     
     // ログインしている場合はSupabaseに保存
-    const { error } = await supabase.from('panic_attack_logs').insert({
-      user_id: user.id,
-      ...logData
-    });
+    try {
+      const { error } = await supabase.from('panic_attack_logs').insert({
+        user_id: user.id,
+        ...logData
+      });
 
-    console.log('Supabase response error:', error); // デバッグログ
+      console.log('Supabase response error:', error); // デバッグログ
 
-    if (error) {
+      if (error) {
+        console.error('Error saving panic attack log:', error);
+        alert(t('error.save_failed'));
+      } else {
+        console.log('Successfully saved panic attack log'); // デバッグログ
+        alert(t('log.save_success'));
+        // 状態をリセット
+        setHadAttack(false);
+        setAttackStrength(3);
+        setTookMedication(false);
+        setRecoveryTime(15);
+      }
+    } catch (error) {
       console.error('Error saving panic attack log:', error);
       alert(t('error.save_failed'));
-    } else {
-      console.log('Successfully saved panic attack log'); // デバッグログ
-      alert(t('log.save_success'));
-      // 状態をリセット
-      setHadAttack(false);
-      setAttackStrength(3);
-      setTookMedication(false);
-      setRecoveryTime(15);
     }
   };
 
@@ -797,4 +802,4 @@ export default function CalmModePage() {
       </main>
     </div>
   )
-} 
+}

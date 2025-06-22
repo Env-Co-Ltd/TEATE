@@ -38,12 +38,10 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
     const getUser = async () => {
       try {
         const { data: { user }, error } = await supabase.auth.getUser()
-        if (error) {
+        if (error && error.message !== 'Auth session missing!') {
           console.error('Auth error:', error)
-          setUser(null)
-        } else {
-          setUser(user)
         }
+        setUser(user)
       } catch (error) {
         console.error('Auth error:', error)
         setUser(null)
@@ -61,7 +59,7 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
         if (event === 'SIGNED_IN' && session?.user) {
           setUser(session.user)
           
-          // ユーザー設定の初期化
+          // ユーザー設定の初期化（認証済みユーザーのみ）
           try {
             const { error } = await supabase
               .from('user_settings')
