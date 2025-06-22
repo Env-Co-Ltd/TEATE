@@ -52,19 +52,11 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
         return false
       }
 
-      // より軽量な接続テスト - プロジェクト情報を取得
-      let data, error
-      
-      try {
-        const result = await supabase.rpc('get_project_info')
-        data = result.data
-        error = result.error
-      } catch (rpcError) {
-        // RPCが失敗した場合は、より基本的なテストを実行
-        const fallbackResult = await supabase.from('mood_logs').select('count').limit(0)
-        data = fallbackResult.data
-        error = fallbackResult.error
-      }
+      // 軽量な接続テスト - mood_logsテーブルから0件取得
+      const { data, error } = await supabase
+        .from('mood_logs')
+        .select('count')
+        .limit(0)
       
       if (!error) {
         console.log('Supabase connection successful')
