@@ -1,12 +1,12 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState } from 'react'
-import { createBrowserClient } from '@supabase/ssr'
+import { createSupabaseClient } from '../../lib/supabase'
 import type { User } from '@supabase/supabase-js'
 import type { Database } from '../../lib/supabase'
 
 interface SupabaseContextType {
-  supabase: ReturnType<typeof createBrowserClient<Database>>
+  supabase: ReturnType<typeof createSupabaseClient>
   user: User | null
   loading: boolean
   isConnected: boolean
@@ -36,11 +36,8 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-  // Supabaseクライアントの初期化（環境変数がない場合はダミー値を使用）
-  const supabase = createBrowserClient<Database>(
-    supabaseUrl || 'https://dummy.supabase.co',
-    supabaseKey || 'dummy-key'
-  )
+  // Supabaseクライアントの初期化（lib/supabase.tsの関数を使用）
+  const supabase = createSupabaseClient()
 
   // Supabase接続テスト（より詳細なエラーハンドリング）
   const testConnection = async () => {

@@ -2,9 +2,13 @@ import { createBrowserClient } from '@supabase/ssr'
 
 // クライアントコンポーネント用
 export const createSupabaseClient = () => {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+  // 環境変数が設定されていない場合はダミー値を使用
   return createBrowserClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    supabaseUrl || 'https://dummy.supabase.co',
+    supabaseKey || 'dummy-key'
   )
 }
 
