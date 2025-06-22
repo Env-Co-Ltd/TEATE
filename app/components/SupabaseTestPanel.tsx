@@ -2,21 +2,23 @@
 
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { CheckCircle, XCircle, Database, RefreshCw } from 'lucide-react'
+import { CheckCircle, XCircle, Database, RefreshCw, AlertTriangle, Info } from 'lucide-react'
 import { useSupabase } from '../providers/SupabaseProvider'
 
 export function SupabaseTestPanel() {
-  const { supabase } = useSupabase()
+  const { supabase, isConnected } = useSupabase()
   const [testResults, setTestResults] = useState<{
     connection: 'pending' | 'success' | 'error'
     tables: 'pending' | 'success' | 'error'
     insert: 'pending' | 'success' | 'error'
     message: string
+    details: string[]
   }>({
     connection: 'pending',
     tables: 'pending', 
     insert: 'pending',
-    message: ''
+    message: '',
+    details: []
   })
   const [isRunning, setIsRunning] = useState(false)
 
@@ -26,53 +28,107 @@ export function SupabaseTestPanel() {
       connection: 'pending',
       tables: 'pending',
       insert: 'pending',
-      message: 'テスト開始...'
+      message: 'テスト開始...',
+      details: []
     })
 
-    // Test 1: Basic connection
-    try {
-      const { data, error } = await supabase.from('mood_logs').select('count').limit(1)
-      if (error) throw error
-      
-      setTestResults(prev => ({
-        ...prev,
-        connection: 'success',
-        message: '基本接続: 成功'
-      }))
-    } catch (error) {
+    const details: string[] = []
+
+    // Test 1: 環境変数チェック
+    details.push(`URL: ${process.env.NEXT_PUBLIC_SUPABASE_URL}`)
+    details.push(`Key length: ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length || 0}`)
+
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       setTestResults(prev => ({
         ...prev,
         connection: 'error',
-        message: `接続エラー: ${error.message}`
+        message: '環境変数が設定されていません',
+        details: [...details, 'NEXT_PUBLIC_SUPABASE_URL または NEXT_PUBLIC_SUPABASE_ANON_KEY が未設定']
       }))
       setIsRunning(false)
       return
     }
 
-    // Test 2: Check tables
+    // Test 2: 基本接続テスト
+    try {
+      console.log('Testing basic connection...')
+      
+      // より詳細な接続テスト
+      const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/`, {
+        method: 'GET',
+        headers: {
+          'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+          'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`
+        }
+      })
+
+      details.push(`HTTP Status: ${response.status}`)
+      details.push(`Response OK: ${response.ok}`)
+
+      if (!response.ok) {
+        const errorText = await response.text()
+        details.push(`Error: ${errorText}`)
+        
+        setTestResults(prev => ({
+          ...prev,
+          connection: 'error',
+          message: `HTTP ${response.status}: ${response.statusText}`,
+          details
+        }))
+        setIsRunning(false)
+        return
+      }
+
+      setTestResults(prev => ({
+        ...prev,
+        connection: 'success',
+        message: '基本接続: 成功',
+        details
+      }))
+    } catch (error: any) {
+      details.push(`Connection Error: ${error.message}`)
+      
+      setTestResults(prev => ({
+        ...prev,
+        connection: 'error',
+        message: `接続エラー: ${error.message}`,
+        details
+      }))
+      setIsRunning(false)
+      return
+    }
+
+    // Test 3: テーブルアクセステスト
     try {
       const tables = ['mood_logs', 'gratitude_logs', 'breathing_sessions', 'user_settings']
       for (const table of tables) {
         const { error } = await supabase.from(table).select('count').limit(1)
-        if (error) throw new Error(`Table ${table} not accessible: ${error.message}`)
+        if (error) {
+          details.push(`Table ${table}: ${error.message}`)
+          throw new Error(`Table ${table} not accessible: ${error.message}`)
+        } else {
+          details.push(`Table ${table}: OK`)
+        }
       }
       
       setTestResults(prev => ({
         ...prev,
         tables: 'success',
-        message: 'テーブル確認: 成功'
+        message: 'テーブル確認: 成功',
+        details
       }))
-    } catch (error) {
+    } catch (error: any) {
       setTestResults(prev => ({
         ...prev,
         tables: 'error',
-        message: `テーブルエラー: ${error.message}`
+        message: `テーブルエラー: ${error.message}`,
+        details
       }))
       setIsRunning(false)
       return
     }
 
-    // Test 3: Insert test data
+    // Test 4: データ挿入テスト
     try {
       const testUserId = `test_${Date.now()}`
       const { error } = await supabase
@@ -83,24 +139,33 @@ export function SupabaseTestPanel() {
           date: new Date().toISOString().split('T')[0]
         })
       
-      if (error) throw error
+      if (error) {
+        details.push(`Insert Error: ${error.message}`)
+        throw error
+      }
 
-      // Clean up test data
+      // テストデータをクリーンアップ
       await supabase
         .from('mood_logs')
         .delete()
         .eq('user_id', testUserId)
       
+      details.push('Insert/Delete: OK')
+      
       setTestResults(prev => ({
         ...prev,
         insert: 'success',
-        message: '全テスト完了: Supabase接続成功！'
+        message: '全テスト完了: Supabase接続成功！',
+        details
       }))
-    } catch (error) {
+    } catch (error: any) {
+      details.push(`Insert Error: ${error.message}`)
+      
       setTestResults(prev => ({
         ...prev,
         insert: 'error',
-        message: `データ挿入エラー: ${error.message}`
+        message: `データ挿入エラー: ${error.message}`,
+        details
       }))
     }
 
@@ -126,7 +191,21 @@ export function SupabaseTestPanel() {
     >
       <div className="flex items-center space-x-3 mb-4">
         <Database className="w-6 h-6 text-primary" />
-        <h3 className="text-lg font-medium text-text">Supabase接続テスト</h3>
+        <h3 className="text-lg font-medium text-text">Supabase接続診断</h3>
+      </div>
+
+      {/* 現在の接続状態 */}
+      <div className="mb-4 p-3 rounded-lg bg-gray-50">
+        <div className="flex items-center space-x-2">
+          {isConnected ? (
+            <CheckCircle className="w-5 h-5 text-green-500" />
+          ) : (
+            <XCircle className="w-5 h-5 text-red-500" />
+          )}
+          <span className="font-medium">
+            現在の状態: {isConnected ? '接続済み' : 'オフライン'}
+          </span>
+        </div>
       </div>
 
       <div className="space-y-3 mb-4">
@@ -147,7 +226,19 @@ export function SupabaseTestPanel() {
       </div>
 
       <div className="mb-4">
-        <p className="text-sm text-text/70">{testResults.message}</p>
+        <p className="text-sm text-text/70 mb-2">{testResults.message}</p>
+        
+        {/* 詳細情報 */}
+        {testResults.details.length > 0 && (
+          <details className="text-xs text-text/60">
+            <summary className="cursor-pointer hover:text-text/80">詳細情報</summary>
+            <div className="mt-2 p-2 bg-gray-50 rounded text-xs font-mono">
+              {testResults.details.map((detail, index) => (
+                <div key={index}>{detail}</div>
+              ))}
+            </div>
+          </details>
+        )}
       </div>
 
       <button
@@ -156,9 +247,10 @@ export function SupabaseTestPanel() {
         className="w-full flex items-center justify-center space-x-2 bg-primary text-white py-3 rounded-lg hover:bg-primary/80 disabled:opacity-50 transition-colors"
       >
         <RefreshCw className={`w-5 h-5 ${isRunning ? 'animate-spin' : ''}`} />
-        <span>{isRunning ? 'テスト実行中...' : 'Supabase接続テスト'}</span>
+        <span>{isRunning ? '診断実行中...' : 'Supabase接続診断'}</span>
       </button>
 
+      {/* 結果に応じたメッセージ */}
       {testResults.connection === 'success' && testResults.tables === 'success' && testResults.insert === 'success' && (
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
@@ -179,15 +271,26 @@ export function SupabaseTestPanel() {
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="mt-4 p-4 bg-orange-50 border border-orange-200 rounded-lg"
+          className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg"
         >
           <div className="flex items-center space-x-2">
-            <XCircle className="w-5 h-5 text-orange-500" />
-            <span className="text-orange-700 font-medium">オフラインモード</span>
+            <AlertTriangle className="w-5 h-5 text-red-500" />
+            <span className="text-red-700 font-medium">接続に問題があります</span>
           </div>
-          <p className="text-orange-600 text-sm mt-1">
-            Supabaseに接続できませんが、すべての機能はローカルストレージで動作します。
+          <p className="text-red-600 text-sm mt-1">
+            Supabaseプロジェクトの設定を確認してください。アプリはオフラインモードで動作します。
           </p>
+          
+          {/* トラブルシューティング */}
+          <div className="mt-3 p-3 bg-white rounded border">
+            <h4 className="text-sm font-medium text-red-800 mb-2">トラブルシューティング:</h4>
+            <ul className="text-xs text-red-700 space-y-1">
+              <li>• Supabaseプロジェクトが一時停止されていないか確認</li>
+              <li>• APIキーが正しく設定されているか確認</li>
+              <li>• ネットワーク接続を確認</li>
+              <li>• ブラウザのコンソールでエラーメッセージを確認</li>
+            </ul>
+          </div>
         </motion.div>
       )}
     </motion.div>

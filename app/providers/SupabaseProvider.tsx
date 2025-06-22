@@ -32,41 +32,61 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [isConnected, setIsConnected] = useState(false)
   
-  // Supabaseクライアントの初期化（環境変数チェック付き）
+  // Supabaseクライアントの初期化
   const supabase = createBrowserClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key'
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   )
 
-  // Supabase接続テスト
+  // Supabase接続テスト（より詳細なエラーハンドリング）
   const testConnection = async () => {
     try {
-      // 環境変数が設定されていない場合はスキップ
-      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || 
-          !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-          process.env.NEXT_PUBLIC_SUPABASE_URL === 'https://placeholder.supabase.co') {
-        console.log('Supabase not configured, running in offline mode')
+      console.log('Testing Supabase connection...')
+      console.log('URL:', process.env.NEXT_PUBLIC_SUPABASE_URL)
+      console.log('Key length:', process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.length)
+
+      // 環境変数チェック
+      if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+        console.warn('Supabase environment variables not set')
         setIsConnected(false)
         return false
       }
 
-      // 簡単な接続テスト
-      const { data, error } = await supabase
-        .from('mood_logs')
-        .select('count')
-        .limit(1)
+      // より軽量な接続テスト - プロジェクト情報を取得
+      const { data, error } = await supabase.rpc('get_project_info').catch(() => {
+        // RPCが失敗した場合は、より基本的なテストを実行
+        return supabase.from('mood_logs').select('count').limit(0)
+      })
       
       if (!error) {
-        setIsConnected(true)
         console.log('Supabase connection successful')
+        setIsConnected(true)
         return true
       } else {
-        console.warn('Supabase connection failed:', error.message)
+        console.warn('Supabase connection failed:', error)
+        
+        // 特定のエラーに対する詳細な処理
+        if (error.message.includes('JWT')) {
+          console.error('JWT Token error - API key may be invalid')
+        } else if (error.message.includes('network')) {
+          console.error('Network error - check internet connection')
+        } else if (error.message.includes('CORS')) {
+          console.error('CORS error - check domain configuration')
+        }
+        
         setIsConnected(false)
         return false
       }
-    } catch (error) {
-      console.warn('Supabase connection test failed:', error)
+    } catch (error: any) {
+      console.error('Supabase connection test failed:', error)
+      
+      // ネットワークエラーの詳細分析
+      if (error.name === 'TypeError' && error.message.includes('fetch')) {
+        console.error('Network fetch error - Supabase may be unreachable')
+      } else if (error.message.includes('CORS')) {
+        console.error('CORS policy error - domain not allowed')
+      }
+      
       setIsConnected(false)
       return false
     }
@@ -80,11 +100,19 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
 
         if (connected) {
           // 接続が成功した場合のみ認証を試行
-          const { data: { user }, error } = await supabase.auth.getUser()
-          if (error && !error.message.includes('Auth session missing')) {
-            console.error('Auth error:', error)
+          try {
+            const { data: { user }, error } = await supabase.auth.getUser()
+            if (error && !error.message.includes('Auth session missing')) {
+              console.error('Auth error:', error)
+            }
+            setUser(user)
+          } catch (authError) {
+            console.warn('Auth initialization failed:', authError)
+            setUser(null)
           }
-          setUser(user)
+        } else {
+          console.log('Running in offline mode')
+          setUser(null)
         }
       } catch (error) {
         console.error('Auth initialization error:', error)
