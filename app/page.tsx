@@ -28,7 +28,7 @@ const localeMap: { [key in 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi'
 
 export default function HomePage() {
   const { t, language } = useLanguage()
-  const { user } = useSupabase()
+  const { user, isConnected } = useSupabase()
   const router = useRouter()
   const [currentTime, setCurrentTime] = useState(new Date())
   const [userName, setUserName] = useState('')
@@ -64,13 +64,14 @@ export default function HomePage() {
       setUserName(savedUserName)
       setRabbitName(savedRabbitName)
 
+      // Supabaseテストパネルの表示判定
       const hasSeenTest = localStorage.getItem('supabase_test_seen')
-      if (!hasSeenTest) {
+      if (!hasSeenTest && !isConnected) {
         setShowTestPanel(true)
         localStorage.setItem('supabase_test_seen', 'true')
       }
     }
-  }, [isLoading])
+  }, [isLoading, isConnected])
 
   const getTimeBasedGreeting = () => {
     const hour = currentTime.getHours()
@@ -123,6 +124,11 @@ export default function HomePage() {
       <div className="min-h-screen bg-background text-text">
         <main className="p-4 pt-10">
           <div className="max-w-3xl mx-auto space-y-8">
+            {/* 接続ステータス表示 */}
+            <div className="flex justify-center">
+              <ConnectionStatus />
+            </div>
+
             {/* グリーティングと日付 */}
             <motion.div 
               initial={{ opacity: 0, y: -20 }}
@@ -193,16 +199,6 @@ export default function HomePage() {
               <QuickActions />
             </motion.div>
 
-            {/* 接続ステータス - 一番下 */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7 }}
-              className="flex justify-center"
-              style={{ marginTop: '15px' }}
-            >
-              <ConnectionStatus />
-            </motion.div>
             {/* Test Panel Toggle */}
             <div className="text-center mb-6">
               <button
