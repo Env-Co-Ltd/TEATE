@@ -1,3 +1,5 @@
+const webpack = require('webpack');
+
 // const withPWA = require('next-pwa')({
 //   dest: 'public',
 //   register: true,
@@ -47,6 +49,15 @@ const nextConfig = {
       test: /\.svg$/,
       use: ['@svgr/webpack']
     });
+
+    // Ignore critical dependency warning from Supabase realtime client
+    config.plugins.push(
+      new webpack.IgnorePlugin({
+        checkResource(resource) {
+          return /.*\/node_modules\/@supabase\/realtime-js\/.*/.test(resource);
+        },
+      })
+    );
 
     return config
   },
