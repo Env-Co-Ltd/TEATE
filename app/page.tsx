@@ -11,6 +11,7 @@ import { WeatherWidget } from './components/WeatherWidget'
 import { MoodSlider } from './components/MoodSlider'
 import { QuickActions } from './components/QuickActions'
 import { SupabaseTestPanel } from './components/SupabaseTestPanel'
+import { SupabaseSecurityPanel } from './components/SupabaseSecurityPanel'
 import { ConnectionStatus } from './components/ConnectionStatus'
 
 
@@ -34,6 +35,7 @@ export default function HomePage() {
   const [userName, setUserName] = useState('')
   const [rabbitName, setRabbitName] = useState('')
   const [showTestPanel, setShowTestPanel] = useState(false)
+  const [showSecurityPanel, setShowSecurityPanel] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -69,6 +71,13 @@ export default function HomePage() {
       if (!hasSeenTest && !isConnected) {
         setShowTestPanel(true)
         localStorage.setItem('supabase_test_seen', 'true')
+      }
+
+      // セキュリティパネルの表示判定
+      const hasSeenSecurity = localStorage.getItem('supabase_security_seen')
+      if (!hasSeenSecurity && isConnected) {
+        setShowSecurityPanel(true)
+        localStorage.setItem('supabase_security_seen', 'true')
       }
     }
   }, [isLoading, isConnected])
@@ -178,6 +187,17 @@ export default function HomePage() {
               </motion.div>
             )}
 
+            {/* Supabase Security Panel */}
+            {showSecurityPanel && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+              >
+                <SupabaseSecurityPanel />
+              </motion.div>
+            )}
+
             {/* 気分スライダー */}
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -200,13 +220,17 @@ export default function HomePage() {
             </motion.div>
 
             {/* Test Panel Toggle */}
-            <div className="text-center mb-6">
+            <div className="text-center mb-6 space-y-2">
               <button
                 onClick={() => setShowTestPanel(!showTestPanel)}
-                className="text-xs text-primary hover:text-primary/80 underline"
+                className="text-xs text-primary hover:text-primary/80 underline block mx-auto"
               >
                 {showTestPanel ? '接続テストを隠す' : '接続テストを表示'}
               </button>
+              
+              {isConnected && (
+                <SupabaseSecurityPanel />
+              )}
             </div>
           </div>
         </main>

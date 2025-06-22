@@ -49,7 +49,17 @@ export function GoogleAuthButton({
       // OAuth リダイレクトが発生するため、ここには到達しない
     } catch (error: any) {
       console.error('Google authentication error:', error)
-      setError(error.message || 'ログインに失敗しました')
+      
+      // より詳細なエラーハンドリング
+      if (error.message?.includes('Email not confirmed')) {
+        setError('メールアドレスの確認が必要です。メールをご確認ください。')
+      } else if (error.message?.includes('Invalid login credentials')) {
+        setError('ログイン情報が正しくありません。')
+      } else if (error.message?.includes('Too many requests')) {
+        setError('リクエストが多すぎます。しばらく待ってから再試行してください。')
+      } else {
+        setError(error.message || 'ログインに失敗しました')
+      }
     } finally {
       setIsLoading(false)
     }
