@@ -6,6 +6,14 @@
       - `id` (uuid, primary key)
       - `user_id` (text, ユーザーID)
       - `date` (date, 記録日)
+/*
+  # TE・A・TE Database Schema
+
+  1. New Tables
+    - `mood_logs` - ユーザーの気分記録
+      - `id` (uuid, primary key)
+      - `user_id` (text, ユーザーID)
+      - `date` (date, 記録日)
       - `score` (integer, 気分スコア 1-10)
       - `created_at` (timestamptz)
     

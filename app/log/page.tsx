@@ -13,6 +13,10 @@ interface LogData {
   mood: number | null
   gratitude: boolean
   hasPanicAttack: boolean
+  time?: string
+  source?: 'home' | 'training'
+  moodText?: string
+  trainingCount?: number
 }
 
 interface PanicLog {
@@ -31,7 +35,7 @@ export default function LogPage() {
   const [logData, setLogData] = useState<LogData[]>([])
   const [panicLogs, setPanicLogs] = useState<PanicLog[]>([])
   const [loading, setLoading] = useState(true)
-  const [timeRange, setTimeRange] = useState<'30d' | '90d' | 'all'>('30d')
+  const [timeRange, setTimeRange] = useState<'30d' | '90d' | 'all'>('all')
   const [stats, setStats] = useState({
     averageMood: 0,
     streakDays: 0,
@@ -61,10 +65,13 @@ export default function LogPage() {
     setLoading(true)
     
     let fromDate: string | undefined = undefined
-    if (timeRange !== 'all') {
+    if (timeRange === '30d') {
       const date = new Date()
-      const days = timeRange === '30d' ? 30 : 90
-      date.setDate(date.getDate() - days)
+      date.setDate(date.getDate() - 30)
+      fromDate = date.toISOString().split('T')[0]
+    } else if (timeRange === '90d') {
+      const date = new Date()
+      date.setDate(date.getDate() - 90)
       fromDate = date.toISOString().split('T')[0]
     }
     
@@ -86,10 +93,19 @@ export default function LogPage() {
       let supabasePanicLogs: PanicLog[] = []
       let moodLogs: any[] = []
       let gratitudeLogs: any[] = []
+      let trainingCounts: {[date: string]: number} = {} // トレーニング回数をカウント
 
-      if (user) {
+      // ユーザーIDを取得（ログインしていない場合はlocalStorageから）
+      const userId = user ? user.id : localStorage.getItem('userId') || 'anonymous'
+
+      console.log('Log page - user:', user)
+      console.log('Log page - userId:', userId)
+      console.log('Log page - timeRange:', timeRange)
+      console.log('Log page - fromDate:', fromDate)
+
+      if (userId && userId !== 'anonymous') {
         const createQuery = (table: string) => {
-          let query = supabase.from(table).select('*').eq('user_id', user.id)
+          let query = supabase.from(table).select('*').eq('user_id', userId)
           const dateColumn = table === 'panic_attack_logs' ? 'created_at' : 'date';
           if (fromDate) {
             query = query.gte(dateColumn, fromDate)
@@ -101,58 +117,109 @@ export default function LogPage() {
         const { data: gratitudeData } = await createQuery('gratitude_logs')
         const { data: panicData } = await createQuery('panic_attack_logs')
         
+        console.log('Log page - moodData:', moodData)
+        console.log('Log page - gratitudeData:', gratitudeData)
+        console.log('Log page - panicData:', panicData)
+        
         moodLogs = moodData || []
         gratitudeLogs = gratitudeData || []
         supabasePanicLogs = (panicData as PanicLog[]) || []
-      } else {
-        // ログインしていない場合：ダミーの気分・トレーニングデータを生成
-        const days = timeRange === '30d' ? 30 : (timeRange === '90d' ? 90 : 30);
-        const today = new Date();
-
-        moodLogs = Array.from({ length: days }, (_, i) => {
-          const date = new Date(today);
-          date.setDate(today.getDate() - (days - 1 - i));
-          
-          // 必ず今日の記録は作成し、他はランダム
-          const shouldLog = (i === days - 1) || Math.random() > 0.3;
-
-          return {
-            date: date.toISOString().split('T')[0],
-            score: shouldLog ? Math.floor(Math.random() * 10) + 1 : null,
-          };
-        }).filter(log => log.score !== null);
         
-        // 気分記録がある日のうち、30%の確率でトレーニング記録もあることにする
-        gratitudeLogs = moodLogs.map(log => {
-          // 今日の記録には必ずトレーニング記録も付ける
-          if (new Date(log.date).toDateString() === today.toDateString()) {
-            return { date: log.date };
+        // トレーニング回数をカウント
+        moodLogs.forEach(log => {
+          if (log.source === 'training') {
+            trainingCounts[log.date] = (trainingCounts[log.date] || 0) + 1
           }
-          // 他の日はランダム
-          return Math.random() > 0.7 ? { date: log.date } : null;
-        }).filter((log): log is { date: string } => log !== null);
+        })
+      } else {
+        // ローカルモード：localStorageからデータを取得
+        const days = timeRange === '30d' ? 30 : (timeRange === '90d' ? 90 : 365) // 初回記録の場合は365日分取得
+        const today = new Date()
+        
+        // 過去の日付からlocalStorageのデータを取得
+        for (let i = 0; i < days; i++) {
+          const date = new Date(today)
+          date.setDate(today.getDate() - i)
+          const dateStr = date.toISOString().split('T')[0]
+          
+          // ホーム画面の気分データを取得
+          const homeMoodValue = localStorage.getItem(`mood_${dateStr}`)
+          const homeMoodTime = localStorage.getItem(`mood_time_${dateStr}`)
+          
+          // トレーニング画面の気分データを取得（別のキーで保存されている場合）
+          const trainingMoodValue = localStorage.getItem(`training_mood_${dateStr}`)
+          const trainingMoodTime = localStorage.getItem(`training_mood_time_${dateStr}`)
+          
+          // ホーム画面のデータを優先、なければトレーニング画面のデータを使用
+          let moodValue = homeMoodValue || trainingMoodValue
+          let moodTime = homeMoodTime || trainingMoodTime
+          let source: 'home' | 'training' = homeMoodValue ? 'home' : 'training'
+          
+          if (moodValue) {
+            moodLogs.push({
+              date: dateStr,
+              score: parseInt(moodValue),
+              user_id: 'local',
+              created_at: moodTime || new Date(dateStr).toISOString(),
+              source: source
+            })
+            
+            // トレーニング回数をカウント
+            if (source === 'training') {
+              trainingCounts[dateStr] = (trainingCounts[dateStr] || 0) + 1
+            }
+          }
+          
+          // 感謝データを取得（トレーニング画面で保存されたもの）
+          const gratitudeKey = `gratitude_${dateStr}`
+          const gratitudeValue = localStorage.getItem(gratitudeKey)
+          if (gratitudeValue) {
+            gratitudeLogs.push({
+              date: dateStr,
+              text: gratitudeValue,
+              user_id: 'local'
+            })
+          }
+        }
+        
+        console.log('Log page - local moodLogs:', moodLogs)
+        console.log('Log page - local gratitudeLogs:', gratitudeLogs)
       }
       
       const allPanicLogs = [...supabasePanicLogs, ...localPanicLogs];
       setPanicLogs(allPanicLogs);
 
+      // 初回記録日を特定し、fromDateを更新
+      if (timeRange === 'all') {
+        const moodDates = moodLogs.map(log => log.date).filter(Boolean).sort();
+        if (moodDates.length > 0) {
+          fromDate = moodDates[0]
+        }
+      }
 
       // Combine data
       let dateRange: string[] = []
       if (timeRange === 'all') {
-        const allDates = new Set([
-          ...moodLogs.map(l => l.date),
-          ...gratitudeLogs.map(l => l.date),
-          ...allPanicLogs.map(l => new Date(l.created_at).toISOString().split('T')[0])
-        ]);
+        const allDates = new Set(moodLogs.map(l => l.date));
+        if (fromDate) {
+            const startDate = new Date(fromDate);
+            const endDate = new Date();
+            const days = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+            
+            for (let i = 0; i <= days; i++) {
+                const date = new Date(startDate);
+                date.setDate(startDate.getDate() + i);
+                allDates.add(date.toISOString().split('T')[0]);
+            }
+        }
         dateRange = Array.from(allDates).sort();
       } else {
-        const days = timeRange === '30d' ? 30 : 90
-        dateRange = Array.from({ length: days }, (_, i) => {
-        const date = new Date()
-          date.setDate(date.getDate() - (days - 1 - i))
-        return date.toISOString().split('T')[0]
-      })
+        const allDates = new Set(moodLogs.map(l => l.date));
+        dateRange = Array.from(allDates).sort().filter(date => {
+            const logDate = new Date(date);
+            const from = new Date(fromDate!);
+            return logDate >= from;
+        });
       }
 
       const combinedData: LogData[] = dateRange.map(date => {
@@ -160,39 +227,74 @@ export default function LogPage() {
         const gratitudeLog = gratitudeLogs?.find(log => log.date === date)
         const hasPanicAttack = allPanicLogs.some(log => new Date(log.created_at).toISOString().split('T')[0] === date && log.had_attack)
 
-        // 気分データを5段階に変換（1-10 → 1-5）、データがない場合はnull
+        // 気分データを5段階に変換、データがない場合はnull
         let convertedMood: number | null = null
+        let time: string | undefined = undefined
+        let source: 'home' | 'training' | undefined = undefined
+        let moodText: string | undefined = undefined
+        
         if (moodLog?.score) {
-          if (moodLog.score <= 2) convertedMood = 1
-          else if (moodLog.score <= 4) convertedMood = 2
-          else if (moodLog.score <= 6) convertedMood = 3
-          else if (moodLog.score <= 8) convertedMood = 4
-          else convertedMood = 5
+          // トレーニング画面では1-5のスケールで保存されているので、そのまま使用
+          if (moodLog.score <= 5) {
+            convertedMood = moodLog.score
+          } else {
+            // 1-10のスケールの場合は変換（後方互換性のため）
+            if (moodLog.score <= 2) convertedMood = 1
+            else if (moodLog.score <= 4) convertedMood = 2
+            else if (moodLog.score <= 6) convertedMood = 3
+            else if (moodLog.score <= 8) convertedMood = 4
+            else convertedMood = 5
+          }
+          
+          // 時間情報を取得
+          if (moodLog.created_at) {
+            time = new Date(moodLog.created_at).toLocaleTimeString('ja-JP', { 
+              hour: '2-digit', 
+              minute: '2-digit' 
+            })
+          }
+          
+          // ソース情報を取得
+          source = moodLog.source
+          
+          // 気分テキストを生成
+          if (convertedMood === 1) moodText = 'とても悪い'
+          else if (convertedMood === 2) moodText = '悪い'
+          else if (convertedMood === 3) moodText = '普通'
+          else if (convertedMood === 4) moodText = '良い'
+          else if (convertedMood === 5) moodText = 'とても良い'
         }
 
         return {
           date,
           mood: convertedMood,
           gratitude: !!gratitudeLog,
-          hasPanicAttack
+          hasPanicAttack,
+          time,
+          source,
+          moodText,
+          trainingCount: trainingCounts[date] || 0
         }
       })
 
       setLogData(combinedData)
 
+      console.log('Log page - combinedData:', combinedData)
+      console.log('Log page - logData length:', combinedData.length)
+
       // Calculate stats (using all available data for stats)
       let allMoodLogs: any[] = []
       let allGratitudeLogs: any[] = []
 
-      if (user) {
-        const { data: moodData } = await supabase.from('mood_logs').select('*').eq('user_id', user.id)
+      if (userId && userId !== 'anonymous') {
+        const { data: moodData } = await supabase.from('mood_logs').select('*').eq('user_id', userId)
         allMoodLogs = moodData || []
-        const { data: gratitudeData } = await supabase.from('gratitude_logs').select('*').eq('user_id', user.id)
+        const { data: gratitudeData } = await supabase.from('gratitude_logs').select('*').eq('user_id', userId)
         allGratitudeLogs = gratitudeData || []
       } else {
-        // ログインしていない場合は、生成したダミーデータを統計にも使用する
-        allMoodLogs = moodLogs
-        allGratitudeLogs = gratitudeLogs
+        // ユーザーIDがない場合は空配列
+        allMoodLogs = []
+        allGratitudeLogs = []
       }
             
       const averageMood = allMoodLogs?.length 
@@ -200,32 +302,24 @@ export default function LogPage() {
         : 0
       const totalGratitude = allGratitudeLogs?.length || 0
 
-      // Calculate streak based on combined data of the selected range
+      // 連続記録日数の計算（最新日が今日でなくてもOK）
       let streakDays = 0;
       if (combinedData.length > 0) {
-        const lastLog = combinedData[combinedData.length - 1];
-        // `T00:00:00` を追加してローカルタイムゾーンとして解釈させる
-        const lastLogDate = new Date(lastLog.date + 'T00:00:00'); 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        // 最新の記録が今日のもので、かつ活動がある場合のみストリークを計算
-        if (lastLogDate.getTime() === today.getTime() && (lastLog.mood || lastLog.gratitude)) {
+        // moodまたはgratitudeのどちらかがある日だけ抽出
+        const activityDays = combinedData.filter(d => d.mood || d.gratitude);
+        if (activityDays.length > 0) {
+          // 新しい順に並べ替え
+          const sorted = activityDays.slice().sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+          let prevDate = new Date(sorted[0].date + 'T00:00:00');
           streakDays = 1;
-          // 2番目に新しい記録から遡ってチェック
-          for (let i = combinedData.length - 2; i >= 0; i--) {
-            const currentLog = combinedData[i];
-            const previousLogDate = new Date(combinedData[i + 1].date + 'T00:00:00');
-            const currentLogDate = new Date(currentLog.date + 'T00:00:00');
-
-            const expectedDate = new Date(previousLogDate);
-            expectedDate.setDate(previousLogDate.getDate() - 1);
-
-            // 日付が連続しており、活動があればストリークを増やす
-            if (currentLogDate.getTime() === expectedDate.getTime() && (currentLog.mood || currentLog.gratitude)) {
+          for (let i = 1; i < sorted.length; i++) {
+            const currentDate = new Date(sorted[i].date + 'T00:00:00');
+            const expectedDate = new Date(prevDate);
+            expectedDate.setDate(prevDate.getDate() - 1);
+            if (currentDate.getTime() === expectedDate.getTime()) {
               streakDays++;
-        } else {
-              // 連続が途切れたら終了
+              prevDate = currentDate;
+            } else {
               break;
             }
           }
@@ -362,7 +456,11 @@ export default function LogPage() {
             />
             <Tooltip 
               labelFormatter={(value) => `日付: ${formatDate(value as string)}`}
-              formatter={(value, name, props) => props.payload.mood === null ? ['記録なし', '気分'] : [`${value}`, '気分']}
+              formatter={(value, name, props) => {
+                const entry = logData.find(d => d.date === props.payload.date);
+                const timeInfo = entry?.time ? ` (${entry.time})` : '';
+                return props.payload.mood === null ? ['記録なし', '気分'] : [`${value}${timeInfo}`, '気分'];
+              }}
             />
             <Line 
               type="monotone" 
@@ -373,15 +471,27 @@ export default function LogPage() {
                 const { cx, cy, payload } = props;
                 if (!payload.mood) return null;
                 return (
-                  <circle
-                    key={payload.date}
-                    cx={cx}
-                    cy={cy}
-                    r={5}
-                    fill={getMoodColor(payload.mood)}
-                    stroke="white"
-                    strokeWidth={2}
-                  />
+                  <g key={payload.date}>
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={6}
+                      fill={getMoodColor(payload.mood)}
+                      stroke="white"
+                      strokeWidth={2}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => {
+                        if (payload.time) {
+                          const sourceText = payload.source === 'training' ? 
+                            `\n🧘 トレーニング${payload.trainingCount && payload.trainingCount > 1 ? ` (${payload.trainingCount}回目)` : ''}` : '';
+                          alert(`${formatDate(payload.date)} ${payload.time}\n気分: ${payload.moodText} (${payload.mood}/5)${sourceText}`)
+                        }
+                      }}
+                    />
+                    {payload.time && (
+                      <title>{`${formatDate(payload.date)} ${payload.time} - ${payload.moodText} (${payload.mood}/5)${payload.source === 'training' ? ` 🧘 トレーニング${payload.trainingCount && payload.trainingCount > 1 ? ` (${payload.trainingCount}回目)` : ''}` : ''}`}</title>
+                    )}
+                  </g>
                 );
               }}
               connectNulls
@@ -428,6 +538,11 @@ export default function LogPage() {
                   day: 'numeric',
                   weekday: 'short'
                 })}
+                {log.time && (
+                  <span className="text-sm text-text/60 ml-2">
+                    {log.time}
+                  </span>
+                )}
               </h4>
               <div className="flex items-center space-x-3">
                 {log.mood !== null && (
@@ -448,7 +563,15 @@ export default function LogPage() {
             <div className="space-y-2 text-sm text-text/80">
               {log.mood !== null && (
                 <div className="flex items-center gap-4">
-                  <span>{t('log.list.mood')}: {log.mood}/5</span>
+                  <span>{t('log.list.mood')}: {log.moodText} ({log.mood}/5)</span>
+                  {log.source === 'training' && (
+                    <span className="text-xs text-blue-500">
+                      🧘 トレーニング{log.trainingCount && log.trainingCount > 1 ? ` (${log.trainingCount}回目)` : ''}
+                    </span>
+                  )}
+                  {log.time && (
+                    <span className="text-xs text-text/60">{log.time}</span>
+                  )}
                   {log.gratitude && (
                     <div className="flex items-center space-x-1 text-xs text-blue-500">
                       <MessageCircle className="w-4 h-4" />

@@ -8,8 +8,12 @@ import { Header } from '../components/Header'
 import BreathingCircle from '../components/BreathingCircle'
 
 export default function CalmModePage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { supabase, user } = useSupabase()
+
+  useEffect(() => {
+    console.log('Current language in CalmModePage:', language);
+  }, [language]);
 
   const [isActive, setIsActive] = useState(false)
   const [cycle, setCycle] = useState(0)
@@ -643,8 +647,7 @@ export default function CalmModePage() {
           {/* 発作の記録 */}
           <div style={{ 
             marginTop: '2rem', 
-            paddingTop: '1.5rem', 
-            borderTop: '1px solid #E5E7EB',
+            padding: '1.5rem', 
             backgroundColor: 'white', 
             borderRadius: '0.75rem', 
             boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
@@ -746,27 +749,22 @@ export default function CalmModePage() {
                   {/* 回復時間 */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     <label style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.recovery_time')}</label>
-                    <select
-                      value={recoveryTime}
-                      onChange={(e) => setRecoveryTime(parseInt(e.target.value))}
-                      style={{
-                        padding: '0.5rem',
-                        borderRadius: '0.5rem',
-                        border: '1px solid #D1D5DB',
-                        backgroundColor: 'white',
-                        fontSize: '0.875rem',
-                        color: '#3a4664',
-                        cursor: 'pointer',
-                        outline: 'none'
-                      }}
-                    >
-                      <option value={5}>{t('panic.recovery_time_5')}</option>
-                      <option value={15}>{t('panic.recovery_time_15')}</option>
-                      <option value={30}>{t('panic.recovery_time_30')}</option>
-                      <option value={60}>{t('panic.recovery_time_60')}</option>
-                      <option value={120}>{t('panic.recovery_time_120')}</option>
-                      <option value={121}>{t('panic.recovery_time_more')}</option>
-                    </select>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <input
+                        type="number"
+                        value={recoveryTime}
+                        onChange={(e) => setRecoveryTime(parseInt(e.target.value))}
+                        style={{
+                          padding: '0.5rem',
+                          borderRadius: '0.5rem',
+                          border: '1px solid #D1D5DB',
+                          backgroundColor: 'white',
+                          fontSize: '0.875rem',
+                          width: '5rem'
+                        }}
+                      />
+                      <span style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.minutes')}</span>
+                    </div>
                   </div>
                 </>
               )}
@@ -784,15 +782,10 @@ export default function CalmModePage() {
                   borderRadius: '0.5rem',
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'background-color 0.2s',
-                  opacity: 1 // 常に不透明にする
+                  transition: 'background-color 0.2s'
                 }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = 'rgb(120, 150, 200)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'rgb(136, 166, 218)';
-                }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgb(120, 150, 200)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgb(136, 166, 218)'; }}
               >
                 {t('log.save')}
               </button>

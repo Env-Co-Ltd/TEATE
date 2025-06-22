@@ -23,6 +23,9 @@ export default function TrainingPage() {
     { scale: 1.3, opacity: 1 }
   )
   const router = useRouter()
+  const [isLoading, setIsLoading] = useState(false)
+  const [hasLoggedToday, setHasLoggedToday] = useState(false)
+  const [isConnected, setIsConnected] = useState(true)
   
   useEffect(() => {
     const interval = setInterval(() => {
@@ -62,33 +65,62 @@ export default function TrainingPage() {
   const handleTrainingComplete = async () => {
     const userId = localStorage.getItem('userId') || 'anonymous'
     const today = new Date().toISOString().split('T')[0]
+    const now = new Date().toISOString()
+
+    console.log('Training completion - userId:', userId)
+    console.log('Training completion - today:', today)
+    console.log('Training completion - finalMood:', finalMood)
+    console.log('Training completion - gratitudeText:', gratitudeText)
+    console.log('Training completion - reflectionAnswers:', reflectionAnswers)
 
     try {
-      // Save gratitude log
-      await supabase
-        .from('gratitude_logs')
-        .insert({
-          user_id: userId,
-          date: today,
-          text: gratitudeText,
-          reflection_answers: reflectionAnswers,
-          created_at: new Date().toISOString()
-        })
+      // Supabaseに接続を試行
+      const { data: testData } = await supabase.from('mood_logs').select('count').limit(1)
+      
+      if (testData !== null) {
+        // Supabaseに接続可能：データベースに保存
+        const gratitudeResult = await supabase
+          .from('gratitude_logs')
+          .insert({
+            user_id: userId,
+            date: today,
+            text: gratitudeText,
+            reflection_answers: reflectionAnswers,
+            created_at: now
+          })
 
-      // Save mood log
-      await supabase
-        .from('mood_logs')
-        .upsert({
-          user_id: userId,
-          date: today,
-          score: finalMood,
-          created_at: new Date().toISOString()
-        })
+        console.log('Gratitude log save result:', gratitudeResult)
 
-      setCurrentStep('complete')
+        const moodResult = await supabase
+          .from('mood_logs')
+          .upsert({
+            user_id: userId,
+            date: today,
+            score: finalMood,
+            created_at: now,
+            source: 'training'
+          }, { onConflict: 'user_id,date' })
+
+        console.log('Mood log save result:', moodResult)
+        setHasLoggedToday(true)
+      } else {
+        throw new Error('Supabase connection failed')
+      }
     } catch (error) {
-      console.error('Error saving training data:', error)
+      console.log('Supabase connection failed, saving to localStorage:', error)
+      
+      // ローカルモード：localStorageに保存
+      localStorage.setItem(`mood_${today}`, finalMood.toString())
+      localStorage.setItem(`mood_time_${today}`, now)
+      localStorage.setItem(`mood_source_${today}`, 'training')
+      localStorage.setItem(`gratitude_${today}`, gratitudeText)
+      localStorage.setItem(`reflection_${today}`, JSON.stringify(reflectionAnswers))
+      
+      console.log('Data saved to localStorage')
+      setHasLoggedToday(true)
     }
+
+    setCurrentStep('complete')
   }
 
   const getMoodColor = (value: number) => {
@@ -268,6 +300,16 @@ export default function TrainingPage() {
       <p className="text-text/70">
         {t('training.record_saved')}
       </p>
+
+      <div className="glass-effect rounded-2xl p-4">
+        <p className="text-sm text-text/70 mb-2">記録時間</p>
+        <p className="text-lg font-semibold text-primary">
+          {new Date().toLocaleTimeString('ja-JP', { 
+            hour: '2-digit', 
+            minute: '2-digit' 
+          })}
+        </p>
+      </div>
 
       <button
         onClick={() => router.push('/')}

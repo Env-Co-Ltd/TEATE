@@ -15,6 +15,7 @@ export function MoodSlider() {
   const [isLoading, setIsLoading] = useState(false)
   const [weeklyAverage, setWeeklyAverage] = useState<number | null>(null)
   const [streak, setStreak] = useState(0)
+  const [todayLogTime, setTodayLogTime] = useState<string | null>(null)
 
   useEffect(() => {
     checkSupabaseConnection()
@@ -41,6 +42,7 @@ export function MoodSlider() {
         if (data) {
           setMood(data.score)
           setHasLoggedToday(true)
+          setTodayLogTime(data.created_at)
         }
       } catch (error) {}
     } else {
@@ -48,6 +50,7 @@ export function MoodSlider() {
       if (savedMood) {
         setMood(parseInt(savedMood))
         setHasLoggedToday(true)
+        setTodayLogTime(localStorage.getItem(`mood_time_${today}`))
       }
     }
   }
@@ -91,21 +94,33 @@ export function MoodSlider() {
   const handleSaveMood = async () => {
     setIsLoading(true)
     const today = new Date().toISOString().split('T')[0]
+    const now = new Date().toISOString()
     const userId = localStorage.getItem('userId') || 'anonymous'
     
     if (isConnected) {
       try {
-        const { error } = await supabase.from('mood_logs').upsert({ user_id: userId, date: today, score: mood, created_at: new Date().toISOString() }, { onConflict: 'user_id,date' })
+        const { error } = await supabase.from('mood_logs').upsert({ 
+          user_id: userId, 
+          date: today, 
+          score: mood, 
+          created_at: now,
+          source: 'home'
+        }, { onConflict: 'user_id,date' })
         if (error) throw error
         setHasLoggedToday(true)
+        setTodayLogTime(now)
         calculateWeeklyStats()
       } catch (error) {
         localStorage.setItem(`mood_${today}`, mood.toString())
+        localStorage.setItem(`mood_time_${today}`, now)
         setHasLoggedToday(true)
+        setTodayLogTime(now)
       }
     } else {
       localStorage.setItem(`mood_${today}`, mood.toString())
+      localStorage.setItem(`mood_time_${today}`, now)
       setHasLoggedToday(true)
+      setTodayLogTime(now)
     }
     setIsLoading(false)
   }
@@ -240,6 +255,34 @@ export function MoodSlider() {
                 </div>
             </div>
           )}
+          </div>
+        </div>
+      )}
+      
+      {todayLogTime && (
+        <div className="flex justify-center mb-4 sm:mb-6">
+          <div 
+            className="p-3 sm:p-4 rounded-2xl"
+            style={{ 
+              backgroundColor: '#fce7f3',
+              minWidth: '280px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-primary" style={{ flexShrink: 0 }} />
+              <div>
+                <p className="text-xs sm:text-sm text-text/70">今日の記録時間</p>
+                <p className="text-sm sm:text-base font-semibold text-primary">
+                  {new Date(todayLogTime).toLocaleTimeString('ja-JP', { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                  })}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       )}

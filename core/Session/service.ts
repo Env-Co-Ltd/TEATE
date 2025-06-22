@@ -22,7 +22,7 @@ export default class Service extends HttpRequest {
     .request
     .get(`${this.url}/city/${cityId}/theater/${theaterId}/partnership/${partnershipSlug}${date ? `?date=${date}` : ''}`)
     .then(response => {
-      const data = response.data || response || [];
+      const data = response.data || response;
       return Array.isArray(data) ? data.map(parseSession) : [];
     })
 
@@ -32,7 +32,7 @@ export default class Service extends HttpRequest {
     .request
     .get(`${this.url}/city/${cityId}/theater/url-key/${theaterUrlKey}/partnership/${partnershipSlug}${date ? `?date=${date}` : ''}`)
     .then(response => {
-      const data = response.data || response || [];
+      const data = response.data || response;
       return Array.isArray(data) ? data.map(parseSession) : [];
     })
 
@@ -42,7 +42,7 @@ export default class Service extends HttpRequest {
     .request
     .get(`${this.url}/city/${cityId}/event/${eventId}/partnership/${partnershipSlug}${date ? `?date=${date}` : ''}`)
     .then(response => {
-      const data = response.data || response || [];
+      const data = response.data || response;
       return Array.isArray(data) ? data.map(parseSession) : [];
     })
 
@@ -52,7 +52,7 @@ export default class Service extends HttpRequest {
     .request
     .get(`${this.url}/city/${cityId}/event/${eventUrlKey}/partnership/${partnershipSlug}`)
     .then(response => {
-      const data = response.data || response || [];
+      const data = response.data || response;
       return Array.isArray(data) ? data.map(parseSession) : [];
     })
 
@@ -62,7 +62,7 @@ export default class Service extends HttpRequest {
     .request
     .get(`${this.url}/city/${cityId}/theater/${theaterId}/dates/partnership/${partnershipSlug}`)
     .then(response => {
-      const data = response.data || response || [];
+      const data = response.data || response;
       return Array.isArray(data) ? data.map(parseSession) : [];
     })
 
@@ -72,7 +72,7 @@ export default class Service extends HttpRequest {
     .request
     .get(`${this.url}/city/${cityId}/event/${eventId}/dates/partnership/${partnershipSlug}`)
     .then(response => {
-      const data = response.data || response || [];
+      const data = response.data || response;
       return Array.isArray(data) ? data.map(parseSession) : [];
     })
 
