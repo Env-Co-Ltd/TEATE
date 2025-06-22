@@ -11,17 +11,18 @@ export async function GET(request: Request) {
   
   console.log('Auth callback received. Code:', code ? 'present' : 'missing');
   console.log('Origin:', requestUrl.origin);
+  console.log('Full URL:', request.url);
 
   if (code) {
-    // Cookieストアを明示的に取得
-    const cookieStore = cookies()
-    
-    // Supabaseクライアントを初期化
-    const supabase = createRouteHandlerClient({ 
-      cookies: () => cookieStore 
-    })
-    
     try {
+      // Cookieストアを明示的に取得
+      const cookieStore = cookies()
+      
+      // Supabaseクライアントを初期化
+      const supabase = createRouteHandlerClient({ 
+        cookies: () => cookieStore 
+      })
+      
       console.log('Exchanging code for session...');
       
       // セッション交換を実行
@@ -32,8 +33,14 @@ export async function GET(request: Request) {
         console.error('Error details:', {
           message: error.message,
           status: error.status,
-          code: error.code
+          code: error.code,
+          name: error.name
         });
+        
+        // エラーの詳細をログに出力
+        if (error.message?.includes('code challenge')) {
+          console.error('PKCE Error detected. This usually means cookie issues.');
+        }
         
         const errorMessage = encodeURIComponent(error.message);
         return NextResponse.redirect(new URL(`/login?error=auth_failed&message=${errorMessage}`, requestUrl.origin))
@@ -70,10 +77,30 @@ export async function GET(request: Request) {
 
       // 成功時はホームページにリダイレクト
       console.log('Redirecting to home page');
-      return NextResponse.redirect(new URL('/', requestUrl.origin))
+      const response = NextResponse.redirect(new URL('/', requestUrl.origin))
+      
+      // セッションCookieを明示的に設定
+      if (data.session) {
+        response.cookies.set('sb-access-token', data.session.access_token, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: data.session.expires_in
+        })
+        
+        response.cookies.set('sb-refresh-token', data.session.refresh_token, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: 60 * 60 * 24 * 30 // 30 days
+        })
+      }
+      
+      return response
       
     } catch (error: any) {
       console.error('Auth callback general catch block error:', error);
+      console.error('Error stack:', error.stack);
       const errorMessage = encodeURIComponent(error.message);
       return NextResponse.redirect(new URL(`/login?error=auth_failed&message=${errorMessage}`, requestUrl.origin))
     }
