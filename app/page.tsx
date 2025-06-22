@@ -10,12 +10,24 @@ import { Header } from './components/Header'
 import { WeatherWidget } from './components/WeatherWidget'
 import { MoodSlider } from './components/MoodSlider'
 import { QuickActions } from './components/QuickActions'
-
-import { ConnectionStatus } from './components/ConnectionStatus'
 import { SupabaseTestPanel } from './components/SupabaseTestPanel'
+import { ConnectionStatus } from './components/ConnectionStatus'
+
+
+const localeMap: { [key in 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi' | 'ar']: string } = {
+  ja: 'ja-JP',
+  en: 'en-US',
+  zh: 'zh-CN',
+  ko: 'ko-KR',
+  es: 'es-ES',
+  fr: 'fr-FR',
+  de: 'de-DE',
+  hi: 'hi-IN',
+  ar: 'ar-SA',
+};
 
 export default function HomePage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { user } = useSupabase()
   const router = useRouter()
   const [currentTime, setCurrentTime] = useState(new Date())
@@ -62,13 +74,11 @@ export default function HomePage() {
 
   const getTimeBasedGreeting = () => {
     const hour = currentTime.getHours()
-    if (hour < 6) return t('greeting.night')
+    if (hour < 6) return t('greeting.morning')
     if (hour < 12) return t('greeting.morning')
     if (hour < 18) return t('greeting.afternoon')
     return t('greeting.evening')
   }
-
-
 
   if (isLoading) {
     return (
@@ -108,110 +118,103 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* ヘッダー */}
+    <>
       <Header />
-      
-      {/* メインコンテンツ */}
-      <div className="flex-1 flex justify-center items-start" style={{ paddingLeft: '5%', paddingRight: '5%' }}>
-        <div className="w-full max-w-2xl py-6 pb-20" style={{ margin: '0 auto' }}>
-        
-        {/* グリーティングと日付 */}
-        <motion.div 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="text-center"
-        >
-          <h1 className="text-xl sm:text-2xl font-light text-text mb-2">
-            {getTimeBasedGreeting()}、{userName}さん
-          </h1>
-          <p className="text-sm text-text/70 mb-2">
-            {currentTime.toLocaleDateString('ja-JP', { 
-              weekday: 'long', 
-              year: 'numeric', 
-              month: 'long', 
-              day: 'numeric' 
-            })}
-          </p>
-        </motion.div>
+      <div className="min-h-screen bg-background text-text">
+        <main className="p-4 pt-10">
+          <div className="max-w-3xl mx-auto space-y-8">
+            {/* グリーティングと日付 */}
+            <motion.div 
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="text-center"
+              style={{ marginTop: '15px', marginBottom: '15px' }}
+            >
+              <h1 className="text-xl sm:text-2xl font-bold text-text mb-2">
+                {`${getTimeBasedGreeting()}、${userName}${language === 'ja' ? 'さん' : ''}`}
+              </h1>
+              <p className="text-sm mb-2 text-text">
+                {currentTime.toLocaleDateString(localeMap[language] || 'default', { 
+                  weekday: 'long', 
+                  year: 'numeric', 
+                  month: 'long', 
+                  day: 'numeric' 
+                })}
+              </p>
+            </motion.div>
 
-        {/* 天気ウィジェット */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.1 }}
-          style={{ marginTop: '15px' }}
-        >
-          {/* 天気ウィジェット - 背景カード付き */}
-          <div 
-            className="rounded-2xl p-4"
-            style={{ backgroundColor: '#e0f7ff' }}
-          >
-          <div className="flex justify-center">
-            <WeatherWidget />
+            {/* 天気ウィジェット */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.1 }}
+              style={{ marginTop: '15px' }}
+            >
+              <div 
+                className="rounded-2xl p-4"
+                style={{ backgroundColor: 'rgba(166, 218, 244, 0.2)' }}
+              >
+                <div className="flex justify-center">
+                  <WeatherWidget />
+                </div>
+              </div>
+            </motion.div>
+            
+            {/* Supabase Test Panel */}
+            {showTestPanel && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+              >
+                <SupabaseTestPanel />
+              </motion.div>
+            )}
+
+            {/* 気分スライダー */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              style={{ marginTop: '15px' }}
+            >
+              <h2 className="text-lg font-semibold text-text mb-3">{t('mood.question')}</h2>
+              <MoodSlider />
+            </motion.div>
+
+            {/* Quick Actions */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5 }}
+              style={{ marginTop: '15px' }}
+            >
+              <QuickActions />
+            </motion.div>
+
+            {/* 接続ステータス - 一番下 */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.7 }}
+              className="flex justify-center"
+              style={{ marginTop: '15px' }}
+            >
+              <ConnectionStatus />
+            </motion.div>
+            {/* Test Panel Toggle */}
+            <div className="text-center mb-6">
+              <button
+                onClick={() => setShowTestPanel(!showTestPanel)}
+                className="text-xs text-primary hover:text-primary/80 underline"
+              >
+                {showTestPanel ? '接続テストを隠す' : '接続テストを表示'}
+              </button>
+            </div>
           </div>
-          </div>
-        </motion.div>
-        
-
-
-        {/* Supabase Test Panel */}
-        {showTestPanel && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-          >
-            <SupabaseTestPanel />
-          </motion.div>
-        )}
-
-        {/* 気分スライダー */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          style={{ marginTop: '15px' }}
-        >
-          <MoodSlider />
-        </motion.div>
-
-
-
-        {/* Quick Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          style={{ marginTop: '15px' }}
-        >
-          <QuickActions />
-        </motion.div>
-
-
-
-        {/* 接続ステータス - 一番下 */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.7 }}
-          className="flex justify-center"
-          style={{ marginTop: '15px' }}
-        >
-          <ConnectionStatus />
-        </motion.div>
-                {/* Test Panel Toggle */}
-                <div className="text-center mb-6">
-          <button
-            onClick={() => setShowTestPanel(!showTestPanel)}
-            className="text-xs text-primary hover:text-primary/80 underline"
-          >
-            {showTestPanel ? '接続テストを隠す' : '接続テストを表示'}
-          </button>
-        </div>
-        </div>
+        </main>
       </div>
-    </div>
+    </>
   )
 }

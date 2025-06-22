@@ -159,7 +159,7 @@ export function QuickActions() {
                 >
                   {index === 0 && (
                     <>
-                      <h2 className="text-white text-sm font-bold" style={{ 
+                      <h2 className="text-text text-sm font-bold" style={{ 
                         margin: '0',
                         lineHeight: '1.2',
                         wordWrap: 'break-word',
@@ -168,7 +168,7 @@ export function QuickActions() {
                       }}>
                         {t('calmMode.title') || 'Calm モード'}
                       </h2>
-                      <p className="text-white" style={{ 
+                      <p className="text-text" style={{ 
                         margin: '0',
                         marginTop: '3px',
                         lineHeight: '1.2',
@@ -183,7 +183,7 @@ export function QuickActions() {
                   )}
                   {index === 1 && (
                     <>
-                      <h2 className="text-white text-sm font-bold" style={{ 
+                      <h2 className="text-text text-sm font-bold" style={{ 
                         margin: '0',
                         lineHeight: '1.2',
                         wordWrap: 'break-word',
@@ -192,7 +192,7 @@ export function QuickActions() {
                       }}>
                         {rabbitName}{t('chat.title')}
                       </h2>
-                      <p className="text-white" style={{ 
+                      <p className="text-text" style={{ 
                         margin: '0',
                         marginTop: '3px',
                         lineHeight: '1.2',
@@ -201,13 +201,13 @@ export function QuickActions() {
                         overflowWrap: 'break-word',
                         maxWidth: '100%'
                       }}>
-{t('chat.description')}
+                        {t('chat.description')}
                       </p>
                     </>
                   )}
                   {index === 2 && (
                     <>
-                      <h2 className="text-white text-sm font-bold" style={{ 
+                      <h2 className="text-text text-sm font-bold" style={{ 
                         margin: '0',
                         lineHeight: '1.2',
                         wordWrap: 'break-word',
@@ -216,7 +216,7 @@ export function QuickActions() {
                       }}>
                         {t('training.title')}
                       </h2>
-                      <p className="text-white" style={{ 
+                      <p className="text-text" style={{ 
                         margin: '0',
                         marginTop: '3px',
                         lineHeight: '1.2',
@@ -225,22 +225,22 @@ export function QuickActions() {
                         overflowWrap: 'break-word',
                         maxWidth: '100%'
                       }}>
-{t('training.description')}
+                        {t('training.description')}
                       </p>
                     </>
                   )}
                   {index === 3 && (
                     <>
-                      <h2 className="text-white text-sm font-bold" style={{ 
+                      <h2 className="text-text text-sm font-bold" style={{ 
                         margin: '0',
                         lineHeight: '1.2',
                         wordWrap: 'break-word',
                         overflowWrap: 'break-word',
                         maxWidth: '100%'
                       }}>
-                        {t('reflection.title')}
+                        {t('log.title')}
                       </h2>
-                      <p className="text-white" style={{ 
+                      <p className="text-text" style={{ 
                         margin: '0',
                         marginTop: '3px',
                         lineHeight: '1.2',
@@ -249,7 +249,7 @@ export function QuickActions() {
                         overflowWrap: 'break-word',
                         maxWidth: '100%'
                       }}>
-{t('reflection.description')}
+                        {t('log.description')}
                 </p>
                     </>
                   )}

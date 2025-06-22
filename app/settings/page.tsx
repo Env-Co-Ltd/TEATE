@@ -2,37 +2,71 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Globe, Bell, Moon, Music, User, ArrowLeft, LogOut } from 'lucide-react'
+import { Bell, User, ArrowLeft, LogOut, Download } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useLanguage } from '../providers/LanguageProvider'
 import { Header } from '../components/Header'
 import { useSupabase } from '../providers/SupabaseProvider'
+import packageJson from '../../package.json'
 
 export default function SettingsPage() {
   const router = useRouter()
-  const { language, setLanguage } = useLanguage()
+  const { language, setLanguage, t } = useLanguage()
   const { supabase } = useSupabase()
   const [settings, setSettings] = useState({
     userName: '',
     rabbitName: '',
-    bedtime: '22:00',
-    notifications: true,
-    nightMode: false,
-    backgroundMusic: 'forest'
+    bedtime: '20:00',
+    notifications: true
   })
+  const [openSelect, setOpenSelect] = useState<string | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
+  const [isAppInstalled, setIsAppInstalled] = useState(false)
 
   useEffect(() => {
     loadSettings()
+
+    const checkAppInstalled = () => {
+      const isStandalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as any).standalone === true
+      setIsAppInstalled(isStandalone)
+    }
+
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault()
+      setDeferredPrompt(e)
+    }
+
+    checkAppInstalled()
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+    window.addEventListener('appinstalled', () => {
+      setIsAppInstalled(true)
+      setDeferredPrompt(null)
+    })
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+    }
   }, [])
+
+  const handleInstallPWA = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt()
+      const { outcome } = await deferredPrompt.userChoice
+      if (outcome === 'accepted') {
+        console.log('PWA installed successfully')
+      }
+      setDeferredPrompt(null)
+    }
+  }
 
   const loadSettings = () => {
     const savedSettings = {
       userName: localStorage.getItem('userName') || '',
       rabbitName: localStorage.getItem('rabbitName') || 'ぴょん',
-      bedtime: localStorage.getItem('bedtime') || '22:00',
-      notifications: localStorage.getItem('notifications') !== 'false',
-      nightMode: localStorage.getItem('nightMode') === 'true',
-      backgroundMusic: localStorage.getItem('backgroundMusic') || 'forest'
+      bedtime: localStorage.getItem('bedtime') || '20:00',
+      notifications: localStorage.getItem('notifications') !== 'false'
     }
     setSettings(savedSettings)
   }
@@ -61,7 +95,7 @@ export default function SettingsPage() {
   }
 
   const handleResetApp = () => {
-    if (confirm('アプリをリセットしますか？すべてのデータが削除されます。')) {
+    if (confirm(t('settings.reset_confirmation'))) {
       // Clear all localStorage data
       localStorage.clear()
       // Redirect to onboarding
@@ -69,49 +103,54 @@ export default function SettingsPage() {
     }
   }
 
+  const isInstallable = !!deferredPrompt && !isAppInstalled
+  const installDescription = isAppInstalled
+    ? t('settings.add_to_homescreen_description_installed')
+    : isInstallable
+    ? t('settings.add_to_homescreen_description_installable')
+    : t('settings.add_to_homescreen_description_unavailable')
+
   const settingSections = [
     {
-      title: 'プロフィール',
+      title: t('settings.app_settings'),
+      icon: Download,
+      items: [
+        {
+          label: t('settings.add_to_homescreen'),
+          type: 'toggle',
+          value: false,
+          onChange: handleInstallPWA,
+          disabled: !isInstallable,
+          description: installDescription
+        }
+      ]
+    },
+    {
+      title: t('settings.profile'),
       icon: User,
       items: [
         {
-          label: 'あなたの名前',
+          label: t('settings.your_name'),
           type: 'input',
           value: settings.userName,
           onChange: (value: string) => saveSettings('userName', value),
-          placeholder: 'お名前を入力してください'
+          placeholder: t('settings.enter_your_name')
         },
         {
-          label: 'うさぎの名前',
+          label: t('settings.rabbit_name'),
           type: 'input',
           value: settings.rabbitName,
           onChange: (value: string) => saveSettings('rabbitName', value),
-          placeholder: 'うさぎの名前を入力してください'
+          placeholder: t('settings.enter_rabbit_name')
         }
       ]
     },
     {
-      title: '言語設定',
-      icon: Globe,
-      items: [
-        {
-          label: '言語',
-          type: 'select',
-          value: language,
-          onChange: setLanguage,
-          options: [
-            { value: 'ja', label: '日本語' },
-            { value: 'en', label: 'English' }
-          ]
-        }
-      ]
-    },
-    {
-      title: '通知設定',
+      title: t('settings.notifications'),
       icon: Bell,
       items: [
         {
-          label: '通知を有効にする',
+          label: t('settings.enable_notifications'),
           type: 'toggle',
           value: settings.notifications,
           onChange: (value: boolean) => {
@@ -123,7 +162,7 @@ export default function SettingsPage() {
           }
         },
         {
-          label: '就寝時刻',
+          label: t('settings.bedtime'),
           type: 'time',
           value: settings.bedtime,
           onChange: (value: string) => {
@@ -132,35 +171,6 @@ export default function SettingsPage() {
               scheduleBedtimeNotification()
             }
           }
-        }
-      ]
-    },
-    {
-      title: '表示設定',
-      icon: Moon,
-      items: [
-        {
-          label: 'ナイトモード',
-          type: 'toggle',
-          value: settings.nightMode,
-          onChange: (value: boolean) => saveSettings('nightMode', value)
-        }
-      ]
-    },
-    {
-      title: '音楽設定',
-      icon: Music,
-      items: [
-        {
-          label: 'デフォルトBGM',
-          type: 'select',
-          value: settings.backgroundMusic,
-          onChange: (value: string) => saveSettings('backgroundMusic', value),
-          options: [
-            { value: 'forest', label: '森の音' },
-            { value: 'ocean', label: '海の音' },
-            { value: 'none', label: 'なし' }
-          ]
         }
       ]
     }
@@ -175,7 +185,7 @@ export default function SettingsPage() {
             value={item.value}
             onChange={(e) => item.onChange(e.target.value)}
             placeholder={item.placeholder}
-            className="w-full p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm sm:text-base"
           />
         )
       
@@ -184,10 +194,10 @@ export default function SettingsPage() {
           <select
             value={item.value}
             onChange={(e) => item.onChange(e.target.value)}
-            className="w-full p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm sm:text-base"
           >
             {item.options.map((option: any) => (
-              <option key={option.value} value={option.value}>
+              <option key={option.value} value={option.value} className="text-sm">
                 {option.label}
               </option>
             ))}
@@ -197,9 +207,10 @@ export default function SettingsPage() {
       case 'toggle':
         return (
           <button
-            onClick={() => item.onChange(!item.value)}
+            onClick={() => !item.disabled && item.onChange(!item.value)}
+            disabled={item.disabled}
             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-              item.value ? 'bg-primary' : 'bg-gray-200'
+              item.disabled ? 'bg-gray-100 cursor-not-allowed' : item.value ? 'bg-primary' : 'bg-gray-200'
             }`}
           >
             <span
@@ -211,14 +222,80 @@ export default function SettingsPage() {
         )
       
       case 'time':
-        return (
-          <input
-            type="time"
-            value={item.value}
-            onChange={(e) => item.onChange(e.target.value)}
-            className="w-full p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50"
-          />
-        )
+        {
+          const timeOptions: { value: string, label: string }[] = [];
+          for (let hour = 18; hour <= 24; hour++) {
+            const h = hour === 24 ? 0 : hour;
+            const ampm = h < 12 || h === 24 ? 'AM' : 'PM';
+            let displayHour = h > 12 ? h - 12 : h;
+            if (displayHour === 0) displayHour = 12;
+            
+            const timeString00 = `${String(h).padStart(2, '0')}:00`;
+            timeOptions.push({ value: timeString00, label: `${displayHour}:00 ${ampm}` });
+            
+            if (hour < 24) {
+              const timeString30 = `${String(h).padStart(2, '0')}:30`;
+              timeOptions.push({ value: timeString30, label: `${displayHour}:30 ${ampm}` });
+            }
+          }
+          // AM/PMの修正
+          timeOptions.forEach(opt => {
+            const [hourStr] = opt.value.split(':');
+            const hour = parseInt(hourStr, 10);
+            if (hour >= 18 || hour === 0) {
+              if (opt.label.includes('AM') && hour !== 0) {
+                opt.label = opt.label.replace('AM', 'PM');
+              } else if(hour === 0) {
+                 opt.label = opt.label.replace('PM', 'AM');
+                 if(opt.label.startsWith('0:')) opt.label = '12' + opt.label.substring(1);
+              }
+            }
+          });
+          // 12:30 AM (00:30) を追加
+          timeOptions.push({ value: '00:30', label: '12:30 AM' });
+          // 時間でソート
+          timeOptions.sort((a, b) => a.value.localeCompare(b.value));
+
+
+          const selectedOption = timeOptions.find(opt => opt.value === item.value);
+          const displayValue = selectedOption ? selectedOption.label : item.value;
+          const isOpen = openSelect === item.label;
+
+          return (
+            <div className="relative w-full">
+              <button
+                type="button"
+                className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-xs sm:text-sm text-left bg-white flex justify-between items-center"
+                onClick={() => setOpenSelect(isOpen ? null : item.label)}
+              >
+                <span>{displayValue}</span>
+                <svg className={`w-4 h-4 text-gray-500 transition-transform transform ${isOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+              </button>
+              {isOpen && (
+                <div 
+                  className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg"
+                  style={{ maxHeight: '160px', overflowY: 'auto' }}
+                >
+                  <div className="py-1">
+                    {timeOptions.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className={`w-full text-left px-3 py-2 text-xs sm:text-sm ${item.value === option.value ? 'bg-primary/20' : 'hover:bg-gray-100'}`}
+                        onClick={() => {
+                          item.onChange(option.value);
+                          setOpenSelect(null);
+                        }}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        }
       
       default:
         return null
@@ -231,43 +308,50 @@ export default function SettingsPage() {
       <Header />
       
       {/* メインコンテンツ */}
-      <div className="flex-1 flex justify-center items-start" style={{ paddingLeft: '5%', paddingRight: '5%' }}>
-        <div className="w-full max-w-2xl py-6 pb-20" style={{ margin: '0 auto' }}>
+      <div className="flex-1 flex justify-center items-start px-4 sm:px-5 lg:px-8">
+        <div className="w-full max-w-2xl py-4 sm:py-6 pb-16 sm:pb-20" style={{ margin: '0 auto' }}>
         {/* Header */}
-        <div className="flex items-center mb-6">
+        <div className="flex items-center mb-4 sm:mb-6">
           <button
             onClick={() => router.back()}
             className="p-2 rounded-full hover:bg-gray-100 transition-colors mr-3"
           >
             <ArrowLeft className="w-5 h-5 text-text" />
           </button>
-          <h1 className="text-2xl font-light text-text">設定</h1>
+          <h1 className="text-xl sm:text-2xl font-light text-text">{t('settings.title')}</h1>
         </div>
 
         {/* Settings Sections */}
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
           {settingSections.map((section, sectionIndex) => (
             <motion.div
               key={section.title}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: sectionIndex * 0.1 }}
-              className="glass-effect rounded-2xl p-6"
+              className="glass-effect rounded-xl sm:rounded-2xl p-4 sm:p-6"
             >
-              <div className="flex items-center space-x-3 mb-4">
-                <section.icon className="w-5 h-5 text-primary" />
-                <h2 className="text-lg font-medium text-text">{section.title}</h2>
+              <div className="flex items-center space-x-3 mb-3 sm:mb-4">
+                <section.icon className="w-4 sm:w-5 h-4 sm:h-5 text-primary" />
+                <h2 className="text-base sm:text-lg font-medium text-text">{section.title}</h2>
               </div>
               
-              <div className="space-y-4">
+              <div className="space-y-3 sm:space-y-4">
                 {section.items.map((item, itemIndex) => (
-                  <div key={itemIndex} className="flex items-center justify-between">
-                    <label className="text-text font-medium flex-1 mr-4">
-                      {item.label}
-                    </label>
-                    <div className="flex-shrink-0">
-                      {renderSettingItem(item)}
+                  <div key={itemIndex} className="space-y-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
+                      <label className={`text-text font-medium text-sm sm:text-base ${item.disabled ? 'text-gray-400' : ''}`}>
+                        {item.label}
+                      </label>
+                      <div className="flex-shrink-0 w-full sm:w-auto">
+                        {renderSettingItem(item)}
+                      </div>
                     </div>
+                    {item.description && (
+                      <p className="text-xs text-text/60 ml-0">
+                        {item.description}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -279,22 +363,22 @@ export default function SettingsPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.6 }}
-            className="glass-effect rounded-2xl p-6"
+            className="glass-effect rounded-xl sm:rounded-2xl p-4 sm:p-6"
           >
-            <div className="flex items-center space-x-3 mb-4">
-              <LogOut className="w-5 h-5 text-red-500" />
-              <h2 className="text-lg font-medium text-text">アプリのリセット</h2>
+            <div className="flex items-center space-x-3 mb-3 sm:mb-4">
+              <LogOut className="w-4 sm:w-5 h-4 sm:h-5 text-red-500" />
+              <h2 className="text-base sm:text-lg font-medium text-text">{t('settings.reset_app')}</h2>
             </div>
             
-            <div className="space-y-4">
-              <p className="text-sm text-text/70">
-                すべてのデータを削除して、初期状態に戻します。この操作は取り消せません。
+            <div className="space-y-3 sm:space-y-4">
+              <p className="text-xs sm:text-sm text-text/70">
+                {t('settings.reset_description')}
               </p>
               <button
                 onClick={handleResetApp}
-                className="w-full p-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors font-medium"
+                className="w-full p-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors font-medium text-sm sm:text-base"
               >
-                アプリをリセット
+                {t('settings.reset_button')}
               </button>
             </div>
           </motion.div>
@@ -305,14 +389,14 @@ export default function SettingsPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.7 }}
-          className="glass-effect rounded-2xl p-6 mt-6 text-center"
+          className="glass-effect rounded-xl sm:rounded-2xl p-4 sm:p-6 mt-4 sm:mt-6 text-center"
         >
-          <h3 className="text-lg font-medium text-text mb-2">TE・A・TE</h3>
-          <p className="text-sm text-text/70 mb-2">ウェルネス・メンタルヘルス支援アプリ</p>
-          <p className="text-xs text-text/50">Version 1.0.0</p>
-          <div className="mt-4 text-xs text-text/40">
-            <p>認証方法: {localStorage.getItem('auth_method') === 'google' ? 'Google' : 'ゲスト'}</p>
-            <p>ユーザーID: {localStorage.getItem('user_id')?.substring(0, 8)}...</p>
+          <h3 className="text-base sm:text-lg font-medium text-text mb-2">TE・A・TE</h3>
+          <p className="text-xs sm:text-sm text-text/70 mb-2">{t('settings.app_description')}</p>
+          <p className="text-xs text-text/50">{t('settings.app_version', { version: packageJson.version })}</p>
+          <div className="mt-3 sm:mt-4 text-xs text-text/40">
+            <p>{t('settings.auth_method')}: {localStorage.getItem('auth_method') === 'google' ? t('settings.auth_google') : t('settings.auth_guest')}</p>
+            <p>{t('settings.user_id')}: {localStorage.getItem('user_id')?.substring(0, 8)}...</p>
           </div>
         </motion.div>
         </div>

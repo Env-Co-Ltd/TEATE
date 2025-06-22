@@ -1,267 +1,164 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Send, Mic, MicOff, Volume2, VolumeX } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
 import { Header } from '../components/Header'
-
-
+import { useSupabase } from '../providers/SupabaseProvider'
+import { useLanguage } from '../providers/LanguageProvider'
+import { Send, User } from 'lucide-react'
 
 interface Message {
-  id: string
-  text: string
-  sender: 'user' | 'rabbit'
-  timestamp: Date
+  text?: string;
+  textKey?: string;
+  sender: 'user' | 'assistant';
+  timestamp: string;
+  isTyping?: boolean;
 }
 
 export default function ChatPage() {
+  const { user } = useSupabase()
+  const { t, language } = useLanguage()
   const [messages, setMessages] = useState<Message[]>([
     {
-      id: '1',
-      text: 'こんにちは！今日はどんな気分ですか？何でも話してくださいね。',
-      sender: 'rabbit',
-      timestamp: new Date()
+      textKey: 'chat.initialMessage',
+      sender: 'assistant',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
-  ])
-  const [inputText, setInputText] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [isListening, setIsListening] = useState(false)
-  const [isMuted, setIsMuted] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-  const recognitionRef = useRef<any>(null)
-
-  useEffect(() => {
-    scrollToBottom()
-  }, [messages])
-
-  useEffect(() => {
-    // Initialize speech recognition
-    if ('webkitSpeechRecognition' in window) {
-      recognitionRef.current = new (window as any).webkitSpeechRecognition()
-      recognitionRef.current.continuous = false
-      recognitionRef.current.interimResults = false
-      recognitionRef.current.lang = 'ja-JP'
-      
-      recognitionRef.current.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript
-        setInputText(transcript)
-        setIsListening(false)
-      }
-      
-      recognitionRef.current.onerror = () => {
-        setIsListening(false)
-      }
-      
-      recognitionRef.current.onend = () => {
-        setIsListening(false)
-      }
-    }
-  }, [])
+  ]);
+  const [inputValue, setInputValue] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
 
-  const generateRabbitResponse = async (userMessage: string): Promise<string> => {
-    // Mock OpenAI GPT response for demo
-    // In production, use OpenAI API
-    const responses = [
-      'そうなんですね。あなたの気持ちがよく分かります。',
-      'それは大変でしたね。でも、あなたは頑張っていると思います。',
-      'そんな風に感じることもありますよね。無理しなくていいんですよ。',
-      'あなたの話を聞いていると、とても優しい人だなと思います。',
-      '今日はお疲れさまでした。ゆっくり休んでくださいね。',
-      'そのお気持ち、とてもよく分かります。一人じゃないですよ。',
-      'あなたのペースで大丈夫です。焦らなくていいんです。'
-    ]
-    
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        const randomResponse = responses[Math.floor(Math.random() * responses.length)]
-        resolve(randomResponse)
-      }, 1000 + Math.random() * 2000)
-    })
-  }
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
 
-  const speakText = async (text: string) => {
-    if ('speechSynthesis' in window && !isMuted) {
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.lang = 'ja-JP'
-      utterance.rate = 0.9
-      utterance.pitch = 1.1
-      speechSynthesis.speak(utterance)
-    }
-  }
 
   const handleSendMessage = async () => {
-    if (!inputText.trim() || isLoading) return
+    if (inputValue.trim() === '' || isLoading) return;
 
     const userMessage: Message = {
-      id: Date.now().toString(),
-      text: inputText,
+      text: inputValue,
       sender: 'user',
-      timestamp: new Date()
-    }
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
 
-    setMessages(prev => [...prev, userMessage])
-    setInputText('')
-    setIsLoading(true)
+    const newMessages = [...messages, userMessage];
+    setMessages(newMessages);
+    setInputValue('');
+    setIsLoading(true);
+
+    // Add a typing indicator
+    setMessages(prev => [...prev, { text: '...', sender: 'assistant', timestamp: '', isTyping: true }]);
 
     try {
-      const response = await generateRabbitResponse(inputText)
-      
-      const rabbitMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        text: response,
-        sender: 'rabbit',
-        timestamp: new Date()
+      const response = await fetch('/api/openai', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ message: inputValue, type: 'chat', language: language }),
+      });
+
+      if (!response.ok) {
+        throw new Error('API request failed');
       }
 
-      setMessages(prev => [...prev, rabbitMessage])
-      
-      // Speak the response
-      await speakText(response)
+      const data = await response.json();
+      const assistantMessage: Message = {
+        text: data.response,
+        sender: 'assistant',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+
+      // Replace typing indicator with the actual message
+      setMessages(prev => [...prev.filter(msg => !msg.isTyping), assistantMessage]);
+
     } catch (error) {
-      console.error('Error generating response:', error)
+      console.error('Failed to get response from OpenAI:', error);
+      const errorMessage: Message = {
+        textKey: 'chat.errorMessage',
+        sender: 'assistant',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      // Replace typing indicator with error message
+      setMessages(prev => [...prev.filter(msg => !msg.isTyping), errorMessage]);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
-  const handleVoiceInput = () => {
-    if (!recognitionRef.current) return
-
-    if (isListening) {
-      recognitionRef.current.stop()
-      setIsListening(false)
-    } else {
-      recognitionRef.current.start()
-      setIsListening(true)
+  const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleSendMessage();
     }
-  }
-
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      handleSendMessage()
-    }
-  }
+  };
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(135deg, rgba(166, 218, 244, 0.15) 0%, rgba(241, 191, 255, 0.15) 100%)' }}>
-      {/* ヘッダー */}
+    <div className="flex flex-col h-screen bg-gray-50">
       <Header />
-      
-      {/* メインコンテンツ */}
-      <div className="flex-1 flex justify-center items-start" style={{ paddingLeft: '5%', paddingRight: '5%' }}>
-        <div className="w-full max-w-2xl h-screen flex flex-col pb-20" style={{ margin: '0 auto' }}>
-        {/* Header */}
-        <div className="text-center mb-4 flex-shrink-0">
-          <div className="flex items-center justify-center space-x-4 mb-2">
-            <img
-              src="/rabbit-stay.png"
-              alt="Rabbit"
-              className="w-12 h-12"
-            />
-            <div>
-              <h1 className="text-xl font-medium text-text">ぴょんとお話</h1>
-              <p className="text-sm text-text/70">何でも話してくださいね</p>
+      <main className="flex-1 p-4 space-y-4 overflow-y-auto">
+        {messages.map((msg, index) => (
+          <div key={index} className={`flex items-end gap-2 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
+            {msg.sender === 'assistant' && (
+              <div className="w-10 h-10 rounded-full bg-text flex items-center justify-center flex-shrink-0">
+                <img src="/rabbit-chat.png" alt="assistant" className="w-9 h-9 object-cover" />
             </div>
-            <button
-              onClick={() => setIsMuted(!isMuted)}
-              className="p-2 rounded-full hover:bg-gray-100 transition-colors"
+            )}
+            
+            <div 
+              className={`px-4 py-2 rounded-2xl max-w-[70%] text-white ${msg.sender === 'user' ? 'rounded-br-none' : 'rounded-bl-none'}`}
+              style={{ 
+                backgroundColor: msg.sender === 'user' ? 'rgb(58, 70, 100)' : 'white',
+                color: msg.sender === 'user' ? 'white' : 'rgb(58, 70, 100)',
+                border: msg.sender === 'assistant' ? '1px solid #e5e7eb' : 'none'
+              }}
             >
-              {isMuted ? <VolumeX className="w-5 h-5 text-text/60" /> : <Volume2 className="w-5 h-5 text-text" />}
-            </button>
-          </div>
-        </div>
+              {msg.isTyping ? (
+                <div className="flex items-center justify-center space-x-1">
+                  <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.3s]"></span>
+                  <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.15s]"></span>
+                  <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></span>
+                </div>
+              ) : (
+                <p className="text-sm leading-relaxed">{msg.textKey ? t(msg.textKey) : msg.text}</p>
+              )}
+            </div>
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto space-y-4 mb-4">
-          <AnimatePresence>
-            {messages.map((message) => (
-              <motion.div
-                key={message.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                <div
-                  className={`max-w-xs lg:max-w-md px-4 py-3 rounded-2xl ${
-                    message.sender === 'user'
-                      ? 'bg-primary text-white'
-                      : 'glass-effect text-text'
-                  }`}
-                >
-                  <p className="text-sm">{message.text}</p>
-                  <p className={`text-xs mt-1 ${
-                    message.sender === 'user' ? 'text-white/70' : 'text-text/50'
-                  }`}>
-                    {message.timestamp.toLocaleTimeString('ja-JP', { 
-                      hour: '2-digit', 
-                      minute: '2-digit' 
-                    })}
-                  </p>
-                </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-          
-          {isLoading && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex justify-start"
-            >
-              <div className="glass-effect max-w-xs px-4 py-3 rounded-2xl">
-                <div className="flex space-x-1">
-                  <div className="w-2 h-2 bg-text/40 rounded-full animate-bounce"></div>
-                  <div className="w-2 h-2 bg-text/40 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-                  <div className="w-2 h-2 bg-text/40 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
-                </div>
+            {msg.sender === 'user' && (
+              <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-white flex-shrink-0 self-start">
+                <User className="w-5 h-5" />
               </div>
-            </motion.div>
           )}
-          
+            <span className="text-xs text-gray-400 self-end">{msg.timestamp}</span>
+          </div>
+        ))}
           <div ref={messagesEndRef} />
-        </div>
-
-        {/* Input */}
-        <div className="flex-shrink-0">
-          <div className="glass-effect rounded-2xl p-3 flex items-end space-x-3">
-            <textarea
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
+      </main>
+      <footer className="bg-white border-t border-gray-200 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
               onKeyPress={handleKeyPress}
-              placeholder="メッセージを入力..."
-              className="flex-1 resize-none bg-transparent border-none outline-none text-text placeholder-text/50 max-h-20"
-              rows={1}
+            placeholder={t('chat.placeholder')}
+            className="flex-1 w-full px-4 py-2 text-sm text-gray-800 bg-gray-100 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-400"
               disabled={isLoading}
             />
-            
-            <div className="flex space-x-2">
-              <button
-                onClick={handleVoiceInput}
-                className={`p-2 rounded-full transition-colors ${
-                  isListening 
-                    ? 'bg-red-500 text-white' 
-                    : 'hover:bg-gray-100 text-text/60'
-                }`}
-              >
-                {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-              </button>
-              
               <button
                 onClick={handleSendMessage}
-                disabled={!inputText.trim() || isLoading}
-                className="p-2 rounded-full bg-primary text-white hover:bg-primary/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="p-2 rounded-full text-white transition-colors disabled:opacity-50"
+            style={{ backgroundColor: 'rgb(58, 70, 100)' }}
+            disabled={!inputValue.trim() || isLoading}
               >
                 <Send className="w-5 h-5" />
               </button>
             </div>
-          </div>
-        </div>
-      </div>
+      </footer>
     </div>
   )
 }

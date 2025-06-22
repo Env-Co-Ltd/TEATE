@@ -1,32 +1,55 @@
 'use client'
 
 import { motion } from 'framer-motion'
+import { useLanguage } from '../providers/LanguageProvider'
 
 interface BreathingCircleProps {
-  breathingState?: 'initial' | 'inhale' | 'hold' | 'exhale'
+  breathingState?: 'initial' | 'inhale' | 'hold' | 'exhale' | 'pause'
 }
 
-const breathingTexts = {
-  initial: '最初に息を吐こう',
-  inhale: '息を吸って',
-  hold: '止めて',
-  exhale: '息を吐いて',
-};
+const BreathingCircle: React.FC<BreathingCircleProps> = ({ breathingState = 'initial' }) => {
+  const { t } = useLanguage();
 
-const circleVariants = {
-  initial: { scale: 0.8, transition: { duration: 2, ease: 'easeInOut' } },
-  inhale: { scale: 1.2, transition: { duration: 5, ease: 'easeInOut' } },
-  hold: { scale: 1.2, transition: { duration: 0.1 } },
-  exhale: { scale: 0.6, transition: { duration: 7, ease: 'easeInOut' } },
-};
+  // デバッグログ
+  console.log('BreathingCircle received state:', breathingState);
 
-export default function BreathingCircle({ breathingState = 'initial' }: BreathingCircleProps) {
+  const breathingTexts = {
+    initial: t('breathing.initial'),
+    inhale: t('breathing.inhale'),
+    hold: t('breathing.hold'),
+    exhale: t('breathing.exhale'),
+    pause: t('breathing.pause'),
+  };
+
+  const circleVariants = {
+    initial: { 
+      scale: 0.6, 
+      transition: { duration: 0.1, ease: 'easeInOut' } 
+    },
+    inhale: { 
+      scale: 1.2, 
+      transition: { duration: 5, ease: 'easeInOut' } 
+    },
+    hold: { 
+      scale: 1.2, 
+      transition: { duration: 0, ease: 'linear' } 
+    },
+    exhale: { 
+      scale: 0.6, 
+      transition: { duration: 6, ease: 'easeInOut' } 
+    },
+    pause: { 
+      scale: 0.6, 
+      transition: { duration: 0, ease: 'linear' } 
+    },
+  };
+
   return (
     <div 
       style={{
         position: 'relative',
         width: '320px',
-        height: '320px',
+        height: '400px',
         backgroundImage: 'url(/bg.png)',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
@@ -39,30 +62,31 @@ export default function BreathingCircle({ breathingState = 'initial' }: Breathin
       <div 
         className="absolute inset-0 z-10"
         style={{
-          background: 'rgba(166, 218, 244, 0.5)',
+          background: 'rgba(255, 225, 222, 0.2)',
           borderRadius: '20px'
         }}
       />
       
       {/* Breathing Guide Text */}
       <div 
-        className="absolute z-40 text-white"
+        className="absolute z-20 text-text"
         style={{
-          left: '30px',
-          top: '30px',
+          width: '100%',
+          textAlign: 'center',
+          left: '50%',
+          top: '20px',
           fontSize: '24px',
           fontWeight: 'bold',
-          textShadow: '0 2px 10px rgba(0,0,0,0.5)'
+          transform: 'translateX(-50%) translateY(2rem)'
         }}
       >
         {breathingTexts[breathingState]}
       </div>
-
       {/* Background Particles */}
       {[...Array(15)].map((_, i) => (
         <motion.div
           key={i}
-          className="absolute rounded-full bg-white z-20"
+          className="absolute rounded-full bg-white z-10"
           style={{
             width: Math.random() * 3 + 1 + 'px',
             height: Math.random() * 3 + 1 + 'px',
@@ -86,13 +110,13 @@ export default function BreathingCircle({ breathingState = 'initial' }: Breathin
       <motion.div
         variants={circleVariants}
         animate={breathingState}
-        initial="initial"
-        className="absolute z-30"
+        initial={false}
+        className="absolute z-15"
         style={{ 
           width: '160px',
           height: '160px',
           borderRadius: '50%',
-          background: 'radial-gradient(circle, #ffffff 0%, #fff0f0 20%, #ffe1de 40%, #ffc5c5 60%, #ffaaa5 80%, #ffe1de 100%)',
+          background: 'radial-gradient(circle, #ffc5c5 0%, #ffe1de 30%, #fff0f0 60%, #ffffff 100%)',
           boxShadow: '0 0 60px #ffc5c5, 0 0 100px #ffe1de, inset 0 0 40px #ffffff',
           filter: 'blur(0.3px)',
           position: 'absolute',
@@ -123,4 +147,6 @@ export default function BreathingCircle({ breathingState = 'initial' }: Breathin
       </motion.div>
     </div>
   )
-} 
+}
+
+export default BreathingCircle 

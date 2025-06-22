@@ -4,13 +4,14 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence, useCycle } from 'framer-motion'
 import { ChevronRight, Heart, CheckCircle } from 'lucide-react'
 import { useSupabase } from '../providers/SupabaseProvider'
+import { useLanguage } from '../providers/LanguageProvider'
+import { useRouter } from 'next/navigation'
 import { Header } from '../components/Header'
-
-
 
 type TrainingStep = 'breathing' | 'reflection' | 'mood' | 'complete'
 
 export default function TrainingPage() {
+  const { t } = useLanguage()
   const { supabase } = useSupabase()
   const [currentStep, setCurrentStep] = useState<TrainingStep>('breathing')
   const [breathingComplete, setBreathingComplete] = useState(false)
@@ -21,6 +22,7 @@ export default function TrainingPage() {
     { scale: 1, opacity: 0.7 },
     { scale: 1.3, opacity: 1 }
   )
+  const router = useRouter()
   
   useEffect(() => {
     const interval = setInterval(() => {
@@ -30,10 +32,11 @@ export default function TrainingPage() {
   }, [cycle])
 
   const reflectionQuestions = [
-    { id: 'grateful', text: '今日感謝できることはありましたか？' },
-    { id: 'accomplished', text: '今日何か達成できたことはありましたか？' },
-    { id: 'kind', text: '今日誰かに優しくできましたか？' },
-    { id: 'learned', text: '今日新しいことを学びましたか？' }
+    { id: 'grateful', text: t('training.question_grateful') },
+    { id: 'accomplished', text: t('training.question_accomplished') },
+    { id: 'talked', text: t('training.question_talked') },
+    { id: 'fun', text: t('training.question_fun') },
+    { id: 'health', text: t('training.question_health') }
   ]
 
   const handleBreathingComplete = () => {
@@ -88,6 +91,14 @@ export default function TrainingPage() {
     }
   }
 
+  const getMoodColor = (value: number) => {
+    if (value === 1) return '#2980b9' // blue
+    if (value === 2) return '#3498db' // lighter blue
+    if (value === 3) return '#1abc9c' // green/teal
+    if (value === 4) return '#e67e22' // orange
+    return '#e74c3c'  // red
+  }
+
   const renderBreathingStep = () => (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -95,7 +106,7 @@ export default function TrainingPage() {
       className="text-center"
     >
       <h2 className="text-xl font-medium text-text mb-6">
-        まずは深呼吸から始めましょう
+        {t('training.breathing_title')}
       </h2>
       
       <div className="mb-8">
@@ -107,12 +118,12 @@ export default function TrainingPage() {
             ease: "easeInOut"
           }}
         >
-          <Heart className="w-8 h-8 text-primary" />
+          {/* ハートアイコンを削除 */}
         </motion.div>
       </div>
       
       <p className="text-text/70 mb-6">
-        ゆっくりと3回深呼吸してください
+        {t('training.breathing_instruction')}
       </p>
       
       <motion.button
@@ -121,7 +132,7 @@ export default function TrainingPage() {
         onClick={handleBreathingComplete}
         className="bg-primary text-white px-8 py-3 rounded-full font-medium hover:bg-primary/80 transition-colors"
       >
-        完了
+        {t('training.complete_button')}
       </motion.button>
     </motion.div>
   )
@@ -133,7 +144,7 @@ export default function TrainingPage() {
       className="space-y-6"
     >
       <h2 className="text-xl font-medium text-text text-center mb-6">
-        今日を振り返ってみましょう
+        {t('training.reflection_title')}
       </h2>
       
       {reflectionQuestions.map((question) => (
@@ -144,11 +155,16 @@ export default function TrainingPage() {
               onClick={() => handleReflectionAnswer(question.id, true)}
               className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all ${
                 reflectionAnswers[question.id] === true
-                  ? 'bg-green-500 text-white'
-                  : 'bg-gray-100 text-text hover:bg-gray-200'
+                  ? 'text-white'
+                  : 'text-text hover:bg-gray-200'
               }`}
+              style={{
+                backgroundColor: reflectionAnswers[question.id] === true 
+                  ? 'rgb(136, 166, 218)' 
+                  : 'rgb(243, 244, 246)'
+              }}
             >
-              はい
+              {t('training.yes')}
             </button>
             <button
               onClick={() => handleReflectionAnswer(question.id, false)}
@@ -158,7 +174,7 @@ export default function TrainingPage() {
                   : 'bg-gray-100 text-text hover:bg-gray-200'
               }`}
             >
-              いいえ
+              {t('training.no')}
             </button>
           </div>
         </div>
@@ -173,7 +189,7 @@ export default function TrainingPage() {
           onClick={handleReflectionComplete}
           className="w-full bg-primary text-white py-3 rounded-full font-medium hover:bg-primary/80 transition-colors flex items-center justify-center space-x-2"
         >
-          <span>次へ</span>
+          <span>{t('training.next')}</span>
           <ChevronRight className="w-5 h-5" />
         </motion.button>
       )}
@@ -187,39 +203,40 @@ export default function TrainingPage() {
       className="space-y-6"
     >
       <h2 className="text-xl font-medium text-text text-center mb-6">
-        今の気分を教えてください
+        {t('training.mood_title')}
       </h2>
       
       <div className="glass-effect rounded-2xl p-6">
         <div className="text-center mb-4">
           <span className="text-4xl">
-            {finalMood <= 2 ? '😢' : finalMood <= 4 ? '😕' : finalMood <= 6 ? '😐' : finalMood <= 8 ? '🙂' : '😊'}
+            {finalMood === 1 ? '😢' : finalMood === 2 ? '😕' : finalMood === 3 ? '😐' : finalMood === 4 ? '🙂' : '😊'}
           </span>
         </div>
         
         <input
           type="range"
           min="1"
-          max="10"
+          max="5"
           value={finalMood}
           onChange={(e) => setFinalMood(parseInt(e.target.value))}
           className="mood-slider w-full mb-4"
+          style={{ '--mood-color': getMoodColor(finalMood) } as React.CSSProperties}
         />
         
         <div className="flex justify-between text-xs text-text/60 mb-4">
-          <span>調子悪い</span>
-          <span>調子いい</span>
+          <span>{t('training.mood_very_bad')}</span>
+          <span>{t('training.mood_very_good')}</span>
         </div>
       </div>
       
       <div className="glass-effect rounded-2xl p-6">
         <label className="block text-text mb-3">
-          感謝していることがあれば書いてください（任意）
+          {t('training.gratitude_label')}
         </label>
         <textarea
           value={gratitudeText}
           onChange={(e) => setGratitudeText(e.target.value)}
-          placeholder="今日感謝できることを書いてみましょう..."
+          placeholder={t('training.gratitude_placeholder')}
           className="w-full p-3 border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary/50"
           rows={3}
         />
@@ -231,7 +248,7 @@ export default function TrainingPage() {
         onClick={handleTrainingComplete}
         className="w-full bg-primary text-white py-3 rounded-full font-medium hover:bg-primary/80 transition-colors"
       >
-        完了
+        {t('training.complete_button')}
       </motion.button>
     </motion.div>
   )
@@ -242,52 +259,33 @@ export default function TrainingPage() {
       animate={{ opacity: 1, scale: 1 }}
       className="text-center space-y-6"
     >
-      <CheckCircle className="w-16 h-16 text-green-500 mx-auto" />
+      <CheckCircle className="w-16 h-16 text-[#1abc9c] mx-auto" />
       
       <h2 className="text-xl font-medium text-text">
-        お疲れさまでした！
+        {t('training.final_complete_title')}
       </h2>
       
-      <div className="flex justify-center">
-        <img 
-          src="/rabbit-stay.png"
-          alt="Rabbit"
-          className="w-20 h-20"
-        />
-      </div>
-      
-      <div className="glass-effect rounded-2xl p-6">
-        <p className="text-text/80 mb-4">
-          今日のトレーニングが完了しました。<br />
-          毎日続けることで、心の健康を保つことができます。
-        </p>
-        <p className="text-sm text-primary font-medium">
-          明日もまた一緒に頑張りましょう！
-        </p>
-      </div>
-      
-      <motion.button
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        onClick={() => window.location.href = '/'}
-        className="bg-primary text-white px-8 py-3 rounded-full font-medium hover:bg-primary/80 transition-colors"
+      <p className="text-text/70">
+        {t('training.record_saved')}
+      </p>
+
+      <button
+        onClick={() => router.push('/')}
+        className="bg-gray-200 text-text px-8 py-3 rounded-full font-medium hover:bg-gray-300 transition-colors"
       >
-        ホームに戻る
-      </motion.button>
+        {t('training.back_to_home')}
+      </button>
     </motion.div>
   )
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(135deg, rgba(166, 218, 244, 0.15) 0%, rgba(241, 191, 255, 0.15) 100%)' }}>
-      {/* ヘッダー */}
+    <>
       <Header />
-      
-      {/* メインコンテンツ */}
-      <div className="flex-1 flex justify-center items-start" style={{ paddingLeft: '5%', paddingRight: '5%' }}>
-        <div className="w-full max-w-2xl py-6 pb-20" style={{ margin: '0 auto' }}>
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-light text-text mb-2">トレーニング</h1>
+      <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(135deg, rgba(166, 218, 244, 0.15) 0%, rgba(241, 191, 255, 0.15) 100%)' }}>
+        <main className="flex-1 flex flex-col justify-center items-center p-4">
+          <div className="w-full max-w-md text-center">
+            <div className="mb-8">
+              <h1 className="text-2xl font-light text-text mb-2">{t('header.training')}</h1>
           <div className="flex justify-center space-x-2">
             {['breathing', 'reflection', 'mood', 'complete'].map((step, index) => (
               <div
@@ -302,7 +300,6 @@ export default function TrainingPage() {
           </div>
         </div>
 
-        {/* Content */}
         <AnimatePresence mode="wait">
           <div key={currentStep}>
             {currentStep === 'breathing' && renderBreathingStep()}
@@ -312,7 +309,8 @@ export default function TrainingPage() {
           </div>
         </AnimatePresence>
       </div>
-      </div>
+        </main>
     </div>
+    </>
   )
 }

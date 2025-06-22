@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useLanguage } from '../providers/LanguageProvider'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { Heart, TrendingUp, Calendar } from 'lucide-react'
@@ -9,7 +9,7 @@ import { Heart, TrendingUp, Calendar } from 'lucide-react'
 export function MoodSlider() {
   const { t } = useLanguage()
   const { supabase } = useSupabase()
-  const [mood, setMood] = useState(3)
+  const [mood, setMood] = useState(5)
   const [hasLoggedToday, setHasLoggedToday] = useState(false)
   const [isConnected, setIsConnected] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -25,11 +25,8 @@ export function MoodSlider() {
   const checkSupabaseConnection = async () => {
     try {
       const { data, error } = await supabase.from('mood_logs').select('count').limit(1)
-      if (!error) {
-        setIsConnected(true)
-      }
+      if (!error) setIsConnected(true)
     } catch (error) {
-      console.log('Supabase not connected, using localStorage')
       setIsConnected(false)
     }
   }
@@ -40,22 +37,13 @@ export function MoodSlider() {
     
     if (isConnected) {
       try {
-        const { data } = await supabase
-          .from('mood_logs')
-          .select('*')
-          .eq('user_id', userId)
-          .eq('date', today)
-          .single()
-        
+        const { data } = await supabase.from('mood_logs').select('*').eq('user_id', userId).eq('date', today).single()
         if (data) {
           setMood(data.score)
           setHasLoggedToday(true)
         }
-      } catch (error) {
-        // No mood logged today
-      }
+      } catch (error) {}
     } else {
-      // Use localStorage fallback
       const savedMood = localStorage.getItem(`mood_${today}`)
       if (savedMood) {
         setMood(parseInt(savedMood))
@@ -71,32 +59,23 @@ export function MoodSlider() {
     
     if (isConnected) {
       try {
-        const { data } = await supabase
-          .from('mood_logs')
-          .select('score, date')
-          .eq('user_id', userId)
-          .gte('date', weekAgo.toISOString().split('T')[0])
-          .order('date', { ascending: false })
+        const { data } = await supabase.from('mood_logs').select('score, date').eq('user_id', userId).gte('date', weekAgo.toISOString().split('T')[0]).order('date', { ascending: false })
         
         if (data && data.length > 0) {
           const average = data.reduce((sum, log) => sum + log.score, 0) / data.length
           setWeeklyAverage(Math.round(average * 10) / 10)
           
-          // Calculate streak
           let currentStreak = 0
           const sortedData = data.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-          
           for (let i = 0; i < sortedData.length; i++) {
             const logDate = new Date(sortedData[i].date)
             const expectedDate = new Date(today.getTime() - i * 24 * 60 * 60 * 1000)
-            
             if (logDate.toDateString() === expectedDate.toDateString()) {
               currentStreak++
             } else {
               break
             }
           }
-          
           setStreak(currentStreak)
         }
       } catch (error) {
@@ -111,31 +90,16 @@ export function MoodSlider() {
 
   const handleSaveMood = async () => {
     setIsLoading(true)
-    
     const today = new Date().toISOString().split('T')[0]
     const userId = localStorage.getItem('userId') || 'anonymous'
     
     if (isConnected) {
       try {
-        const { error } = await supabase
-          .from('mood_logs')
-          .upsert({
-            user_id: userId,
-            date: today,
-            score: mood,
-            created_at: new Date().toISOString()
-          }, {
-            onConflict: 'user_id,date'
-          })
-        
-        if (error) {
-          throw error
-        }
-        
+        const { error } = await supabase.from('mood_logs').upsert({ user_id: userId, date: today, score: mood, created_at: new Date().toISOString() }, { onConflict: 'user_id,date' })
+        if (error) throw error
         setHasLoggedToday(true)
         calculateWeeklyStats()
       } catch (error) {
-        console.error('Error saving mood:', error)
         localStorage.setItem(`mood_${today}`, mood.toString())
         setHasLoggedToday(true)
       }
@@ -143,7 +107,6 @@ export function MoodSlider() {
       localStorage.setItem(`mood_${today}`, mood.toString())
       setHasLoggedToday(true)
     }
-    
     setIsLoading(false)
   }
 
@@ -156,11 +119,11 @@ export function MoodSlider() {
   }
 
   const getMoodText = (value: number) => {
-    if (value === 1) return 'とても調子悪い'
-    if (value === 2) return '調子悪い'
-    if (value === 3) return 'ふつう'
-    if (value === 4) return '調子いい'
-    return 'とても調子いい'
+    if (value === 1) return t('mood.very_bad')
+    if (value === 2) return t('mood.bad')
+    if (value === 3) return t('mood.normal')
+    if (value === 4) return t('mood.good')
+    return t('mood.very_good')
   }
 
   const getMoodColor = (value: number) => {
@@ -171,171 +134,77 @@ export function MoodSlider() {
     return '#e74c3c'
   }
 
+  const sliderPercentage = ((mood - 1) / 4) * 100
+  const sliderTrackColor = getMoodColor(mood)
+  const buttonColor = 'rgb(58, 70, 100)'
+  
+  const sliderStyle = {
+    background: `linear-gradient(to right, ${sliderTrackColor} ${sliderPercentage}%, #e2e8f0 ${sliderPercentage}%)`,
+    '--thumb-color': '#ffffff',
+  } as React.CSSProperties
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       className="rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 w-full"
     >
-
-      {/* タイトル */}
-      <div className="text-center mb-4 sm:mb-6">
-        <h3 className="text-base sm:text-lg lg:text-xl font-medium text-text mb-2">
-          今日の調子はどう？
-        </h3>
-      </div>
-      {/* 顔文字とスライダー統合 - 横並びレイアウト */}
       <div className="flex justify-center mb-4 sm:mb-6">
         <motion.div
           className="relative p-4 sm:p-6 rounded-3xl w-full max-w-2xl"
           style={{ 
-            background: `radial-gradient(circle, ${getMoodColor(mood)}15 0%, ${getMoodColor(mood)}05 50%, transparent 100%)`,
-            border: `2px solid ${getMoodColor(mood)}30`,
+            background: `radial-gradient(circle, ${getMoodColor(mood)}1A 0%, ${getMoodColor(mood)}0D 50%, transparent 100%)`,
+            border: `1px solid ${getMoodColor(mood)}40`,
             display: 'flex',
             flexDirection: 'row',
             alignItems: 'center',
-            gap: '12px'
-          }}
-          animate={{ 
-            scale: [1, 1.02, 1],
-          }}
-          transition={{ 
-            duration: 0.6,
-            ease: "easeInOut"
+            gap: '16px'
           }}
         >
-          {/* 顔文字 */}
-          <motion.div
-            className="text-6xl sm:text-7xl lg:text-8xl"
-            style={{ flexShrink: 0, paddingLeft: '16px' }}
-            animate={{ 
-              rotate: mood > 4 ? [0, 5, -5, 0] : [0]
-            }}
-            transition={{ 
-              duration: 0.6,
-              ease: "easeInOut"
-            }}
+          <motion.div 
+            key={mood}
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 15 }}
+            className="text-4xl sm:text-5xl"
           >
             {getMoodEmoji(mood)}
           </motion.div>
-
-          {/* Mood Text */}
-          <motion.div
-            key={mood}
-            initial={{ opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
-            style={{ flexShrink: 0, width: '120px', textAlign: 'left' }}
-          >
-            <p 
-              className="text-xs sm:text-sm lg:text-base font-medium"
-              style={{ 
-                color: getMoodColor(mood),
-                whiteSpace: 'nowrap',
-                transition: 'color 0.3s ease-in-out'
-              }}
-            >
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+             <span className="text-sm font-semibold whitespace-nowrap" style={{ color: getMoodColor(mood) }}>
               {getMoodText(mood)}
-            </p>
-          </motion.div>
-          
-          {/* スライダー部分 */}
-          <div style={{ flex: 1, minWidth: 0, marginLeft: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            </span>
             <input
+              id="mood-slider"
               type="range"
               min="1"
               max="5"
+              step="1"
               value={mood}
               onChange={(e) => handleMoodChange(parseInt(e.target.value))}
-              className="mood-slider"
-              style={{ 
-                width: '120px',
-                transition: 'all 0.2s ease-in-out'
-              }}
-              disabled={isLoading}
+              disabled={hasLoggedToday}
+              className="w-full h-2 rounded-lg appearance-none cursor-pointer mood-slider"
+              style={sliderStyle}
             />
-            {/* 記録ボタン/完了メッセージ */}
-            <AnimatePresence mode="wait">
-              {hasLoggedToday ? (
-                <motion.div
-                  key="completed"
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}
-                >
-                  <Heart className="w-3 h-3 text-success" />
-                  <span className="text-xs text-success font-medium whitespace-nowrap">
-                    記録完了
-                  </span>
-                </motion.div>
-              ) : (
-                <motion.button
-                  key="button"
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={handleSaveMood}
-                  disabled={isLoading}
-                  className="text-xs font-medium px-3 py-1 rounded-full whitespace-nowrap"
-                  style={{
-                    backgroundColor: 'teal',
-                    color: 'white',
-                    border: 'none',
-                    cursor: isLoading ? 'not-allowed' : 'pointer',
-                    opacity: isLoading ? 0.6 : 1,
-                    borderRadius: "8px",
-                    flexShrink: 0,
-                    margin: "5px",
-                    padding: "0px 5px",
-                    height: "14px",
-                    minWidth: "60px"
-                  }}
-                >
-                  {isLoading ? 'saving' : '決定'}
-                </motion.button>
-              )}
-            </AnimatePresence>
           </div>
-          
-          {/* Mood particles */}
-          {mood > 4 && (
-            <motion.div
-              className="absolute inset-0 pointer-events-none"
-              animate={{ rotate: 360 }}
-              transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-            >
-              {[...Array(8)].map((_, i) => (
-                <motion.div
-                  key={i}
-                  className="absolute w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full"
-                  style={{
-                    background: getMoodColor(mood),
-                    left: '50%',
-                    top: '50%',
-                    transformOrigin: `0 ${40 + i * 5}px`,
-                    transform: `rotate(${i * 45}deg) translateY(-${40 + i * 5}px)`
-                  }}
-                  animate={{
-                    opacity: [0, 1, 0],
-                    scale: [0, 1, 0]
-                  }}
-                  transition={{
-                    duration: 2,
-                    repeat: Infinity,
-                    delay: i * 0.25
-                  }}
-                />
-              ))}
-            </motion.div>
-          )}
+          <button
+            onClick={handleSaveMood}
+            disabled={hasLoggedToday || isLoading}
+            className="px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-200 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{
+              backgroundColor: buttonColor,
+              color: 'white',
+            }}
+          >
+            {isLoading ? (
+              <div className="w-4 h-4 border-2 border-white border-solid border-t-transparent rounded-full animate-spin" />
+            ) : (
+              hasLoggedToday ? t('mood.logged_today') : t('mood.set')
+            )}
+          </button>
         </motion.div>
       </div>
       
-
-      {/* Stats - 横並びレイアウト */}
       {(weeklyAverage !== null || streak > 0) && (
         <div className="flex justify-center mb-4 sm:mb-6">
           <div 
@@ -374,8 +243,6 @@ export function MoodSlider() {
           </div>
         </div>
       )}
-      
-
       
       {!isConnected && (
         <motion.div

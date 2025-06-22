@@ -7,7 +7,7 @@ const openai = new OpenAI({
 
 export async function POST(request: NextRequest) {
   try {
-    const { message, type } = await request.json()
+    const { message, type, language } = await request.json()
 
     if (type === 'chat') {
       const completion = await openai.chat.completions.create({
@@ -30,7 +30,8 @@ export async function POST(request: NextRequest) {
 - 過度に楽観的な発言
 - 専門的すぎる用語の使用
 
-常にユーザーの気持ちに寄り添い、安心できる存在として振る舞ってください。`
+常にユーザーの気持ちに寄り添い、安心できる存在として振る舞ってください。
+Please respond in ${language || 'ja'}.`
           },
           {
             role: "user",

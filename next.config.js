@@ -29,7 +29,7 @@ const nextConfig = {
   experimental: {
     optimizePackageImports: ['framer-motion', 'lucide-react'],
     webVitalsAttribution: ['CLS', 'LCP'],
-    appDir: true,
+
   },
   // WebContainer用のwebpack設定
   webpack: (config, { dev, isServer }) => {

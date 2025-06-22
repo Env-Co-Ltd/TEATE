@@ -130,13 +130,6 @@ export function WeatherWidget() {
               {weather.temperature}°C
             </span>
           </div>
-      
-      {/* 天気説明 */}
-      <div>
-        <span className="text-sm text-[#3a4664]" style={{ whiteSpace: 'nowrap' }}>
-            {weather.description}
-          </span>
-        </div>
         
         {/* 湿度 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>

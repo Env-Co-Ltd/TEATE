@@ -10,7 +10,6 @@ import { Settings, Globe, User, ChevronDown } from 'lucide-react'
 import type { Language } from '../providers/LanguageProvider'
 
 export function Header() {
-  const router = useRouter()
   const { language, setLanguage } = useLanguage()
   const { user } = useSupabase()
   const [isLanguageDropdownOpen, setIsLanguageDropdownOpen] = useState(false)
@@ -30,154 +29,71 @@ export function Header() {
   const getCurrentLanguage = () => {
     return languages.find(lang => lang.code === language) || languages[0]
   }
+  const { t } = useLanguage()
 
   return (
-    <header 
-      className="bg-[#3a4664] text-white w-full px-4"
-      style={{ 
-        height: '56px', 
-        display: 'flex', 
-        alignItems: 'center',
-        minHeight: '56px',
-        maxHeight: '56px'
-      }}
-    >
-      <div 
-        style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'space-between', 
-          width: '100%',
-          height: '56px'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', height: '56px' }}>
-          <Link href="/" aria-label="ホームへ戻る">
-            <Image
-              src="/TEATE.png"
-              alt="TEATE ロゴ"
-              width={56}
-              height={56}
-              style={{ height: '56px', width: 'auto', marginTop:'5px' }}
-              priority
+    <header className="bg-[#3a4664] text-white w-full h-14 flex items-center justify-between">
+      {/* Logo */}
+      <Link href="/" aria-label="ホームへ戻る">
+        <Image
+          src="/TEATE.png"
+          alt="TEATE ロゴ"
+          width={56}
+          height={56}
+          className="h-14 w-auto"
+          priority
+        />
+      </Link>
+      
+      {/* Icons */}
+      <div className="flex items-center gap-4">
+        {/* Language Dropdown */}
+        <div className="relative">
+          <button
+            onClick={() => setIsLanguageDropdownOpen(!isLanguageDropdownOpen)}
+            className="flex items-center text-white bg-transparent border-none cursor-pointer p-2 rounded-md hover:bg-black/20 transition-colors"
+          >
+            <Globe className="w-4 h-4" strokeWidth={1.5} />
+            <span className="ml-1.5 text-xs">{getCurrentLanguage().native}</span>
+            <ChevronDown 
+              className={`w-3 h-3 ml-1.5 transition-transform duration-200 ${isLanguageDropdownOpen ? 'rotate-180' : 'rotate-0'}`}
+              strokeWidth={1.5} 
             />
-          </Link>
+          </button>
+          
+          {isLanguageDropdownOpen && (
+            <div className="absolute top-full right-0 mt-2 min-w-[140px] bg-[#3a4664] border border-[#2d3548] rounded-lg shadow-lg z-50 max-h-[300px] overflow-y-auto">
+              {languages.map((lang) => (
+                <button
+                  key={lang.code}
+                  onClick={() => {
+                    setLanguage(lang.code as Language)
+                    setIsLanguageDropdownOpen(false)
+                  }}
+                  className={`block w-full px-3 py-2.5 text-left text-xs ${language === lang.code ? 'text-white bg-[#2d3548]' : 'text-gray-200 hover:bg-[#7e8eba] hover:text-white'}`}
+                >
+                  {lang.native}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        <div 
-          style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '24px',
-            height: '56px',
-            marginRight: '12px'
-          }}
-        >
-          {/* Language Dropdown */}
-          <div style={{ position: 'relative' }}>
-            <button
-              onClick={() => setIsLanguageDropdownOpen(!isLanguageDropdownOpen)}
-              style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                height: '56px', 
-                color: 'white',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <Globe style={{ width: '16px', height: '16px' }} strokeWidth={1.5} />
-              <span style={{ marginLeft: '4px', fontSize: '12px', color: 'white' }}>
-                {getCurrentLanguage().native}
-              </span>
-              <ChevronDown 
-                style={{ 
-                  width: '12px', 
-                  height: '12px', 
-                  marginLeft: '4px',
-                  transform: isLanguageDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                  transition: 'transform 0.2s ease'
-                }} 
-                strokeWidth={1.5} 
-              />
-            </button>
-            
-            {isLanguageDropdownOpen && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: '100%',
-                  right: '0',
-                  backgroundColor: '#3a4664',
-                  border: '1px solid #2d3548',
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-                  zIndex: 1000,
-                  minWidth: '140px',
-                  marginTop: '4px',
-                  maxHeight: '300px',
-                  overflowY: 'auto'
-                }}
-              >
-                {languages.map((lang, index) => (
-                  <button
-                    key={lang.code}
-                    onClick={() => {
-                      setLanguage(lang.code as Language)
-                      setIsLanguageDropdownOpen(false)
-                    }}
-                    style={{
-                      display: 'block',
-                      width: '100%',
-                      padding: '10px 12px',
-                      textAlign: 'left',
-                      fontSize: '12px',
-                      color: language === lang.code ? '#ffffff' : '#e2e8f0',
-                      backgroundColor: language === lang.code ? '#2d3548' : 'transparent',
-                      border: 'none',
-                      cursor: 'pointer',
-                      borderRadius: index === 0 ? '8px 8px 0 0' : index === languages.length - 1 ? '0 0 8px 8px' : '0'
-                    }}
-                    onMouseEnter={(e) => {
-                      if (language !== lang.code) {
-                        e.currentTarget.style.backgroundColor = '#7e8eba'
-                        e.currentTarget.style.color = '#ffffff'
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      if (language !== lang.code) {
-                        e.currentTarget.style.backgroundColor = 'transparent'
-                        e.currentTarget.style.color = '#e2e8f0'
-                      }
-                    }}
-                  >
-                    {lang.native}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
 
-          <Link 
-            href="/settings" 
-            style={{ display: 'flex', alignItems: 'center', height: '56px', color: 'white' }}
-          >
-            <Settings style={{ width: '16px', height: '16px' }} strokeWidth={1.5} />
-            <span style={{ marginLeft: '4px', fontSize: '12px' }}>
-              {language === 'ja' ? '設定' : 'Settings'}
-            </span>
-          </Link>
+        {/* Settings */}
+        <Link href="/settings" className="flex items-center text-white p-2 rounded-md hover:bg-black/20 transition-colors">
+          <Settings className="w-4 h-4" strokeWidth={1.5} />
+          <span className="ml-1.5 text-xs">
+            {t('header.settings')}
+          </span>
+        </Link>
 
-          <Link 
-            href={user ? '/profile' : '/login'} 
-            style={{ display: 'flex', alignItems: 'center', height: '56px', color: 'white' }}
-          >
-            <User style={{ width: '16px', height: '16px' }} strokeWidth={1.5} />
-            <span style={{ marginLeft: '4px', fontSize: '12px' }}>
-              {user ? (user.email?.split('@')[0] || 'User') : (language === 'ja' ? 'ゲスト' : 'Guest')}
-            </span>
-          </Link>
-        </div>
+        {/* Profile/Login */}
+        <Link href={user ? '/profile' : '/login'} className="flex items-center text-white p-2 rounded-md hover:bg-black/20 transition-colors">
+          <User className="w-4 h-4" strokeWidth={1.5} />
+          <span className="ml-1.5 text-xs">
+            {user ? (user.email?.split('@')[0] || 'User') : (t('header.guest'))}
+          </span>
+        </Link>
       </div>
     </header>
   )
