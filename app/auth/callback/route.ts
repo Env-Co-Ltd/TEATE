@@ -8,8 +8,7 @@ export async function GET(request: Request) {
   const redirectTo = requestUrl.searchParams.get('redirect') || '/'
 
   if (code) {
-    const cookieStore = await cookies()
-    const supabase = createRouteHandlerClient({ cookies: () => cookieStore })
+    const supabase = createRouteHandlerClient({ cookies: () => cookies() })
     
     try {
       const { data, error } = await supabase.auth.exchangeCodeForSession(code)
