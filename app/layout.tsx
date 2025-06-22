@@ -13,9 +13,8 @@ const notoSansJP = Noto_Sans_JP({
 })
 
 export async function generateMetadata(): Promise<Metadata> {
-  const cookieStore = await cookies()
-  const langCookie = cookieStore.get('preferred_language')
-  const lang = (langCookie?.value as Language) || 'ja'
+  // Use default language for metadata generation to avoid cookies error
+  const lang: Language = 'ja'
 
   const title = translations['meta.title']?.[lang] || 'TE・A・TE'
   const description = translations['meta.description']?.[lang] || 'A Wellness App that Gently Stays by Your Side'
