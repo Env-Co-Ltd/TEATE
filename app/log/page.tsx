@@ -367,7 +367,7 @@ export default function LogPage() {
     
     if (payload.hasPanicAttack) {
       return (
-        <g transform={`translate(${cx},${cy})`}>
+        <g key={`dot-${payload.date}`} transform={`translate(${cx},${cy})`}>
           <circle r="8" fill="rgba(255, 0, 0, 0.3)" />
           <circle r="4" fill="red" />
         </g>
@@ -375,7 +375,7 @@ export default function LogPage() {
     }
 
     // 何も表示しない場合は空のg要素を返す
-    return <g />;
+    return <g key={`dot-${payload.date}`} />;
   };
 
   const renderChart = () => (

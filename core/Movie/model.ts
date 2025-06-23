@@ -13,27 +13,27 @@ type Image = {
 };
 
 export default class Movie {
-  id: string;
-  title: string;
-  originalTitle: string;
-  countryOrigin: string;
-  priority: number;
-  contentRating: string;
-  duration: number;
-  rating: number;
-  synopsis: string;
-  cast: string;
-  director: string;
-  distributor: string;
-  inPreSale: boolean;
-  urlKey: string;
-  isPlaying: boolean;
-  countIsPlaying: number;
-  premiereDate: PremiereDate;
-  creationDate: string;
-  city: string;
-  siteURL: string;
-  images: Image[];
+  id!: string;
+  title!: string;
+  originalTitle!: string;
+  countryOrigin!: string;
+  priority!: number;
+  contentRating!: string;
+  duration!: number;
+  rating!: number;
+  synopsis!: string;
+  cast!: string;
+  director!: string;
+  distributor!: string;
+  inPreSale!: boolean;
+  urlKey!: string;
+  isPlaying!: boolean;
+  countIsPlaying!: number;
+  premiereDate!: PremiereDate;
+  creationDate!: string;
+  city!: string;
+  siteURL!: string;
+  images!: Image[];
 
   constructor(movie) {
     Object.assign(this, movie);
