@@ -21,7 +21,7 @@ export const useSupabase = () => {
   return context
 }
 
-export function SupabaseProvider({ children }: { children: React.ReactNode }) {
+export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
   const [supabase] = useState(() => createClient())
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)

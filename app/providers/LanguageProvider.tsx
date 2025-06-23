@@ -1603,7 +1603,7 @@ export const translations: { [key: string]: { [key in Language]: string } } = {
   }
 };
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
+export function LanguageProvider({ children }: { children?: React.ReactNode }) {
   const [language, setLanguage] = useState<Language>(DEFAULT_LANGUAGE)
   const [isInitialized, setIsInitialized] = useState(false)
   const [translationCache, setTranslationCache] = useState<TranslationCache>({})

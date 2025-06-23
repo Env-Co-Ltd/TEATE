@@ -78,8 +78,8 @@ export default function RootLayout({
         className={`${inter.className} ${notoSansJP.className}`}
         suppressHydrationWarning={true}
       >
-        <SupabaseProvider children={children}>
-          <LanguageProvider children={children} />
+        <SupabaseProvider>
+          <LanguageProvider>{children}</LanguageProvider>
         </SupabaseProvider>
       </body>
     </html>
