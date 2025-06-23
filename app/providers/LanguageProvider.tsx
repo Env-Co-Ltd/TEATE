@@ -219,6 +219,17 @@ export const translations: { [key: string]: { [key in Language]: string } } = {
     hi: 'लॉग किया गया',
     ar: 'تم التسجيل'
   },
+  'mood.today_log_time': {
+    ja: '今日の記録時間',
+    en: 'Today\'s Log Time',
+    zh: '今日记录时间',
+    ko: '오늘 기록 시간',
+    es: 'Hora de Registro de Hoy',
+    fr: 'Heure d\'Enregistrement d\'Aujourd\'hui',
+    de: 'Heutige Aufzeichnungszeit',
+    hi: 'आज का लॉग समय',
+    ar: 'وقت التسجيل اليوم'
+  },
   'header.settings': {
     ja: '設定',
     en: 'Settings',

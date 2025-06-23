@@ -9,6 +9,23 @@ import { Header } from '../components/Header'
 import { useSupabase } from '../providers/SupabaseProvider'
 import packageJson from '../../package.json'
 
+type SettingItem = {
+  label: string;
+  type: 'input' | 'toggle' | 'select' | 'time';
+  value: string | boolean;
+  onChange: (value: any) => void;
+  placeholder?: string;
+  options?: { value: string; label: string }[];
+  disabled?: boolean;
+  description?: string;
+};
+
+type SettingSection = {
+  title: string;
+  icon: React.ElementType;
+  items: SettingItem[];
+};
+
 export default function SettingsPage() {
   const router = useRouter()
   const { language, setLanguage, t } = useLanguage()
@@ -110,7 +127,7 @@ export default function SettingsPage() {
     ? t('settings.add_to_homescreen_description_installable')
     : t('settings.add_to_homescreen_description_unavailable')
 
-  const settingSections = [
+  const settingSections: SettingSection[] = [
     {
       title: t('settings.app_settings'),
       icon: Download,
@@ -176,9 +193,10 @@ export default function SettingsPage() {
     }
   ]
 
-  const renderSettingItem = (item: any) => {
+  const renderSettingItem = (item: SettingItem) => {
     switch (item.type) {
       case 'input':
+        if (typeof item.value !== 'string') return null;
         return (
           <input
             type="text"
@@ -190,13 +208,14 @@ export default function SettingsPage() {
         )
       
       case 'select':
+        if (typeof item.value !== 'string') return null;
         return (
           <select
             value={item.value}
             onChange={(e) => item.onChange(e.target.value)}
             className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm sm:text-base"
           >
-            {item.options.map((option: any) => (
+            {item.options?.map((option: any) => (
               <option key={option.value} value={option.value} className="text-sm">
                 {option.label}
               </option>
@@ -205,6 +224,7 @@ export default function SettingsPage() {
         )
       
       case 'toggle':
+        if (typeof item.value !== 'boolean') return null;
         return (
           <button
             onClick={() => !item.disabled && item.onChange(!item.value)}
@@ -222,6 +242,7 @@ export default function SettingsPage() {
         )
       
       case 'time':
+        if (typeof item.value !== 'string') return null;
         {
           const timeOptions: { value: string, label: string }[] = [];
           for (let hour = 18; hour <= 24; hour++) {

@@ -7,7 +7,7 @@ import { useSupabase } from '../providers/SupabaseProvider'
 import { Heart, TrendingUp, Calendar } from 'lucide-react'
 
 export function MoodSlider() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { supabase } = useSupabase()
   const [mood, setMood] = useState(5)
   const [hasLoggedToday, setHasLoggedToday] = useState(false)
@@ -158,6 +158,27 @@ export function MoodSlider() {
     '--thumb-color': '#ffffff',
   } as React.CSSProperties
 
+  const getLocaleString = (lang: string) => {
+    switch (lang) {
+      case 'en':
+        return 'en-US'
+      case 'es':
+        return 'es-ES'
+      case 'fr':
+        return 'fr-FR'
+      case 'de':
+        return 'de-DE'
+      case 'it':
+        return 'it-IT'
+      case 'ja':
+        return 'ja-JP'
+      case 'zh':
+        return 'zh-CN'
+      default:
+        return 'en-US'
+    }
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -274,9 +295,9 @@ export function MoodSlider() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-primary" style={{ flexShrink: 0 }} />
               <div>
-                <p className="text-xs sm:text-sm text-text/70">今日の記録時間</p>
+                <p className="text-xs sm:text-sm text-text/70">{t('mood.today_log_time')}</p>
                 <p className="text-sm sm:text-base font-semibold text-primary">
-                  {new Date(todayLogTime).toLocaleTimeString('ja-JP', { 
+                  {new Date(todayLogTime).toLocaleTimeString(getLocaleString(language), { 
                     hour: '2-digit', 
                     minute: '2-digit' 
                   })}
