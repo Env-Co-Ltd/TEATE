@@ -1,0 +1,226 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useLanguage } from '../providers/LanguageProvider'
+import { Bell, X } from 'lucide-react'
+
+interface Notification {
+  id: string
+  title: string
+  message: string
+  type: 'mood' | 'training' | 'chat' | 'gratitude'
+  timestamp: Date
+  isRead: boolean
+}
+
+export function NotificationManager() {
+  const { t, language } = useLanguage()
+  const [notifications, setNotifications] = useState<Notification[]>([])
+  const [showNotifications, setShowNotifications] = useState(false)
+  const [permission, setPermission] = useState<NotificationPermission>('default')
+
+  // 通知権限を確認・要求
+  useEffect(() => {
+    if ('Notification' in window) {
+      setPermission(Notification.permission)
+      
+      if (Notification.permission === 'default') {
+        Notification.requestPermission().then(permission => {
+          setPermission(permission)
+        })
+      }
+    }
+  }, [])
+
+  // 通知を送信する関数
+  const sendNotification = (title: string, message: string) => {
+    if (permission === 'granted' && 'Notification' in window) {
+      new Notification(title, {
+        body: message,
+        icon: '/icon-192x192.png',
+        badge: '/icon-192x192.png',
+        tag: 'teate-notification'
+      })
+    }
+  }
+
+  // ローカル通知を追加
+  const addLocalNotification = (title: string, message: string, type: Notification['type']) => {
+    const newNotification: Notification = {
+      id: Date.now().toString(),
+      title,
+      message,
+      type,
+      timestamp: new Date(),
+      isRead: false
+    }
+    
+    setNotifications(prev => [newNotification, ...prev])
+    
+    // ローカルストレージに保存
+    const storedNotifications = JSON.parse(localStorage.getItem('notifications') || '[]')
+    storedNotifications.unshift(newNotification)
+    localStorage.setItem('notifications', JSON.stringify(storedNotifications.slice(0, 50))) // 最新50件まで
+  }
+
+  // 通知を既読にする
+  const markAsRead = (id: string) => {
+    setNotifications(prev => 
+      prev.map(notification => 
+        notification.id === id 
+          ? { ...notification, isRead: true }
+          : notification
+      )
+    )
+    
+    // ローカルストレージも更新
+    const storedNotifications = JSON.parse(localStorage.getItem('notifications') || '[]')
+    const updatedNotifications = storedNotifications.map((notification: Notification) =>
+      notification.id === id 
+        ? { ...notification, isRead: true }
+        : notification
+    )
+    localStorage.setItem('notifications', JSON.stringify(updatedNotifications))
+  }
+
+  // 通知を削除
+  const removeNotification = (id: string) => {
+    setNotifications(prev => prev.filter(notification => notification.id !== id))
+    
+    // ローカルストレージからも削除
+    const storedNotifications = JSON.parse(localStorage.getItem('notifications') || '[]')
+    const filteredNotifications = storedNotifications.filter((notification: Notification) => notification.id !== id)
+    localStorage.setItem('notifications', JSON.stringify(filteredNotifications))
+  }
+
+  // 通知を読み込み
+  useEffect(() => {
+    const storedNotifications = JSON.parse(localStorage.getItem('notifications') || '[]')
+    setNotifications(storedNotifications)
+  }, [])
+
+  // 定期的な通知チェック
+  useEffect(() => {
+    const checkNotifications = () => {
+      const now = new Date()
+      const hour = now.getHours()
+      const minute = now.getMinutes()
+      
+      // 設定から通知時間を取得（デフォルト: お昼11:00、夜21:00）
+      const lunchTime = parseInt(localStorage.getItem('notification_lunch_time') || '11')
+      const bedtimeTime = parseInt(localStorage.getItem('notification_bedtime_time') || '21')
+      
+      // お昼の通知（設定時間の1時間前）
+      if (hour === (lunchTime - 1) && minute === 0) {
+        const title = t('notification.lunch.title')
+        const message = t('notification.lunch.message')
+        sendNotification(title, message)
+        addLocalNotification(title, message, 'mood')
+      }
+      
+      // 寝る時間の通知（設定時間の1時間前）
+      if (hour === (bedtimeTime - 1) && minute === 0) {
+        const title = t('notification.bedtime.title')
+        const message = t('notification.bedtime.message')
+        sendNotification(title, message)
+        addLocalNotification(title, message, 'gratitude')
+      }
+    }
+
+    // 初回チェック
+    checkNotifications()
+    
+    // 1分ごとにチェック
+    const interval = setInterval(checkNotifications, 60000)
+    
+    return () => clearInterval(interval)
+  }, [t])
+
+  // 未読通知数
+  const unreadCount = notifications.filter(n => !n.isRead).length
+
+  return (
+    <>
+      {/* 通知ベルボタン */}
+      <div className="relative">
+        <button
+          onClick={() => setShowNotifications(!showNotifications)}
+          className={`p-2 rounded-full shadow-lg hover:bg-gray-50 transition-colors relative ${
+            unreadCount > 0 ? 'bg-pink-500 text-white' : 'bg-primary text-white'
+          }`}
+          title={t('notification.title')}
+        >
+          <Bell size={20} />
+        </button>
+
+        {/* 通知パネル */}
+        {showNotifications && (
+          <div className="absolute right-0 top-12 w-80 bg-white rounded-lg shadow-xl border z-50 max-h-96 overflow-y-auto">
+            <div className="p-4 border-b">
+              <div className="flex items-center justify-between">
+                <h3 className="font-medium text-gray-900">{t('notification.title')}</h3>
+                <button
+                  onClick={() => setShowNotifications(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+            
+            <div className="p-2">
+              {notifications.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">
+                  <Bell size={24} className="mx-auto mb-2 opacity-50" />
+                  <p className="text-sm">{t('notification.no_notifications')}</p>
+                </div>
+              ) : (
+                notifications.map(notification => (
+                  <div
+                    key={notification.id}
+                    className={`p-3 rounded-lg mb-2 cursor-pointer transition-colors ${
+                      notification.isRead 
+                        ? 'bg-gray-50 hover:bg-gray-100' 
+                        : 'bg-blue-50 hover:bg-blue-100'
+                    }`}
+                    onClick={() => markAsRead(notification.id)}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <h4 className={`font-medium text-sm ${
+                          notification.isRead ? 'text-gray-700' : 'text-blue-900'
+                        }`}>
+                          {notification.title}
+                        </h4>
+                        <p className={`text-xs mt-1 ${
+                          notification.isRead ? 'text-gray-500' : 'text-blue-700'
+                        }`}>
+                          {notification.message}
+                        </p>
+                        <p className="text-xs text-gray-400 mt-2">
+                          {notification.timestamp.toLocaleTimeString([], { 
+                            hour: '2-digit', 
+                            minute: '2-digit' 
+                          })}
+                        </p>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          removeNotification(notification.id)
+                        }}
+                        className="text-gray-400 hover:text-gray-600 ml-2"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  )
+} 

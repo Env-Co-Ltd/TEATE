@@ -141,22 +141,22 @@ export function UserMenu() {
                 </svg>
                 {t('header.login_with_google')}
               </button>
-              <button
-                onClick={handleSettings}
-                className="flex items-center w-full px-3 py-2.5 text-left text-xs text-gray-200 hover:bg-[#7e8eba] hover:text-white"
-              >
-                <Settings className="w-4 h-4 mr-2" />
-                設定
-              </button>
-              <div className="border-t border-[#2d3548]">
-                <button
-                  onClick={handleLogout}
+                  <button
+                    onClick={handleSettings}
+                    className="flex items-center w-full px-3 py-2.5 text-left text-xs text-gray-200 hover:bg-[#7e8eba] hover:text-white"
+                  >
+                    <Settings className="w-4 h-4 mr-2" />
+                    設定
+                  </button>
+                  <div className="border-t border-[#2d3548]">
+                    <button
+                      onClick={handleLogout}
                   className="flex items-center w-full px-3 py-2.5 text-left text-xs text-red-400 hover:bg-[#7e8eba] hover:text-white rounded-b-lg"
-                >
-                  <LogOut className="w-4 h-4 mr-2" />
-                  ゲスト終了
-                </button>
-              </div>
+                    >
+                      <LogOut className="w-4 h-4 mr-2" />
+                      ゲスト終了
+                    </button>
+                  </div>
             </>
           )}
         </div>

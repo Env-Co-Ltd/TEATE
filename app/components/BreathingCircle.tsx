@@ -11,7 +11,7 @@ const BreathingCircle: React.FC<BreathingCircleProps> = ({ breathingState = 'ini
   const { t } = useLanguage();
 
   // デバッグログ
-  console.log('BreathingCircle received state:', breathingState);
+  // console.log('BreathingCircle received state:', breathingState);
 
   const breathingTexts = {
     initial: t('breathing.initial'),

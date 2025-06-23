@@ -31,38 +31,35 @@ export function GoogleAuthButton({
       setIsLoading(true)
       setError(null)
 
-      // デバッグ: authIntentを設定
-      console.log('Setting authIntent to google in sessionStorage')
+      // Google認証の意図をセッションストレージに保存
       sessionStorage.setItem('authIntent', 'google')
-
-      // Supabase関連のCookieをクリア（PKCEエラー対策）
+      // console.log('Setting authIntent to google in sessionStorage')
+      
+      // Supabaseのクッキーをクリア
       try {
-        const cookies = document.cookie.split(';')
-        cookies.forEach(cookie => {
-          const [name] = cookie.split('=')
-          if (name.trim().startsWith('sb-')) {
-            document.cookie = `${name.trim()}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`
-          }
-        })
-        console.log('Cleared Supabase cookies')
+        document.cookie.split(";").forEach(function(c) { 
+          document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/"); 
+        });
+        // console.log('Cleared Supabase cookies')
       } catch (cookieError) {
-        console.log('Could not clear cookies:', cookieError)
+        // console.log('Could not clear cookies:', cookieError)
       }
-
-      // より基本的な認証フロー（PKCEエラーを防ぐため）
+      
+      // Google認証を開始
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?authIntent=google`,
-        },
+          redirectTo: `${window.location.origin}/auth/callback`
+        }
       })
-
+      
       if (error) {
-        throw error
+        console.error('Google authentication error:', error)
+        return
       }
-
-      console.log('OAuth redirect initiated, authIntent should be preserved')
-      // OAuth リダイレクトが発生するため、ここには到達しない
+      
+      // console.log('OAuth redirect initiated, authIntent should be preserved')
+      
     } catch (error: any) {
       console.error('Google authentication error:', error)
       
@@ -95,7 +92,6 @@ export function GoogleAuthButton({
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         onClick={handleGoogleAuth}
-        disabled={isLoading}
         className={`
           w-full flex items-center justify-center space-x-3 
           bg-white border border-gray-300 rounded-lg px-6 py-3
@@ -104,6 +100,7 @@ export function GoogleAuthButton({
           transition-all duration-200 shadow-sm
           ${className}
         `}
+        {...(isLoading ? { disabled: true } : {})}
       >
         {isLoading ? (
           <div className="w-5 h-5 border-2 border-gray-300 border-t-blue-600 rounded-full animate-spin" />

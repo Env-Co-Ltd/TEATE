@@ -16,7 +16,7 @@ interface WeatherData {
 export function WeatherWidget() {
   const [weather, setWeather] = useState<WeatherData | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchWeather()
@@ -25,23 +25,23 @@ export function WeatherWidget() {
   const fetchWeather = async () => {
     try {
       setLoading(true)
-      setError(false)
-      console.log('Fetching weather data...')
+      setError(null)
+      // console.log('Fetching weather data...')
       
       const response = await fetch('/api/weather')
-      console.log('Weather API response status:', response.status)
+      // console.log('Weather API response status:', response.status)
       
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`)
       }
       
       const data = await response.json()
-      console.log('Weather data received:', data)
+      // console.log('Weather data received:', data)
       
       setWeather(data)
     } catch (error) {
       console.error('Weather fetch error:', error)
-      setError(true)
+      setError('Failed to fetch weather data')
       
       setWeather({
         temperature: 22,
@@ -57,13 +57,12 @@ export function WeatherWidget() {
   }
 
   const getWeatherIcon = (iconCode: string) => {
-    if (iconCode.includes('01')) return <Sun className="w-5 h-5 text-[#3a4664]" />
-    if (iconCode.includes('02') || iconCode.includes('03') || iconCode.includes('04')) return <Cloud className="w-5 h-5 text-[#3a4664]" />
-    if (iconCode.includes('09') || iconCode.includes('10')) return <CloudRain className="w-5 h-5 text-[#3a4664]" />
-    if (iconCode.includes('13')) return <CloudSnow className="w-5 h-5 text-[#3a4664]" />
-    if (iconCode.includes('50')) return <Wind className="w-5 h-5 text-[#3a4664]" />
-    
-    return <Sun className="w-5 h-5 text-[#3a4664]" />
+    if (iconCode.includes('01')) return <span style={{ color: '#3a4664' }}><Sun size={20} /></span>
+    if (iconCode.includes('02') || iconCode.includes('03') || iconCode.includes('04')) return <span style={{ color: '#3a4664' }}><Cloud size={20} /></span>
+    if (iconCode.includes('09') || iconCode.includes('10')) return <span style={{ color: '#3a4664' }}><CloudRain size={20} /></span>
+    if (iconCode.includes('13')) return <span style={{ color: '#3a4664' }}><CloudSnow size={20} /></span>
+    if (iconCode.includes('50')) return <span style={{ color: '#3a4664' }}><Wind size={20} /></span>
+    return <span style={{ color: '#3a4664' }}><Sun size={20} /></span>
   }
 
   if (loading) {
@@ -94,13 +93,13 @@ export function WeatherWidget() {
           minWidth: 'fit-content'
         }}
       >
-        <AlertCircle className="w-4 h-4 text-red-500" />
+        <span style={{ color: '#ef4444' }}><AlertCircle size={16} /></span>
         <span className="text-sm text-[#3a4664]">エラー</span>
           <button 
             onClick={fetchWeather}
           className="text-sm text-[#3a4664] hover:text-[#3a4664]/80 underline flex items-center gap-1"
           >
-          <RefreshCw className="w-3 h-3" />
+          <span style={{ color: '#3a4664' }}><RefreshCw size={12} /></span>
             再試行
           </button>
       </div>
@@ -125,7 +124,7 @@ export function WeatherWidget() {
         
       {/* 気温 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-        <Thermometer className="w-4 h-4 text-[#3a4664]" />
+        <span style={{ color: '#3a4664' }}><Thermometer size={16} /></span>
         <span className="text-lg font-medium text-[#3a4664]" style={{ whiteSpace: 'nowrap' }}>
               {weather.temperature}°C
             </span>
@@ -133,7 +132,7 @@ export function WeatherWidget() {
         
         {/* 湿度 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-        <Droplets className="w-4 h-4 text-[#3a4664]" />
+        <span style={{ color: '#3a4664' }}><Droplets size={16} /></span>
         <span className="text-sm text-[#3a4664]" style={{ whiteSpace: 'nowrap' }}>
               {weather.humidity}%
             </span>

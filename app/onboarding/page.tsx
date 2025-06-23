@@ -121,7 +121,7 @@ export default function OnboardingPage() {
       
       return { id, startTime, endTime, text }
     }).filter((sub): sub is Subtitle => sub !== null)
-  }
+            }
 
   useEffect(() => {
     if (step !== 'video' || !language) return
@@ -146,7 +146,7 @@ export default function OnboardingPage() {
       } catch (error) {
         console.error('Error loading subtitles:', error)
         setSubtitles([])
-      }
+    }
     }
     loadSubtitles()
   }, [step, language])
@@ -215,7 +215,7 @@ export default function OnboardingPage() {
   const renderVideo = () => (
     <motion.div key="video" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
       className="w-full h-full flex items-center justify-center">
-      <div className="relative w-full h-full sm:h-auto sm:aspect-video max-w-5xl">
+      <div className="relative w-full h-full sm:max-h-96 sm:aspect-video max-w-2xl lg:max-w-xl">
         <video ref={videoRef} src={videoSrc} autoPlay playsInline onEnded={handleVideoEnd}
           className="w-full h-full object-contain sm:rounded-lg sm:shadow-2xl" />
         {currentCaption && (
@@ -225,14 +225,14 @@ export default function OnboardingPage() {
           </div>
         )}
       </div>
-    </motion.div>
+      </motion.div>
   )
 
   const renderRabbitNameStep = () => (
     <NameInputForm
       title={t('onboarding.rabbit_name_title')}
       description={t('onboarding.rabbit_intro')}
-      value={rabbitName}
+          value={rabbitName}
       onChange={(e) => setRabbitName(e.target.value)}
       onSubmit={handleRabbitNameSubmit}
       buttonText={t('next')}
@@ -274,7 +274,7 @@ export default function OnboardingPage() {
     <div className="min-h-screen w-full flex items-center justify-center bg-cover bg-center transition-all duration-500" style={{ backgroundImage: backgroundUrl }}>
       <AnimatePresence mode="wait">
         {renderStep()}
-      </AnimatePresence>
+        </AnimatePresence>
     </div>
   )
 }

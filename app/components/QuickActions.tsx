@@ -61,21 +61,18 @@ export function QuickActions() {
   return (
     <div className="space-y-8">
       <div 
-        className="w-full flex flex-col items-center justify-center text-center space-y-4 p-6 my-8"
+        className="w-full flex flex-col items-center justify-center text-center space-y-4 p-6"
         style={{
           backgroundImage: 'url(/bg.png)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',
-          borderRadius: '10px'
+          borderRadius: '10px',
+          marginTop: '-20px'
         }}
       >
         <div className="relative inline-block">
-          <motion.img 
-            src={getRabbitImage()} 
-            alt="Rabbit" 
-            style={{ width: '120px', height: '120px', display: 'block', margin: '0 auto' }}
-            className="flex-shrink-0"
+          <motion.div
             animate={isNightTime() ? { 
               y: [0, -3, 0],
               rotate: [0, -1, 0]
@@ -92,21 +89,14 @@ export function QuickActions() {
               repeat: Infinity,
               ease: "easeInOut"
             }}
-          />
-        </div>
-        
-
-        <div className="w-full flex justify-center items-center">
-          <h5 
-            className="text-xs text-gray-600 text-center px-4 py-2 rounded-lg" 
-            style={{ 
-              textAlign: 'center',
-              backgroundColor: 'rgba(255, 255, 255, 0.7)',
-              backdropFilter: 'blur(10px)'
-            }}
           >
-            {t('dailyTip.today')} <span className="text-gray-600 text-xs ml-2">--{rabbitName}</span>
-          </h5>
+            <img 
+              src={getRabbitImage()} 
+              alt="Rabbit" 
+              style={{ width: '120px', height: '120px', display: 'block', margin: '0 auto' }}
+              className="flex-shrink-0"
+            />
+          </motion.div>
         </div>
       </div>
 
@@ -250,13 +240,13 @@ export function QuickActions() {
                         maxWidth: '100%'
                       }}>
                         {t('log.description')}
-                </p>
+                      </p>
                     </>
                   )}
-              </div>
+                </div>
               )}
             </a>
-            </div>
+          </div>
         ))}
       </div>
     </div>

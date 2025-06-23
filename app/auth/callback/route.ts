@@ -12,8 +12,8 @@ export async function GET(request: Request) {
   // if `code` is present, try to exchange it for a session
   if (code) {
     const supabase = createClient()
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
-    
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+      
     if (!error && data.user) {
       // ユーザーがオンボーディングを完了しているかチェック
       // オンボーディング完了フラグはクライアントサイドで管理されているため、

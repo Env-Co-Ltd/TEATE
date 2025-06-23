@@ -1,7 +1,7 @@
 import HttpRequest from '../shared/services/httpService';
 import Session from './model';
 
-// TODO:
+// TODO: Implement session parsing logic
 const parseSession = (session: any): Session => session;
 
 export default class Service extends HttpRequest {

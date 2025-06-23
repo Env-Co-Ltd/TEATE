@@ -13,7 +13,26 @@ import { QuickActions } from './components/QuickActions'
 import { SupabaseTestPanel } from './components/SupabaseTestPanel'
 import { SupabaseSecurityPanel } from './components/SupabaseSecurityPanel'
 import { ConnectionStatus } from './components/ConnectionStatus'
+import { NotificationManager } from './components/NotificationManager'
+import { moodMessages } from './providers/MessageLanguageProvider'
 
+// 気分メッセージ機能
+const getDailyMessage = (moodLevel: number, lang: string) => {
+  const messageKeys = [
+    `mood.message.${moodLevel}.1`,
+    `mood.message.${moodLevel}.2`,
+    `mood.message.${moodLevel}.3`,
+    `mood.message.${moodLevel}.4`,
+    `mood.message.${moodLevel}.5`
+  ];
+
+  // 日付に基づいてランダムなメッセージを選択（同じ日は同じメッセージ）
+  const today = new Date().toDateString();
+  const seed = today.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  const randomIndex = seed % messageKeys.length;
+
+  return messageKeys[randomIndex];
+};
 
 const localeMap: { [key in 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi' | 'ar']: string } = {
   ja: 'ja-JP',
@@ -27,6 +46,8 @@ const localeMap: { [key in 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi'
   ar: 'ar-SA',
 };
 
+
+
 export default function HomePage() {
   const { t, language } = useLanguage()
   const { user, isConnected } = useSupabase()
@@ -37,6 +58,8 @@ export default function HomePage() {
   const [showTestPanel, setShowTestPanel] = useState(false)
   const [showSecurityPanel, setShowSecurityPanel] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [currentMood, setCurrentMood] = useState(3) // 現在の気分レベル
+  const [hasLoggedToday, setHasLoggedToday] = useState(false)
 
   useEffect(() => {
     const checkOnboarding = () => {
@@ -66,27 +89,27 @@ export default function HomePage() {
       setUserName(savedUserName)
       setRabbitName(savedRabbitName)
 
-      // 認証状態のデバッグ情報をログ出力
-      console.log('Home page auth state:', {
-        user: user,
-        isConnected: isConnected,
-        authMethod: localStorage.getItem('auth_method'),
-        userId: localStorage.getItem('user_id')
-      })
+      // 認証状態のデバッグ情報をログ出力 - コメントアウト
+      // console.log('Home page auth state:', {
+      //   user: user,
+      //   isConnected: isConnected,
+      //   authMethod: localStorage.getItem('auth_method'),
+      //   userId: localStorage.getItem('user_id')
+      // })
 
-      // Supabaseテストパネルの表示判定
-      const hasSeenTest = localStorage.getItem('supabase_test_seen')
-      if (!hasSeenTest && !isConnected) {
-        setShowTestPanel(true)
-        localStorage.setItem('supabase_test_seen', 'true')
-      }
+      // Supabaseテストパネルの表示判定 - コメントアウト
+      // const hasSeenTest = localStorage.getItem('supabase_test_seen')
+      // if (!hasSeenTest && !isConnected) {
+      //   setShowTestPanel(true)
+      //   localStorage.setItem('supabase_test_seen', 'true')
+      // }
 
-      // セキュリティパネルの表示判定
-      const hasSeenSecurity = localStorage.getItem('supabase_security_seen')
-      if (!hasSeenSecurity && isConnected) {
-        setShowSecurityPanel(true)
-        localStorage.setItem('supabase_security_seen', 'true')
-      }
+      // セキュリティパネルの表示判定 - コメントアウト
+      // const hasSeenSecurity = localStorage.getItem('supabase_security_seen')
+      // if (!hasSeenSecurity && isConnected) {
+      //   setShowSecurityPanel(true)
+      //   localStorage.setItem('supabase_security_seen', 'true')
+      // }
     }
   }, [isLoading, isConnected, user])
 
@@ -97,6 +120,14 @@ export default function HomePage() {
     if (hour < 18) return t('greeting.afternoon')
     return t('greeting.evening')
   }
+
+  // 気分レベルごとにランダムなメッセージキーを生成
+  const getRandomMoodMessageKey = (moodLevel: number) => {
+    const today = new Date().toDateString();
+    const seed = today.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) + moodLevel;
+    const idx = (seed % 5) + 1;
+    return `mood.message.${moodLevel}.${idx}`;
+  };
 
   if (isLoading) {
     return (
@@ -119,11 +150,11 @@ export default function HomePage() {
               <motion.div
                 key={i}
                 className="w-2 h-2 bg-primary rounded-full"
-                animate={{ 
+                animate={{
                   opacity: [0.3, 1, 0.3],
                   scale: [1, 1.2, 1]
                 }}
-                transition={{ 
+                transition={{
                   duration: 1.5,
                   repeat: Infinity,
                   delay: i * 0.3
@@ -139,7 +170,7 @@ export default function HomePage() {
   return (
     <>
       <Header />
-      <div className="min-h-screen bg-background text-text">
+      <div className="min-h-screen bg-gradient-to-br from-[#e3e8f7] via-[#f5e1fa] to-[#f7d0e7] text-text">
         <main className="p-4 pt-10">
           <div className="max-w-3xl mx-auto space-y-8">
             {/* 接続ステータス表示 */}
@@ -148,35 +179,40 @@ export default function HomePage() {
             </div>
 
             {/* グリーティングと日付 */}
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
-              className="text-center"
+              className="text-center relative"
               style={{ marginTop: '15px', marginBottom: '15px' }}
             >
-              <h1 className="text-xl sm:text-2xl font-bold text-text mb-2">
+              <h1 className="text-xl sm:text-2xl font-bold text-text mb-2 glass-effect rounded-2xl p-4 shadow-xl border border-white/50 bg-white/20 backdrop-blur-md inline-block">
                 {`${getTimeBasedGreeting()}、${userName}${language === 'ja' ? 'さん' : ''}`}
               </h1>
               <p className="text-sm mb-2 text-text">
-                {currentTime.toLocaleDateString(localeMap[language] || 'default', { 
-                  weekday: 'long', 
-                  year: 'numeric', 
-                  month: 'long', 
-                  day: 'numeric' 
+                {currentTime.toLocaleDateString(localeMap[language] || 'default', {
+                  weekday: 'long',
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric'
                 })}
               </p>
             </motion.div>
+
+            {/* 通知ボタン - 右上 */}
+            <div className="absolute top-7 right-4 z-10">
+              <NotificationManager />
+            </div>
 
             {/* 天気ウィジェット */}
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.1 }}
-              style={{ marginTop: '15px' }}
+              style={{ marginTop: '10px' }}
             >
-              <div 
-                className="rounded-2xl p-4"
+              <div
+                className="rounded-2xl p-4 w-full max-w-xs mx-auto"
                 style={{ backgroundColor: 'rgba(166, 218, 244, 0.2)' }}
               >
                 <div className="flex justify-center">
@@ -184,9 +220,9 @@ export default function HomePage() {
                 </div>
               </div>
             </motion.div>
-            
-            {/* Supabase Test Panel */}
-            {showTestPanel && (
+
+            {/* Supabase Test Panel - コメントアウト */}
+            {/* {showTestPanel && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
@@ -194,10 +230,10 @@ export default function HomePage() {
               >
                 <SupabaseTestPanel />
               </motion.div>
-            )}
+            )} */}
 
-            {/* Supabase Security Panel */}
-            {showSecurityPanel && (
+            {/* Supabase Security Panel - コメントアウト */}
+            {/* {showSecurityPanel && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
@@ -205,7 +241,7 @@ export default function HomePage() {
               >
                 <SupabaseSecurityPanel />
               </motion.div>
-            )}
+            )} */}
 
             {/* 気分スライダー */}
             <motion.div
@@ -214,8 +250,43 @@ export default function HomePage() {
               transition={{ delay: 0.3 }}
               style={{ marginTop: '15px' }}
             >
-              <h2 className="text-lg font-semibold text-text mb-3">{t('mood.question')}</h2>
-              <MoodSlider />
+              <h2 className="text-lg text-center font-semibold text-text">{t('mood.question')}</h2>
+              <MoodSlider
+                onMoodChange={setCurrentMood}
+                onLogStatusChange={setHasLoggedToday}
+              />
+            </motion.div>
+
+            {/* 固定メッセージ */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              style={{ marginTop: '15px' }}
+            >
+              <div className="text-center">
+                <div className="glass-effect rounded-2xl p-4 shadow-xl border border-white/50 bg-white/20 backdrop-blur-md">
+                  <p className="text-base text-text leading-relaxed">
+                    {!hasLoggedToday
+                      ? t('default.mood.message')
+                      : (() => {
+                          const msgs = moodMessages[language]?.[currentMood] || moodMessages['ja'][currentMood];
+                          if (!msgs) return t('default.mood.message');
+                          return msgs[Math.floor(Math.random() * msgs.length)];
+                        })()}
+                  </p>
+                  <div className="flex flex-row items-center justify-center mt-4 gap-2">
+                    <img
+                      src="/rabbit-chat.png"
+                      alt="Rabbit"
+                      className="w-9 h-9"
+                    />
+                    <h3 className="text-base font-medium text-text">
+                      --{rabbitName}
+                    </h3>
+                  </div>
+                </div>
+              </div>
             </motion.div>
 
             {/* Quick Actions */}
@@ -223,13 +294,13 @@ export default function HomePage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.5 }}
-              style={{ marginTop: '15px' }}
+              style={{ marginTop: '10px' }}
             >
               <QuickActions />
             </motion.div>
 
-            {/* Test Panel Toggle */}
-            <div className="text-center mb-6 space-y-2">
+            {/* Test Panel Toggle - コメントアウト */}
+            {/* <div className="text-center mb-6 space-y-2">
               <button
                 onClick={() => setShowTestPanel(!showTestPanel)}
                 className="text-xs text-primary hover:text-primary/80 underline block mx-auto"
@@ -240,7 +311,7 @@ export default function HomePage() {
               {isConnected && (
                 <SupabaseSecurityPanel />
               )}
-            </div>
+            </div> */}
           </div>
         </main>
       </div>

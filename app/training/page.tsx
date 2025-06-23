@@ -7,16 +7,17 @@ import { useSupabase } from '../providers/SupabaseProvider'
 import { useLanguage } from '../providers/LanguageProvider'
 import { useRouter } from 'next/navigation'
 import { Header } from '../components/Header'
+import { BackButton } from '../components/BackButton'
 
 type TrainingStep = 'breathing' | 'reflection' | 'mood' | 'complete'
 
 export default function TrainingPage() {
   const { t } = useLanguage()
-  const { supabase } = useSupabase()
+  const { supabase, user } = useSupabase()
   const [currentStep, setCurrentStep] = useState<TrainingStep>('breathing')
   const [breathingComplete, setBreathingComplete] = useState(false)
   const [reflectionAnswers, setReflectionAnswers] = useState<Record<string, boolean>>({})
-  const [finalMood, setFinalMood] = useState(5)
+  const [finalMood, setFinalMood] = useState<number | null>(null)
   const [gratitudeText, setGratitudeText] = useState('')
   const [animate, cycle] = useCycle(
     { scale: 1, opacity: 0.7 },
@@ -35,12 +36,20 @@ export default function TrainingPage() {
   }, [cycle])
 
   const reflectionQuestions = [
-    { id: 'grateful', text: t('training.question_grateful') },
-    { id: 'accomplished', text: t('training.question_accomplished') },
-    { id: 'talked', text: t('training.question_talked') },
-    { id: 'fun', text: t('training.question_fun') },
-    { id: 'health', text: t('training.question_health') }
+    { id: 'enjoyed', text: t('training.question_enjoyed') },
+    { id: 'relaxed', text: t('training.question_relaxed') },
+    { id: 'challenged', text: t('training.question_challenged') },
+    { id: 'fun', text: t('training.question_fun_new') },
+    { id: 'talked', text: t('training.question_talked_new') }
   ]
+
+  // ローカル日付を取得する関数
+  const getLocalDateString = (d: Date): string => {
+    const year = d.getFullYear()
+    const month = (d.getMonth() + 1).toString().padStart(2, '0')
+    const day = d.getDate().toString().padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
 
   const handleBreathingComplete = () => {
     setBreathingComplete(true)
@@ -64,14 +73,14 @@ export default function TrainingPage() {
 
   const handleTrainingComplete = async () => {
     const userId = localStorage.getItem('userId') || 'anonymous'
-    const today = new Date().toISOString().split('T')[0]
+    const today = getLocalDateString(new Date())
     const now = new Date().toISOString()
     const currentTime = new Date().toLocaleTimeString('ja-JP', { 
       hour: '2-digit', 
       minute: '2-digit' 
     })
 
-    console.log('Training completion started:', { userId, today, currentTime, finalMood, gratitudeText });
+    // console.log('Training completion started:', { userId, today, currentTime, finalMood, gratitudeText });
 
     // 1. 常にローカルストレージに保存する
     try {
@@ -90,7 +99,7 @@ export default function TrainingPage() {
       const existingMoodLogs = JSON.parse(localStorage.getItem(moodLogsKey) || '[]');
       existingMoodLogs.push(moodLogEntry);
       localStorage.setItem(moodLogsKey, JSON.stringify(existingMoodLogs));
-      console.log('Saved training mood to localStorage:', moodLogEntry);
+      // console.log('Saved training mood to localStorage:', moodLogEntry);
 
       // --- 日記(Gratitude)の保存 ---
       if (gratitudeText) {
@@ -99,66 +108,54 @@ export default function TrainingPage() {
         const existingGratitude = localStorage.getItem(gratitudeKey) || '';
         const finalDiaryText = existingGratitude ? `${existingGratitude}\n\n${diaryWithTime}` : diaryWithTime;
         localStorage.setItem(gratitudeKey, finalDiaryText);
-        console.log('Saved diary to localStorage:', finalDiaryText);
+        // console.log('Saved diary to localStorage:', finalDiaryText);
       }
 
-      // --- リフレクションの保存 ---
-      localStorage.setItem(`reflection_${today}`, JSON.stringify(reflectionAnswers));
-      console.log('Data saved to localStorage successfully');
-
+      // console.log('Data saved to localStorage successfully');
     } catch (e) {
       console.error("Failed to save to localStorage", e);
     }
-    
-    // 2. Supabaseへの保存を試みる (ユーザーIDが'anonymous'でない場合)
-    if (userId !== 'anonymous') {
+
+    // 2. ユーザーがログインしている場合はSupabaseにも保存
+    if (user && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      // console.log('Attempting to save to Supabase...');
+      
       try {
-        console.log('Attempting to save to Supabase...');
-        
-        // --- 日記の保存(Upsert) ---
+        // 感謝の日記を保存
         if (gratitudeText) {
-            const diaryWithTime = `[${currentTime}] ${gratitudeText}`;
-            const { data: existingGratitude } = await supabase
-              .from('gratitude_logs')
-              .select('text')
-              .eq('user_id', userId)
-              .eq('date', today)
-              .single()
+          const { error: gratitudeError } = await supabase
+            .from('gratitude_logs')
+            .insert({
+              user_id: user.id,
+              text: gratitudeText,
+              date: today,
+              created_at: now
+            });
 
-            let finalDiaryText = diaryWithTime
-            if (existingGratitude?.text) {
-              finalDiaryText = `${existingGratitude.text}\n\n${diaryWithTime}`
-            }
-
-            const { error: gratitudeError } = await supabase
-              .from('gratitude_logs')
-              .upsert({
-                user_id: userId,
-                date: today,
-                text: finalDiaryText,
-                reflection_answers: reflectionAnswers,
-                // created_atは自動更新されるので不要な場合が多い
-              }, { onConflict: 'user_id,date' })
-
-            if (gratitudeError) throw gratitudeError;
-            console.log('Supabase gratitude log saved.');
+          if (gratitudeError) {
+            console.error('Error saving gratitude log:', gratitudeError);
+          } else {
+            // console.log('Supabase gratitude log saved.');
+          }
         }
 
-        // --- 気分の保存(Insert) ---
-        // upsertではなくinsertを使い、同じ日に複数の記録を許容する
+        // 気分ログを保存
         const { error: moodError } = await supabase
           .from('mood_logs')
           .insert({
-            user_id: userId,
-            date: today,
+            user_id: user.id,
             score: finalMood,
+            date: today,
             created_at: now,
             source: 'training'
-          })
+          });
 
-        if (moodError) throw moodError;
-        console.log('Supabase mood log saved.');
-        
+        if (moodError) {
+          console.error('Error saving mood log:', moodError);
+        } else {
+          // console.log('Supabase mood log saved.');
+        }
+
       } catch (error) {
         console.error('Supabase operation failed:', error)
       }
@@ -305,6 +302,29 @@ export default function TrainingPage() {
           <span>{t('training.mood_very_good')}</span>
         </div>
       </div>
+
+      {/* 気分メッセージ */}
+      <div className="glass-effect rounded-2xl p-6">
+        <div className="text-center">
+          <div className="flex items-center justify-center mb-3">
+            <img
+              src="/rabbit-chat.png"
+              alt="Rabbit"
+              className="w-12 h-12 mr-3"
+            />
+            <h3 className="text-lg font-medium text-text">
+              {localStorage.getItem('rabbitName') || 'Rabbit'}
+            </h3>
+          </div>
+          <p className="text-lg text-text leading-relaxed">
+            {finalMood === 1 ? 'とても辛いことがあったね。無理をしないで、ゆっくり休んでね。' :
+             finalMood === 2 ? '少し疲れているのかな。深呼吸して、リラックスしてみよう。' :
+             finalMood === 3 ? '落ち着いているね。このまま自分のペースで進んでいこう。' :
+             finalMood === 4 ? 'いい気分だね！その調子で頑張ろう。' :
+             'とても良い気分だね！素晴らしい一日になりそう。'}
+          </p>
+        </div>
+      </div>
       
       <div className="glass-effect rounded-2xl p-6">
         <label className="block text-text mb-3">
@@ -336,9 +356,11 @@ export default function TrainingPage() {
       animate={{ opacity: 1, scale: 1 }}
       className="text-center space-y-6"
     >
-      <CheckCircle size={64} />
+      <span style={{ color: 'rgb(136, 166, 218)' }}>
+        <CheckCircle size={64} />
+      </span>
       
-      <h2 className="text-xl font-medium text-text">
+      <h2 className="text-xl font-medium text-primary">
         {t('training.final_complete_title')}
       </h2>
       
@@ -346,7 +368,7 @@ export default function TrainingPage() {
         {t('training.record_saved')}
       </p>
 
-      <div className="glass-effect rounded-2xl p-4">
+      <div className="bg-gray-100 rounded-2xl p-4">
         <p className="text-sm text-text/70 mb-2">記録時間</p>
         <p className="text-lg font-semibold text-primary">
           {new Date().toLocaleTimeString('ja-JP', { 
@@ -358,7 +380,7 @@ export default function TrainingPage() {
 
       <button
         onClick={() => router.push('/')}
-        className="bg-gray-200 text-text px-8 py-3 rounded-full font-medium hover:bg-gray-300 transition-colors"
+        className="bg-primary text-white px-8 py-3 rounded-full font-medium hover:bg-primary/80 transition-colors"
       >
         {t('training.back_to_home')}
       </button>
@@ -366,38 +388,24 @@ export default function TrainingPage() {
   )
 
   return (
-    <>
+    <div className="min-h-screen bg-gradient-to-br from-[#a6daf4]/20 via-background to-[#f1bfff]/20">
       <Header />
-      <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(135deg, rgba(166, 218, 244, 0.15) 0%, rgba(241, 191, 255, 0.15) 100%)' }}>
-        <main className="flex-1 flex flex-col justify-center items-center p-4">
-          <div className="w-full max-w-md text-center">
-            <div className="mb-8">
-              <h1 className="text-2xl font-light text-text mb-2">{t('header.training')}</h1>
-          <div className="flex justify-center space-x-2">
-            {['breathing', 'reflection', 'mood', 'complete'].map((step, index) => (
-              <div
-                key={step}
-                className={`w-3 h-3 rounded-full transition-colors ${
-                  ['breathing', 'reflection', 'mood', 'complete'].indexOf(currentStep) >= index
-                    ? 'bg-primary'
-                    : 'bg-gray-200'
-                }`}
-              />
-            ))}
-          </div>
+      <main className="container mx-auto px-4 py-8">
+        <div className="absolute top-16 left-4 md:hidden">
+            <BackButton />
         </div>
-
+        <div className="relative max-w-md mx-auto pt-8">
+          <div className="absolute top-8 -left-16 hidden md:block">
+            <BackButton />
+          </div>
         <AnimatePresence mode="wait">
-          <div key={currentStep}>
             {currentStep === 'breathing' && renderBreathingStep()}
             {currentStep === 'reflection' && renderReflectionStep()}
             {currentStep === 'mood' && renderMoodStep()}
             {currentStep === 'complete' && renderCompleteStep()}
-          </div>
         </AnimatePresence>
       </div>
         </main>
     </div>
-    </>
   )
 }

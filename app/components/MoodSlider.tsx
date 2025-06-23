@@ -1,29 +1,68 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { useLanguage } from '../providers/LanguageProvider'
 import { useSupabase } from '../providers/SupabaseProvider'
-import { Heart, TrendingUp, Calendar } from 'lucide-react'
+import { TrendingUp, Calendar, Trash2 } from 'lucide-react'
 
-export function MoodSlider() {
+const getLocalDateString = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  const day = date.getDate().toString().padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+export function MoodSlider({ 
+  onMoodChange, 
+  onLogStatusChange 
+}: { 
+  onMoodChange?: (mood: number) => void;
+  onLogStatusChange?: (hasLogged: boolean) => void;
+}) {
   const { t, language } = useLanguage()
   const { supabase } = useSupabase()
   const pathname = usePathname()
-  const [mood, setMood] = useState(5)
+  const [mood, setMood] = useState(3)
   const [hasLoggedToday, setHasLoggedToday] = useState(false)
   const [isConnected, setIsConnected] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [weeklyAverage, setWeeklyAverage] = useState<number | null>(null)
   const [streak, setStreak] = useState(0)
   const [todayLogTime, setTodayLogTime] = useState<string | null>(null)
+  const lastDateRef = useRef(getLocalDateString(new Date()));
 
   useEffect(() => {
     checkSupabaseConnection()
     checkTodaysMoodLog()
     calculateWeeklyStats()
+
+    const intervalId = setInterval(() => {
+        const todayStr = getLocalDateString(new Date());
+        if (todayStr !== lastDateRef.current) {
+            lastDateRef.current = todayStr;
+            checkTodaysMoodLog();
+            calculateWeeklyStats();
+        }
+    }, 1000 * 10); // 10秒ごとに日付をチェック
+
+    return () => clearInterval(intervalId);
   }, [pathname])
+
+  // 気分が変更された時に親コンポーネントに通知
+  useEffect(() => {
+    if (onMoodChange) {
+      onMoodChange(mood)
+    }
+  }, [mood, onMoodChange])
+
+  // ログ状態が変更された時に親コンポーネントに通知
+  useEffect(() => {
+    if (onLogStatusChange) {
+      onLogStatusChange(hasLoggedToday)
+    }
+  }, [hasLoggedToday, onLogStatusChange])
 
   const checkSupabaseConnection = async () => {
     try {
@@ -35,66 +74,49 @@ export function MoodSlider() {
   }
 
   const checkTodaysMoodLog = async () => {
-    const today = new Date().toISOString().split('T')[0]
+    const today = getLocalDateString(new Date());
     const userId = localStorage.getItem('userId') || 'anonymous'
-    
-    console.log('=== MoodSlider checkTodaysMoodLog ===')
-    console.log('Today:', today)
-    console.log('UserId:', userId)
-    console.log('IsConnected:', isConnected)
-    
-    let latestTime: string | null = null
-    let logged = false
 
+    let logged = false
+    let logTime: string | null = null
+    let todaysMood: number | null = null
+
+    // Supabaseから今日の「ホーム」のログをチェック
     if (isConnected) {
       try {
-        const { data } = await supabase.from('mood_logs').select('score, created_at').eq('user_id', userId).eq('date', today).order('created_at', { ascending: false }).limit(1)
-        console.log('Supabase data:', data)
+        const { data } = await supabase.from('mood_logs').select('score, created_at').eq('user_id', userId).eq('date', today).eq('source', 'home').limit(1)
         if (data && data.length > 0) {
-          setMood(data[0].score)
-          latestTime = data[0].created_at
+          todaysMood = data[0].score
+          logTime = data[0].created_at
           logged = true
-          console.log('Using Supabase data:', { score: data[0].score, time: data[0].created_at })
         }
       } catch (error) {
-        console.error('Supabase error:', error)
+        console.error('Supabase error checking home mood:', error)
       }
     }
-    
-    // LocalStorageもチェックして、より新しい記録があれば更新する
-    const homeMoodTime = localStorage.getItem(`mood_time_${today}`)
-    console.log('Home mood time from localStorage:', homeMoodTime)
-    if (homeMoodTime && (!latestTime || new Date(homeMoodTime) > new Date(latestTime))) {
-        const savedMood = localStorage.getItem(`mood_${today}`);
-        console.log('Home mood from localStorage:', savedMood)
-        if(savedMood) {
-            setMood(parseInt(savedMood));
-            latestTime = homeMoodTime;
-            logged = true;
-            console.log('Using home mood from localStorage:', { score: savedMood, time: homeMoodTime })
-        }
-    }
 
-    const trainingMoodsRaw = localStorage.getItem(`training_mood_${today}`);
-    console.log('Training moods raw from localStorage:', trainingMoodsRaw)
-    if (trainingMoodsRaw) {
-        const trainingMoods = JSON.parse(trainingMoodsRaw);
-        console.log('Parsed training moods:', trainingMoods)
-        if (trainingMoods.length > 0) {
-            const latestTrainingMood = trainingMoods[trainingMoods.length - 1];
-            console.log('Latest training mood:', latestTrainingMood)
-            if (!latestTime || new Date(latestTrainingMood.created_at) > new Date(latestTime)) {
-                setMood(latestTrainingMood.score);
-                latestTime = latestTrainingMood.created_at;
+    // Supabaseに記録がなくても、ローカルストレージをチェック
+    if (!logged) {
+        const homeMoodTime = localStorage.getItem(`mood_time_${today}`)
+        if (homeMoodTime) {
+            const savedMood = localStorage.getItem(`mood_${today}`);
+            if(savedMood) {
+                todaysMood = parseInt(savedMood, 10);
+                logTime = homeMoodTime;
                 logged = true;
-                console.log('Using training mood from localStorage:', { score: latestTrainingMood.score, time: latestTrainingMood.created_at })
             }
         }
     }
 
-    console.log('Final result:', { logged, latestTime, mood })
     setHasLoggedToday(logged);
-    setTodayLogTime(latestTime);
+    if (logged && todaysMood !== null) {
+      setMood(todaysMood)
+      setTodayLogTime(logTime)
+    } else {
+      // ログがない場合は状態をリセット
+      setMood(3); // 中立な気分にリセット
+      setTodayLogTime(null);
+    }
   }
 
   const calculateWeeklyStats = async () => {
@@ -104,7 +126,7 @@ export function MoodSlider() {
     
     if (isConnected) {
       try {
-        const { data } = await supabase.from('mood_logs').select('score, date').eq('user_id', userId).gte('date', weekAgo.toISOString().split('T')[0]).order('date', { ascending: false })
+        const { data } = await supabase.from('mood_logs').select('score, date').eq('user_id', userId).gte('date', getLocalDateString(weekAgo)).order('date', { ascending: false })
         
         if (data && data.length > 0) {
           const average = data.reduce((sum, log) => sum + log.score, 0) / data.length
@@ -134,20 +156,45 @@ export function MoodSlider() {
   }
 
   const handleSaveMood = async () => {
+    if (hasLoggedToday) {
+      // console.log("すでに今日の気分は記録されています。")
+      return
+    }
+
     setIsLoading(true)
-    const today = new Date().toISOString().split('T')[0]
+    const today = getLocalDateString(new Date());
     const now = new Date().toISOString()
     const userId = localStorage.getItem('userId') || 'anonymous'
     
+    // 最初にSupabaseに重複がないかチェック
+    if (isConnected) {
+        const { data: existing, error: checkError } = await supabase.from('mood_logs')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('date', today)
+          .eq('source', 'home')
+          .limit(1);
+
+        if (checkError) {
+          console.error("Error checking existing mood log:", checkError);
+          // エラーがあってもローカルには保存を試みる
+        } else if (existing && existing.length > 0) {
+          // console.log("Supabaseには既に今日のホームの記録があります。")
+          setHasLoggedToday(true); // 状態を同期
+          setIsLoading(false);
+          return;
+        }
+    }
+
     if (isConnected) {
       try {
-        const { error } = await supabase.from('mood_logs').upsert({ 
+        const { error } = await supabase.from('mood_logs').insert({ 
           user_id: userId, 
           date: today, 
           score: mood, 
           created_at: now,
           source: 'home'
-        }, { onConflict: 'user_id,date' })
+        })
         if (error) throw error
         setHasLoggedToday(true)
         setTodayLogTime(now)
@@ -155,16 +202,43 @@ export function MoodSlider() {
       } catch (error) {
         localStorage.setItem(`mood_${today}`, mood.toString())
         localStorage.setItem(`mood_time_${today}`, now)
+        localStorage.setItem(`mood_source_${today}`, 'home')
         setHasLoggedToday(true)
         setTodayLogTime(now)
       }
     } else {
       localStorage.setItem(`mood_${today}`, mood.toString())
       localStorage.setItem(`mood_time_${today}`, now)
+      localStorage.setItem(`mood_source_${today}`, 'home')
       setHasLoggedToday(true)
       setTodayLogTime(now)
     }
     setIsLoading(false)
+  }
+
+  const handleResetMood = async () => {
+    if (!window.confirm(t('mood.reset_confirm') || '本日の記録をリセットしますか？')) return;
+    const today = getLocalDateString(new Date());
+    const userId = localStorage.getItem('userId') || 'anonymous';
+    // ローカルストレージから削除
+    localStorage.removeItem(`mood_${today}`);
+    localStorage.removeItem(`mood_time_${today}`);
+    localStorage.removeItem(`mood_source_${today}`);
+    // Supabaseからも削除
+    if (isConnected) {
+      try {
+        await supabase.from('mood_logs')
+          .delete()
+          .eq('user_id', userId)
+          .eq('date', today)
+          .eq('source', 'home');
+      } catch (e) {
+        // エラーは無視
+      }
+    }
+    setHasLoggedToday(false);
+    setTodayLogTime(null);
+    setMood(3);
   }
 
   const getMoodEmoji = (value: number) => {
@@ -268,7 +342,7 @@ export function MoodSlider() {
           <button
             onClick={handleSaveMood}
             disabled={hasLoggedToday || isLoading}
-            className="px-4 py-2 rounded-lg text-sm font-semibold transition-colors duration-200 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-200 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
             style={{
               backgroundColor: buttonColor,
               color: 'white',
@@ -326,32 +400,16 @@ export function MoodSlider() {
         </div>
       )}
       
-      {todayLogTime && (
-        <div className="flex justify-center mb-4 sm:mb-6">
-          <div 
-            className="p-3 sm:p-4 rounded-2xl"
-            style={{ 
-              backgroundColor: '#fce7f3',
-              minWidth: '280px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '16px'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div className="w-4 h-4 sm:w-5 sm:h-5 text-primary" style={{ flexShrink: 0 }}>
-                <Heart size={undefined} />
-              </div>
-              <div>
-                <p className="text-xs sm:text-sm text-text/70">{t('mood.today_log_time')}</p>
-                <p className="text-sm sm:text-base font-semibold text-primary">
-                  {new Date(todayLogTime).toLocaleTimeString(getLocaleString(language), { 
-                    hour: '2-digit', 
-                    minute: '2-digit' 
-                  })}
-                </p>
-              </div>
-            </div>
+      {hasLoggedToday && todayLogTime && (
+        <div className="mt-2 text-center">
+          <p className="text-sm text-text/70">{t('home.logged_time')}</p>
+          <div className="flex items-center justify-center gap-2">
+            <p className="text-lg font-bold" style={{ color: 'rgb(58, 70, 100)' }}>
+              {todayLogTime ? new Date(todayLogTime).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' }) : ''}
+            </p>
+            <button onClick={handleResetMood} className="text-red-500 hover:text-red-700 p-1">
+              <Trash2 size={16} />
+            </button>
           </div>
         </div>
       )}

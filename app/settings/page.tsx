@@ -2,12 +2,14 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Bell, User, ArrowLeft, LogOut, Download } from 'lucide-react'
+import { Bell, User, ArrowLeft, LogOut, Download, Database, Wifi, WifiOff } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useLanguage } from '../providers/LanguageProvider'
 import { Header } from '../components/Header'
 import { useSupabase } from '../providers/SupabaseProvider'
 import packageJson from '../../package.json'
+import { BackButton } from '../components/BackButton'
+import React from 'react'
 
 type SettingItem = {
   label: string;
@@ -29,12 +31,13 @@ type SettingSection = {
 export default function SettingsPage() {
   const router = useRouter()
   const { language, setLanguage, t } = useLanguage()
-  const { supabase } = useSupabase()
+  const { supabase, isConnected } = useSupabase()
   const [settings, setSettings] = useState({
     userName: '',
     rabbitName: '',
     bedtime: '20:00',
-    notifications: true
+    notifications: true,
+    localMode: false
   })
   const [openSelect, setOpenSelect] = useState<string | null>(null);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
@@ -72,9 +75,9 @@ export default function SettingsPage() {
       deferredPrompt.prompt()
       const { outcome } = await deferredPrompt.userChoice
       if (outcome === 'accepted') {
-        console.log('PWA installed successfully')
+        // console.log('PWA installed successfully')
+        setDeferredPrompt(null)
       }
-      setDeferredPrompt(null)
     }
   }
 
@@ -83,7 +86,8 @@ export default function SettingsPage() {
       userName: localStorage.getItem('userName') || '',
       rabbitName: localStorage.getItem('rabbitName') || 'ぴょん',
       bedtime: localStorage.getItem('bedtime') || '20:00',
-      notifications: localStorage.getItem('notifications') !== 'false'
+      notifications: localStorage.getItem('notifications') !== 'false',
+      localMode: localStorage.getItem('localMode') === 'true'
     }
     setSettings(savedSettings)
   }
@@ -107,7 +111,43 @@ export default function SettingsPage() {
 
   const scheduleBedtimeNotification = () => {
     if ('serviceWorker' in navigator && settings.notifications) {
-      console.log('Bedtime notification scheduled for', settings.bedtime)
+      // console.log('Bedtime notification scheduled for', settings.bedtime)
+    }
+  }
+
+  const handleBedtimeNotification = () => {
+    if (settings.bedtime) {
+      const [hours, minutes] = settings.bedtime.split(':').map(Number)
+      const now = new Date()
+      const bedtime = new Date(now)
+      bedtime.setHours(hours, minutes, 0, 0)
+      
+      if (bedtime <= now) {
+        bedtime.setDate(bedtime.getDate() + 1)
+      }
+      
+      const timeUntilBedtime = bedtime.getTime() - now.getTime()
+      
+      setTimeout(() => {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification(t('settings.bedtime_notification_title'), {
+            body: t('settings.bedtime_notification_body'),
+            icon: '/icon-192x192.png'
+          })
+        }
+      }, timeUntilBedtime)
+      
+      // console.log('Bedtime notification scheduled for', settings.bedtime)
+    }
+  }
+
+  const handleLocalModeToggle = () => {
+    const newLocalMode = !settings.localMode
+    setSettings(prev => ({ ...prev, localMode: newLocalMode }))
+    localStorage.setItem('app_settings', JSON.stringify({ ...settings, localMode: newLocalMode }))
+    
+    if (newLocalMode) {
+      // console.log('Local mode enabled')
     }
   }
 
@@ -124,8 +164,8 @@ export default function SettingsPage() {
   const installDescription = isAppInstalled
     ? t('settings.add_to_homescreen_description_installed')
     : isInstallable
-    ? t('settings.add_to_homescreen_description_installable')
-    : t('settings.add_to_homescreen_description_unavailable')
+      ? t('settings.add_to_homescreen_description_installable')
+      : t('settings.add_to_homescreen_description_unavailable')
 
   const settingSections: SettingSection[] = [
     {
@@ -139,6 +179,37 @@ export default function SettingsPage() {
           onChange: handleInstallPWA,
           disabled: !isInstallable,
           description: installDescription
+        }
+      ]
+    },
+    {
+      title: t('settings.data_storage'),
+      icon: Database,
+      items: [
+        {
+          label: t('settings.local_mode'),
+          type: 'toggle',
+          value: settings.localMode,
+          onChange: handleLocalModeToggle,
+          description: t('settings.local_mode_description')
+        }
+      ]
+    },
+    {
+      title: t('settings.supabase_connection'),
+      icon: isConnected ? Wifi : WifiOff,
+      items: [
+        {
+          label: t('settings.supabase_status'),
+          type: 'select',
+          value: isConnected ? 'connected' : 'disconnected',
+          onChange: () => { }, // 読み取り専用
+          options: [
+            { value: 'connected', label: t('settings.supabase_connected') },
+            { value: 'disconnected', label: t('settings.supabase_disconnected') }
+          ],
+          disabled: true,
+          description: t('settings.supabase_description')
         }
       ]
     },
@@ -206,7 +277,7 @@ export default function SettingsPage() {
             className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm sm:text-base"
           />
         )
-      
+
       case 'select':
         if (typeof item.value !== 'string') return null;
         return (
@@ -222,25 +293,23 @@ export default function SettingsPage() {
             ))}
           </select>
         )
-      
+
       case 'toggle':
         if (typeof item.value !== 'boolean') return null;
         return (
           <button
             onClick={() => !item.disabled && item.onChange(!item.value)}
             disabled={item.disabled}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-              item.disabled ? 'bg-gray-100 cursor-not-allowed' : item.value ? 'bg-primary' : 'bg-gray-200'
-            }`}
+            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${item.disabled ? 'bg-gray-100 cursor-not-allowed' : item.value ? 'bg-primary' : 'bg-gray-200'
+              }`}
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                item.value ? 'translate-x-6' : 'translate-x-1'
-              }`}
+              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${item.value ? 'translate-x-6' : 'translate-x-1'
+                }`}
             />
           </button>
         )
-      
+
       case 'time':
         if (typeof item.value !== 'string') return null;
         {
@@ -250,10 +319,10 @@ export default function SettingsPage() {
             const ampm = h < 12 || h === 24 ? 'AM' : 'PM';
             let displayHour = h > 12 ? h - 12 : h;
             if (displayHour === 0) displayHour = 12;
-            
+
             const timeString00 = `${String(h).padStart(2, '0')}:00`;
             timeOptions.push({ value: timeString00, label: `${displayHour}:00 ${ampm}` });
-            
+
             if (hour < 24) {
               const timeString30 = `${String(h).padStart(2, '0')}:30`;
               timeOptions.push({ value: timeString30, label: `${displayHour}:30 ${ampm}` });
@@ -266,9 +335,9 @@ export default function SettingsPage() {
             if (hour >= 18 || hour === 0) {
               if (opt.label.includes('AM') && hour !== 0) {
                 opt.label = opt.label.replace('AM', 'PM');
-              } else if(hour === 0) {
-                 opt.label = opt.label.replace('PM', 'AM');
-                 if(opt.label.startsWith('0:')) opt.label = '12' + opt.label.substring(1);
+              } else if (hour === 0) {
+                opt.label = opt.label.replace('PM', 'AM');
+                if (opt.label.startsWith('0:')) opt.label = '12' + opt.label.substring(1);
               }
             }
           });
@@ -284,16 +353,8 @@ export default function SettingsPage() {
 
           return (
             <div className="relative w-full">
-              <button
-                type="button"
-                className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-xs sm:text-sm text-left bg-white flex justify-between items-center"
-                onClick={() => setOpenSelect(isOpen ? null : item.label)}
-              >
-                <span>{displayValue}</span>
-                <svg className={`w-4 h-4 text-gray-500 transition-transform transform ${isOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
-              </button>
               {isOpen && (
-                <div 
+                <div
                   className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg"
                   style={{ maxHeight: '160px', overflowY: 'auto' }}
                 >
@@ -317,38 +378,26 @@ export default function SettingsPage() {
             </div>
           );
         }
-      
+
       default:
         return null
     }
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(135deg, rgba(166, 218, 244, 0.15) 0%, rgba(241, 191, 255, 0.15) 100%)' }}>
-      {/* ヘッダー */}
+    <div className="min-h-screen bg-gray-50">
       <Header />
-      
-      {/* メインコンテンツ */}
-      <div className="flex-1 flex justify-center items-start px-4 sm:px-5 lg:px-8">
-        <div className="w-full max-w-2xl py-4 sm:py-6 pb-16 sm:pb-20" style={{ margin: '0 auto' }}>
-        {/* Header */}
-        <div className="flex items-center mb-4 sm:mb-6">
-          <button
-            onClick={() => router.back()}
-            className="p-2 rounded-full hover:bg-gray-100 transition-colors mr-3"
-          >
-            <div className="w-5 h-5 text-text">
-              <ArrowLeft size={undefined} />
-            </div>
-          </button>
-          <h1 className="text-xl sm:text-2xl font-light text-text">{t('settings.title')}</h1>
+      <div className="p-4 sm:p-6 pb-20">
+        <div className="absolute top-16 left-4 md:hidden z-20">
+          <BackButton />
         </div>
+        <div className="relative max-w-2xl mx-auto pt-12">
+          <div className="absolute top-12 -left-16 hidden md:block">
+            <BackButton />
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 text-center mb-8">{t('settings.title')}</h1>
 
-        {/* Settings Sections */}
-        <div className="space-y-4 sm:space-y-6">
-          {settingSections.map((section, sectionIndex) => {
-            const IconComponent = section.icon as any;
-            return (
+          {settingSections.map((section, sectionIndex) => (
             <motion.div
               key={section.title}
               initial={{ opacity: 0, y: 20 }}
@@ -358,11 +407,11 @@ export default function SettingsPage() {
             >
               <div className="flex items-center space-x-3 mb-3 sm:mb-4">
                 <div className="w-4 sm:w-5 h-4 sm:h-5 text-primary">
-                  <IconComponent size={undefined} />
+                  {React.createElement(section.icon as React.ElementType, { size: 20, color: 'currentColor' })}
                 </div>
                 <h2 className="text-base sm:text-lg font-medium text-text">{section.title}</h2>
               </div>
-              
+
               <div className="space-y-3 sm:space-y-4">
                 {section.items.map((item, itemIndex) => (
                   <div key={itemIndex} className="space-y-2">
@@ -383,8 +432,7 @@ export default function SettingsPage() {
                 ))}
               </div>
             </motion.div>
-            )
-          })}
+          ))}
 
           {/* Reset Section */}
           <motion.div
@@ -399,7 +447,7 @@ export default function SettingsPage() {
               </div>
               <h2 className="text-base sm:text-lg font-medium text-text">{t('settings.reset_app')}</h2>
             </div>
-            
+
             <div className="space-y-3 sm:space-y-4">
               <p className="text-xs sm:text-sm text-text/70">
                 {t('settings.reset_description')}
@@ -429,7 +477,6 @@ export default function SettingsPage() {
             <p>{t('settings.user_id')}: {localStorage.getItem('user_id')?.substring(0, 8)}...</p>
           </div>
         </motion.div>
-        </div>
       </div>
     </div>
   )

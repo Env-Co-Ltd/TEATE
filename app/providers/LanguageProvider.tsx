@@ -502,17 +502,6 @@ ar: 'أدخل الاسم'
     hi: 'Google से लॉग इन करें',
     ar: 'تسجيل الدخول باستخدام جوجل'
   },
-  'dailyTip.today': {
-    ja: '今日も一歩ずつ、自分のペースで進んでいきましょう',
-    en: 'Let\'s take it one step at a time, at your own pace today',
-    zh: '今天让我们按照自己的节奏，一步一步地前进',
-    ko: '오늘도 자신의 속도로 한 걸음씩 나아가요',
-    es: 'Vamos paso a paso, a tu propio ritmo hoy',
-    fr: 'Allons-y étape par étape, à votre rythme aujourd\'hui',
-    de: 'Gehen wir heute Schritt für Schritt in Ihrem eigenen Tempo',
-    hi: 'आज अपनी गति से एक-एक कदम उठाएं',
-    ar: 'دعونا نأخذ الأمر خطوة بخطوة، بوتيرتك اليوم'
-  },
   'calmMode.title': {
     ja: 'Calm モード',
     en: 'Calm Mode',
@@ -626,13 +615,68 @@ ar: 'أدخل الاسم'
   'training.question_health': {
     en: 'Did you take care of your health today?',
     ja: '今日、健康に気をつけましたか？',
-    zh: '你今天照顾好自己的健康了吗？',
-    ko: '오늘 건강을 돌봤나요?',
+    zh: '今天你注意健康了吗？',
+    ko: '오늘 건강에 신경 쓰셨나요?',
     es: '¿Te cuidaste la salud hoy?',
     fr: 'Avez-vous pris soin de votre santé aujourd\'hui ?',
-    de: 'Hast du dich heute um deine Gesundheit gekümmert?',
-    hi: 'क्या आपने आज अपनी सेहत का ध्यान रखा?',
+    de: 'Hast du heute auf deine Gesundheit geachtet?',
+    hi: 'क्या आपने आज अपने स्वास्थ्य का ध्यान रखा?',
     ar: 'هل اهتممت بصحتك اليوم؟'
+  },
+  'training.question_enjoyed': {
+    en: 'Did you enjoy yourself a little?',
+    ja: 'すこしでもたのしめましたか？',
+    zh: '你稍微享受了一下吗？',
+    ko: '조금이라도 즐기셨나요?',
+    es: '¿Te divertiste un poco?',
+    fr: 'Vous êtes-vous amusé un peu ?',
+    de: 'Hast du dich ein bisschen amüsiert?',
+    hi: 'क्या आपने थोड़ा आनंद लिया?',
+    ar: 'هل استمتعت قليلاً؟'
+  },
+  'training.question_relaxed': {
+    en: 'Were you able to take it slow?',
+    ja: 'ゆっくりできましたか？',
+    zh: '你能慢慢来吗？',
+    ko: '천천히 하실 수 있었나요?',
+    es: '¿Pudiste tomártelo con calma?',
+    fr: 'Avez-vous pu prendre votre temps ?',
+    de: 'Konntest du es langsam angehen?',
+    hi: 'क्या आप धीरे-धीरे कर पाए?',
+    ar: 'هل استطعت أن تأخذ الأمور ببطء؟'
+  },
+  'training.question_challenged': {
+    en: 'Did you do something you\'re not good at?',
+    ja: '苦手なことができましたか？',
+    zh: '你做了不擅长的事情吗？',
+    ko: '서툰 일을 하셨나요?',
+    es: '¿Hiciste algo en lo que no eres bueno?',
+    fr: 'Avez-vous fait quelque chose pour lequel vous n\'êtes pas doué ?',
+    de: 'Hast du etwas gemacht, worin du nicht gut bist?',
+    hi: 'क्या आपने कुछ ऐसा किया जिसमें आप अच्छे नहीं हैं?',
+    ar: 'هل فعلت شيئاً لست جيداً فيه؟'
+  },
+  'training.question_fun_new': {
+    en: 'Was there anything you found fun?',
+    ja: '楽しいと思うことはありましたか？',
+    zh: '有什么你觉得有趣的事情吗？',
+    ko: '재미있다고 생각한 것이 있었나요?',
+    es: '¿Hubo algo que te pareció divertido?',
+    fr: 'Y avait-il quelque chose que vous trouviez amusant ?',
+    de: 'Gab es etwas, das du lustig fandest?',
+    hi: 'क्या कुछ ऐसा था जो आपको मज़ेदार लगा?',
+    ar: 'هل كان هناك شيء وجدته ممتعاً؟'
+  },
+  'training.question_talked_new': {
+    en: 'Did you talk to someone?',
+    ja: 'だれかと話せましたか？',
+    zh: '你和谁说话了吗？',
+    ko: '누군가와 대화하셨나요?',
+    es: '¿Hablaste con alguien?',
+    fr: 'Avez-vous parlé à quelqu\'un ?',
+    de: 'Hast du mit jemandem gesprochen?',
+    hi: 'क्या आपने किसी से बात की?',
+    ar: 'هل تحدثت مع أحد؟'
   },
   'training.breathing_title': {
     en: 'Breathing Exercise',
@@ -1503,6 +1547,94 @@ ar: 'أدخل الاسم'
     hi: 'उपयोगकर्ता आईडी',
     ar: 'معرف المستخدم'
   },
+  'settings.data_storage': {
+    en: 'Data Storage',
+    ja: 'データ保存',
+    zh: '数据存储',
+    ko: '데이터 저장',
+    es: 'Almacenamiento de Datos',
+    fr: 'Stockage des données',
+    de: 'Datenspeicherung',
+    hi: 'डेटा संग्रहण',
+    ar: 'تخزين البيانات'
+  },
+  'settings.local_mode': {
+    en: 'Local Mode',
+    ja: 'ローカルモード',
+    zh: '本地模式',
+    ko: '로컬 모드',
+    es: 'Modo Local',
+    fr: 'Mode local',
+    de: 'Lokaler Modus',
+    hi: 'स्थानीय मोड',
+    ar: 'الوضع المحلي'
+  },
+  'settings.local_mode_description': {
+    en: 'Store data locally on your device instead of the cloud',
+    ja: 'データをクラウドではなくデバイスにローカル保存します',
+    zh: '将数据存储在设备本地而不是云端',
+    ko: '데이터를 클라우드 대신 기기에 로컬 저장',
+    es: 'Almacena datos localmente en tu dispositivo en lugar de la nube',
+    fr: 'Stockez les données localement sur votre appareil au lieu du cloud',
+    de: 'Daten lokal auf Ihrem Gerät speichern statt in der Cloud',
+    hi: 'डेटा को क्लाउड के बजाय आपके डिवाइस पर स्थानीय रूप से संग्रहित करें',
+    ar: 'تخزين البيانات محليًا على جهازك بدلاً من السحابة'
+  },
+  'settings.supabase_connection': {
+    en: 'Supabase Connection',
+    ja: 'Supabase接続',
+    zh: 'Supabase连接',
+    ko: 'Supabase 연결',
+    es: 'Conexión Supabase',
+    fr: 'Connexion Supabase',
+    de: 'Supabase-Verbindung',
+    hi: 'Supabase कनेक्शन',
+    ar: 'اتصال Supabase'
+  },
+  'settings.supabase_status': {
+    en: 'Connection Status',
+    ja: '接続状態',
+    zh: '连接状态',
+    ko: '연결 상태',
+    es: 'Estado de Conexión',
+    fr: 'État de la connexion',
+    de: 'Verbindungsstatus',
+    hi: 'कनेक्शन स्थिति',
+    ar: 'حالة الاتصال'
+  },
+  'settings.supabase_connected': {
+    en: 'Connected',
+    ja: '接続済み',
+    zh: '已连接',
+    ko: '연결됨',
+    es: 'Conectado',
+    fr: 'Connecté',
+    de: 'Verbunden',
+    hi: 'कनेक्टेड',
+    ar: 'متصل'
+  },
+  'settings.supabase_disconnected': {
+    en: 'Disconnected',
+    ja: '未接続',
+    zh: '未连接',
+    ko: '연결 끊김',
+    es: 'Desconectado',
+    fr: 'Déconnecté',
+    de: 'Getrennt',
+    hi: 'डिस्कनेक्टेड',
+    ar: 'غير متصل'
+  },
+  'settings.supabase_description': {
+    en: 'Cloud database for data synchronization and backup',
+    ja: 'データ同期とバックアップ用のクラウドデータベース',
+    zh: '用于数据同步和备份的云数据库',
+    ko: '데이터 동기화 및 백업을 위한 클라우드 데이터베이스',
+    es: 'Base de datos en la nube para sincronización y respaldo de datos',
+    fr: 'Base de données cloud pour la synchronisation et la sauvegarde des données',
+    de: 'Cloud-Datenbank für Datensynchronisation und -sicherung',
+    hi: 'डेटा सिंक्रनाइज़ेशन और बैकअप के लिए क्लाउड डेटाबेस',
+    ar: 'قاعدة بيانات سحابية لمزامنة البيانات والنسخ الاحتياطي'
+  },
   
   'panic.recovery_time_5': {
     en: '5 min',
@@ -1846,15 +1978,26 @@ ar: 'أدخل الاسم'
     ar: 'عرض اليوميات'
   },
   'log.list.panic_attack_logged': {
-    ja: 'パニック発作の記録あり',
     en: 'Panic attack logged',
-    zh: '惊恐发作已记录',
+    ja: 'パニック発作の記録あり',
+    zh: '已记录惊恐发作',
     ko: '공황 발작 기록됨',
     es: 'Ataque de pánico registrado',
     fr: 'Crise de panique enregistrée',
     de: 'Panikattacke protokolliert',
     hi: 'पैनिक अटैक लॉग किया गया',
     ar: 'تم تسجيل نوبة هلع'
+  },
+  'log.list.diary_for_date': {
+    en: 'Diary for {date}',
+    ja: '{date}の日記',
+    zh: '{date}的日记',
+    ko: '{date}의 일기',
+    es: 'Diario para el {date}',
+    fr: 'Journal du {date}',
+    de: 'Tagebuch für den {date}',
+    hi: '{date} के लिए डायरी',
+    ar: 'يوميات {date}'
   },
   'log.list.source_home': {
     ja: 'ホーム',
@@ -1888,7 +2031,260 @@ ar: 'أدخل الاسم'
     de: 'Kein Anfall',
     hi: 'हमला नहीं',
     ar: 'لا هجوم'
-  }
+  },
+  'chat.history.title': {
+    ja: 'チャット履歴',
+    en: 'Chat History',
+    zh: '聊天记录',
+    ko: '채팅 기록',
+    es: 'Historial de Chat',
+    fr: 'Historique de Chat',
+    de: 'Chat-Verlauf',
+    hi: 'चैट इतिहास',
+    ar: 'سجل الدردشة'
+  },
+  'chat.sessions.title': {
+    en: 'Chat History',
+    ja: 'チャット',
+    zh: '聊天',
+    ko: '채팅',
+    es: 'Chat',
+    fr: 'Chat',
+    de: 'Chat',
+    hi: 'चैट',
+    ar: 'دردشة'
+  },
+  'chat.back_to_sessions': {
+    ja: 'セッション一覧に戻る',
+    en: 'Back to Sessions',
+    zh: '返回会话列表',
+    ko: '세션 목록으로 돌아가기',
+    es: 'Volver a Sesiones',
+    fr: 'Retour aux Sessions',
+    de: 'Zurück zu Sitzungen',
+    hi: 'सत्रों पर वापस जाएं',
+    ar: 'العودة إلى الجلسات'
+  },
+  'chat.no_history': {
+    ja: 'チャット履歴がありません',
+    en: 'No chat history',
+    zh: '没有聊天记录',
+    ko: '채팅 기록이 없습니다',
+    es: 'Sin historial de chat',
+    fr: 'Aucun historique de chat',
+    de: 'Kein Chat-Verlauf',
+    hi: 'कोई चैट इतिहास नहीं',
+    ar: 'لا يوجد سجل دردشة'
+  },
+  'chat.messages': {
+    ja: 'メッセージ',
+    en: 'messages',
+    zh: '消息',
+    ko: '메시지',
+    es: 'mensajes',
+    fr: 'messages',
+    de: 'Nachrichten',
+    hi: 'संदेश',
+    ar: 'رسائل'
+  },
+  'chat.last_message': {
+    ja: '最終メッセージ',
+    en: 'Last message',
+    zh: '最后消息',
+    ko: '마지막 메시지',
+    es: 'Último mensaje',
+    fr: 'Dernier message',
+    de: 'Letzte Nachricht',
+    hi: 'अंतिम संदेश',
+    ar: 'آخر رسالة'
+  },
+  'chat.local_storage': {
+    ja: 'ローカル',
+    en: 'Local',
+    zh: '本地',
+    ko: '로컬',
+    es: 'Local',
+    fr: 'Local',
+    de: 'Lokal',
+    hi: 'स्थानीय',
+    ar: 'محلي'
+  },
+  'chat.loading_history': {
+    ja: 'チャット履歴を読み込み中...',
+    en: 'Loading chat history...',
+    zh: '正在加载聊天记录...',
+    ko: '채팅 기록을 불러오는 중...',
+    es: 'Cargando historial de chat...',
+    fr: 'Chargement de l\'historique de chat...',
+    de: 'Chat-Verlauf wird geladen...',
+    hi: 'चैट इतिहास लोड हो रहा है...',
+    ar: 'جاري تحميل سجل الدردشة...'
+  },
+  'chat.continue_conversation': {
+    ja: 'この会話を続ける',
+    en: 'Continue this conversation',
+    zh: '继续这个对话',
+    ko: '이 대화를 계속하기',
+    es: 'Continuar esta conversación',
+    fr: 'Continuer cette conversation',
+    de: 'Dieses Gespräch fortsetzen',
+    hi: 'इस बातचीत को जारी रखें',
+    ar: 'استمر في هذه المحادثة'
+  },
+  'chat.view_history': {
+    ja: 'チャット履歴を見る',
+    en: 'View chat history',
+    zh: '查看聊天记录',
+    ko: '채팅 기록 보기',
+    es: 'Ver historial de chat',
+    fr: 'Voir l\'historique de chat',
+    de: 'Chat-Verlauf anzeigen',
+    hi: 'चैट इतिहास देखें',
+    ar: 'عرض سجل الدردشة'
+  },
+  'notification.title': {
+    ja: '通知',
+    en: 'Notifications',
+    zh: '通知',
+    ko: '알림',
+    es: 'Notificaciones',
+    fr: 'Notifications',
+    de: 'Benachrichtigungen',
+    hi: 'सूचनाएं',
+    ar: 'الإشعارات'
+  },
+  'notification.no_notifications': {
+    ja: '通知はありません',
+    en: 'No notifications',
+    zh: '没有通知',
+    ko: '알림이 없습니다',
+    es: 'Sin notificaciones',
+    fr: 'Aucune notification',
+    de: 'Keine Benachrichtigungen',
+    hi: 'कोई सूचना नहीं',
+    ar: 'لا توجد إشعارات'
+  },
+  'notification.lunch.title': {
+    ja: 'お昼の気分チェック',
+    en: 'Lunch Mood Check',
+    zh: '午间心情检查',
+    ko: '점심 기분 체크',
+    es: 'Control de Estado de Ánimo del Almuerzo',
+    fr: 'Vérification d\'Humeur du Déjeuner',
+    de: 'Mittags-Stimmungscheck',
+    hi: 'दोपहर का मूड चेक',
+    ar: 'فحص المزاج وقت الغداء'
+  },
+  'notification.lunch.message': {
+    ja: 'お昼の気分はいかがですか？記録してみませんか？',
+    en: 'How are you feeling at lunch? Would you like to record your mood?',
+    zh: '午餐时感觉如何？要记录一下心情吗？',
+    ko: '점심 시간 기분이 어떠신가요? 기분을 기록해보시겠어요?',
+    es: '¿Cómo te sientes en el almuerzo? ¿Te gustaría registrar tu estado de ánimo?',
+    fr: 'Comment vous sentez-vous au déjeuner ? Voulez-vous enregistrer votre humeur ?',
+    de: 'Wie fühlst du dich beim Mittagessen? Möchtest du deine Stimmung aufzeichnen?',
+    hi: 'दोपहर के भोजन के समय आप कैसा महसूस कर रहे हैं? क्या आप अपना मूड रिकॉर्ड करना चाहेंगे?',
+    ar: 'كيف تشعر وقت الغداء؟ هل تريد تسجيل مزاجك؟'
+  },
+  'notification.bedtime.title': {
+    ja: '寝る前の振り返り',
+    en: 'Bedtime Reflection',
+    zh: '睡前回顾',
+    ko: '취침 전 회고',
+    es: 'Reflexión Antes de Dormir',
+    fr: 'Réflexion Avant le Coucher',
+    de: 'Bettzeit-Reflexion',
+    hi: 'सोने से पहले विचार',
+    ar: 'التأمل قبل النوم'
+  },
+  'notification.bedtime.message': {
+    ja: '今日一日を振り返って、感謝したことを思い出してみませんか？',
+    en: 'Would you like to reflect on your day and remember what you\'re grateful for?',
+    zh: '要回顾一下今天，想想你感激的事情吗？',
+    ko: '오늘 하루를 돌아보고 감사한 일들을 떠올려보시겠어요?',
+    es: '¿Te gustaría reflexionar sobre tu día y recordar por qué estás agradecido?',
+    fr: 'Voulez-vous réfléchir à votre journée et vous souvenir de ce pour quoi vous êtes reconnaissant ?',
+    de: 'Möchtest du über deinen Tag nachdenken und dich an das erinnern, wofür du dankbar bist?',
+    hi: 'क्या आप अपने दिन पर विचार करना चाहेंगे और याद करना चाहेंगे कि आप किसके लिए आभारी हैं?',
+    ar: 'هل تريد التأمل في يومك وتذكر ما أنت ممتن له؟'
+  },
+  'chat.no_sessions': {
+    ja: 'チャットセッションがありません',
+    en: 'No chat sessions',
+    zh: '没有聊天会话',
+    ko: '채팅 세션이 없습니다',
+    es: 'No hay sesiones de chat',
+    fr: 'Aucune session de chat',
+    de: 'Keine Chat-Sitzungen',
+    hi: 'कोई चैट सत्र नहीं',
+    ar: 'لا توجد جلسات دردشة'
+  },
+  'log.30_days': {
+    ja: '30日間',
+    en: '30 Days',
+    zh: '30天',
+    ko: '30일',
+    es: '30 Días',
+    fr: '30 Jours',
+    de: '30 Tage',
+    hi: '30 दिन',
+    ar: '30 يوم'
+  },
+  'log.90_days': {
+    ja: '90日間',
+    en: '90 Days',
+    zh: '90天',
+    ko: '90일',
+    es: '90 Días',
+    fr: '90 Jours',
+    de: '90 Tage',
+    hi: '90 दिन',
+    ar: '90 يوم'
+  },
+  'log.all_time': {
+    ja: '全期間',
+    en: 'All Time',
+    zh: '全部时间',
+    ko: '전체 기간',
+    es: 'Todo el Tiempo',
+    fr: 'Tout le Temps',
+    de: 'Gesamte Zeit',
+    hi: 'सभी समय',
+    ar: 'كل الوقت'
+  },
+  'log.login_required_for_extended_history': {
+    ja: 'ログインすると90日間以上の履歴を表示できます',
+    en: 'Login to view history longer than 30 days',
+    zh: '登录后可查看30天以上的历史记录',
+    ko: '로그인하면 30일 이상의 기록을 볼 수 있습니다',
+    es: 'Inicia sesión para ver historial de más de 30 días',
+    fr: 'Connectez-vous pour voir l\'historique de plus de 30 jours',
+    de: 'Melden Sie sich an, um Verlauf länger als 30 Tage anzuzeigen',
+    hi: '30 दिनों से अधिक का इतिहास देखने के लिए लॉगिन करें',
+    ar: 'سجل الدخول لعرض السجل لأكثر من 30 يوم'
+  },
+  'home.logged_time': {
+    ja: '今日の記録時間',
+    en: "Today's log time",
+    zh: '今日的记录时间',
+    ko: '오늘의 기록 시간',
+    es: 'Hora de registro de hoy',
+    fr: "Heure d'enregistrement du jour",
+    de: 'Heutige Aufzeichnungszeit',
+    hi: 'आज का लॉग समय',
+    ar: 'وقت تسجيل اليوم'
+  },
+  'default.mood.message': {
+    ja: 'ゆっくり生きていこうよ！',
+    en: "Let's take it easy!",
+    zh: '慢慢生活吧！',
+    ko: '천천히 살아가자!',
+    es: '¡Vamos a vivir despacio!',
+    fr: 'Vivons lentement !',
+    de: 'Lass uns langsam leben!',
+    hi: 'धीरे-धीरे जिएं!',
+    ar: 'لنعيش ببطء!'
+  },
 };
 
 export function LanguageProvider({ children }: { children?: React.ReactNode }) {

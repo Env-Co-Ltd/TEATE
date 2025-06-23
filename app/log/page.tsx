@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Calendar, TrendingUp, Heart, Brain, MessageCircle, AlertTriangle, X } from 'lucide-react'
+import { Calendar, TrendingUp, Heart, Brain, MessageCircle, AlertTriangle, X, User } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceDot } from 'recharts'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { Header } from '../components/Header'
 import { useLanguage } from '../providers/LanguageProvider'
+import { BackButton } from '../components/BackButton'
 
 interface LogData {
   date: string
@@ -16,6 +17,7 @@ interface LogData {
     source: 'home' | 'training'
   }[]
   latestMood: number | null
+  averageMood: number | null
   gratitude: boolean
   hasPanicAttack: boolean
   time?: string
@@ -37,9 +39,11 @@ interface PanicLog {
 export default function LogPage() {
   const { supabase, user } = useSupabase()
   const { t, language } = useLanguage()
-  const [activeTab, setActiveTab] = useState<'chart' | 'list'>('chart')
+  const [activeTab, setActiveTab] = useState<'chart' | 'list' | 'chat'>('chart')
   const [logData, setLogData] = useState<LogData[]>([])
   const [panicLogs, setPanicLogs] = useState<PanicLog[]>([])
+  const [chatSessions, setChatSessions] = useState<any[]>([])
+  const [selectedChatSession, setSelectedChatSession] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [timeRange, setTimeRange] = useState<'30d' | '90d' | 'all'>('all')
   const [selectedDiary, setSelectedDiary] = useState<{ date: string; text: string } | null>(null)
@@ -64,6 +68,14 @@ export default function LogPage() {
     return map[lang] || 'ja-JP';
   };
 
+  const getLocalDateString = (d: Date | string): string => {
+    const date = new Date(d);
+    const year = date.getFullYear();
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const day = date.getDate().toString().padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
   useEffect(() => {
     fetchLogData()
   }, [timeRange])
@@ -78,7 +90,7 @@ export default function LogPage() {
     for (let i = 0; i < days; i++) {
       const date = new Date(today)
       date.setDate(today.getDate() - i)
-      const dateStr = date.toISOString().split('T')[0]
+      const dateStr = getLocalDateString(date);
       
       // ホーム画面の気分データを取得
       const homeMoodValue = localStorage.getItem(`mood_${dateStr}`)
@@ -129,31 +141,22 @@ export default function LogPage() {
   const fetchLogData = async () => {
     setLoading(true)
     
-    console.log('=== Log Page Debug ===')
-    console.log('User:', user)
-    console.log('LocalStorage user_id:', localStorage.getItem('user_id'))
-    console.log('LocalStorage userId:', localStorage.getItem('userId'))
-    console.log('TimeRange:', timeRange)
-    
     let fromDate: string | undefined = undefined
     if (timeRange === '30d') {
       const date = new Date()
       date.setDate(date.getDate() - 30)
-      fromDate = date.toISOString().split('T')[0]
+      fromDate = getLocalDateString(date)
     } else if (timeRange === '90d') {
       const date = new Date()
       date.setDate(date.getDate() - 90)
-      fromDate = date.toISOString().split('T')[0]
+      fromDate = getLocalDateString(date)
     }
-    
-    console.log('FromDate:', fromDate)
     
     try {
       // ローカルストレージから発作ログを取得
       let localPanicLogs: PanicLog[] = []
       try {
         const localData = localStorage.getItem('panic_attack_logs');
-        console.log('Local panic logs data:', localData)
         if (localData) {
           localPanicLogs = JSON.parse(localData);
           if (fromDate) {
@@ -186,208 +189,203 @@ export default function LogPage() {
         const { data: gratitudeData } = await createQuery('gratitude_logs')
         const { data: panicData } = await createQuery('panic_attack_logs')
         
+        // チャットセッションを取得
+        const { data: chatData } = await supabase
+          .from('chat_logs')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+        
         moodLogs = moodData || []
         gratitudeLogs = gratitudeData || []
         supabasePanicLogs = (panicData as PanicLog[]) || []
+
+        // チャットセッションを整理
+        if (chatData) {
+          const sessionMap = new Map()
+          chatData.forEach(log => {
+            if (!sessionMap.has(log.session_id)) {
+              sessionMap.set(log.session_id, {
+                session_id: log.session_id,
+                first_message: log.created_at,
+                last_message: log.created_at,
+                message_count: 0,
+                messages: []
+              })
+            }
+            const session = sessionMap.get(log.session_id)
+            session.message_count++
+            session.messages.push(log)
+            if (new Date(log.created_at) < new Date(session.first_message)) {
+              session.first_message = log.created_at
+            }
+            if (new Date(log.created_at) > new Date(session.last_message)) {
+              session.last_message = log.created_at
+            }
+          })
+          setChatSessions(Array.from(sessionMap.values()))
+        }
       }
 
-      // ローカルストレージからのデータを取得してマージ
-      const { moodLogs: localMoodLogs, gratitudeLogs: localGratitudeLogs } = getLocalStorageData();
-
-      // --- 気分ログのマージ ---
-      // Supabaseのログを基準に、ローカルにしかないログを追加する
-      // created_atをキーにして重複を避ける
-      const moodLogMap = new Map(moodLogs.map(log => [log.created_at, log]));
-      localMoodLogs.forEach(localLog => {
-          if (!moodLogMap.has(localLog.created_at)) {
-              moodLogMap.set(localLog.created_at, localLog);
-          }
-      });
-      moodLogs = Array.from(moodLogMap.values());
-
-      // --- 感謝ログのマージ ---
-      const gratitudeMap = new Map(gratitudeLogs.map(log => [log.date, log]))
-      localGratitudeLogs.forEach(localLog => {
-        if (gratitudeMap.has(localLog.date)) {
-          const supabaseLog = gratitudeMap.get(localLog.date)!
-          const supabaseText = supabaseLog.text || ''
-          const localText = localLog.text || ''
-          if (localText && !supabaseText.includes(localText)) {
-            supabaseLog.text = supabaseText ? `${supabaseText}\n\n${localText}` : localText
-          }
-        } else {
-          gratitudeMap.set(localLog.date, localLog)
-        }
-      })
-      gratitudeLogs = Array.from(gratitudeMap.values())
-
-      const panicMap = new Map(supabasePanicLogs.map(log => [log.id, log]))
+      // ローカルストレージからのチャットログも取得
       try {
-        const localPanicData = localStorage.getItem('panic_attack_logs');
-        if (localPanicData) {
-          const parsedLocalPanicLogs = JSON.parse(localPanicData);
-          if (Array.isArray(parsedLocalPanicLogs)) {
-            let filteredLogs = parsedLocalPanicLogs;
-            if (fromDate) {
-                const finalFromDate = fromDate;
-                filteredLogs = parsedLocalPanicLogs.filter(log => new Date(log.created_at) >= new Date(finalFromDate));
+        const localChatData = localStorage.getItem('chat_logs')
+        if (localChatData) {
+          const localChatLogs = JSON.parse(localChatData)
+          const localSessionMap = new Map()
+          localChatLogs.forEach((log: any) => {
+            if (!localSessionMap.has(log.session_id)) {
+              localSessionMap.set(log.session_id, {
+                session_id: log.session_id,
+                first_message: log.created_at,
+                last_message: log.created_at,
+                message_count: 0,
+                messages: [],
+                is_local: true
+              })
             }
-            filteredLogs.forEach(localLog => {
-              if (!panicMap.has(localLog.id)) {
-                panicMap.set(localLog.id, localLog)
-              }
+            const session = localSessionMap.get(log.session_id)
+            session.message_count++
+            session.messages.push(log)
+            if (new Date(log.created_at) < new Date(session.first_message)) {
+              session.first_message = log.created_at
+            }
+            if (new Date(log.created_at) > new Date(session.last_message)) {
+              session.last_message = log.created_at
+            }
+          })
+          const localSessions = Array.from(localSessionMap.values())
+          setChatSessions(prev => [...prev, ...localSessions])
+        }
+      } catch (error) {
+        console.error("Failed to parse local chat logs:", error);
+      }
+
+      // ローカルストレージからデータを取得
+      const { moodLogs: localMoodLogs, gratitudeLogs: localGratitudeLogs } = getLocalStorageData()
+      
+      // データを統合
+      const allMoodLogs = [...moodLogs, ...localMoodLogs]
+      const allGratitudeLogs = [...gratitudeLogs, ...localGratitudeLogs]
+      const allPanicLogs = [...supabasePanicLogs, ...localPanicLogs]
+
+      // 日付ごとにデータを整理
+      const dataMap = new Map<string, LogData>()
+      
+      // 気分データを処理
+      allMoodLogs.forEach(log => {
+        const date = log.date ? getLocalDateString(log.date) : getLocalDateString(log.created_at);
+        if (!dataMap.has(date)) {
+          dataMap.set(date, {
+            date,
+            moods: [],
+            latestMood: null,
+            averageMood: null,
+            gratitude: false,
+            hasPanicAttack: false
+      })
+      }
+        const dayData = dataMap.get(date)!
+        dayData.moods.push({
+          score: log.score,
+          time: log.created_at ? new Date(log.created_at).toLocaleTimeString(getLocaleString(language), { hour: '2-digit', minute: '2-digit' }) : '',
+          source: log.source || 'home'
+        })
+      })
+
+      // 感謝データを処理
+      allGratitudeLogs.forEach(log => {
+        const date = log.date ? getLocalDateString(log.date) : getLocalDateString(log.created_at);
+        if (!dataMap.has(date)) {
+          dataMap.set(date, {
+            date,
+            moods: [],
+            latestMood: null,
+            averageMood: null,
+            gratitude: false,
+            hasPanicAttack: false
+          })
+        }
+        const dayData = dataMap.get(date)!
+        dayData.gratitude = true
+        dayData.diaryText = log.text
+      })
+
+      // パニック発作データを処理
+      allPanicLogs.forEach(log => {
+        if (log.had_attack) {
+          const date = getLocalDateString(log.created_at);
+          if (!dataMap.has(date)) {
+            dataMap.set(date, {
+          date,
+              moods: [],
+              latestMood: null,
+              averageMood: null,
+              gratitude: false,
+              hasPanicAttack: false
             })
           }
+          const dayData = dataMap.get(date)!
+          dayData.hasPanicAttack = true
         }
-      } catch(e) { console.error("Failed to parse or merge local panic logs:", e)}
+      })
+
+      // データを配列に変換し、日付順にソート(昇順)
+      const sortedData = Array.from(dataMap.values()).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       
-      const allPanicLogs = Array.from(panicMap.values())
+      // 各日の最新気分と平均気分を設定
+      sortedData.forEach(day => {
+        if (day.moods.length > 0) {
+          // 最新の気分を設定（時間順にソートして最新のものを取得）
+          const sortedMoods = day.moods.sort((a, b) => {
+            const timeA = a.time ? new Date(`2000-01-01T${a.time}`).getTime() : 0
+            const timeB = b.time ? new Date(`2000-01-01T${b.time}`).getTime() : 0
+            return timeB - timeA
+          })
+          day.latestMood = sortedMoods[0].score
+          const totalScore = day.moods.reduce((sum, mood) => sum + mood.score, 0);
+          day.averageMood = Math.round(totalScore / day.moods.length);
+        }
+      })
+
+      setLogData(sortedData)
       setPanicLogs(allPanicLogs)
 
-      // トレーニング回数をカウント
-      moodLogs.forEach(log => {
-        if (log.source === 'training') {
-          trainingCounts[log.date] = (trainingCounts[log.date] || 0) + 1
-        }
-      })
-
-      // 初回記録日を特定し、fromDateを更新
-      if (timeRange === 'all') {
-        const moodDates = moodLogs.map(log => log.date).filter(Boolean).sort();
-        if (moodDates.length > 0) {
-          fromDate = moodDates[0]
-        }
-      }
-
-      // Combine data
-      let dateRange: string[] = []
-      const allLogDates = new Set([
-        ...moodLogs.map(l => l.date),
-        ...gratitudeLogs.map(l => l.date)
-      ]);
-
-      if (timeRange === 'all') {
-        if (fromDate) {
-            const startDate = new Date(fromDate);
-            const endDate = new Date();
-            const days = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
-            
-            for (let i = 0; i <= days; i++) {
-                const date = new Date(startDate);
-                date.setDate(startDate.getDate() + i);
-                allLogDates.add(date.toISOString().split('T')[0]);
-            }
-        }
-        dateRange = Array.from(allLogDates).sort();
-      } else {
-        dateRange = Array.from(allLogDates).sort().filter(date => {
-            if (!date) return false;
-            const logDate = new Date(date);
-            const from = new Date(fromDate!);
-            return logDate >= from;
-        });
-      }
-
-      console.log('Final dateRange:', dateRange);
-
-      const combinedData: LogData[] = dateRange.map(date => {
-        const dailyMoodLogs = moodLogs.filter(log => log.date === date).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-        const gratitudeLog = gratitudeLogs?.find(log => log.date === date)
-        const hasPanicAttack = allPanicLogs.some(log => new Date(log.created_at).toISOString().split('T')[0] === date && log.had_attack)
-        
-        const latestMoodLog = dailyMoodLogs[0]
-
-        let latestMood: number | null = null
-        let moodText: string | undefined = undefined
-
-        if (latestMoodLog?.score) {
-          latestMood = latestMoodLog.score
-          if (latestMood === 1) moodText = 'とても悪い'
-          else if (latestMood === 2) moodText = '悪い'
-          else if (latestMood === 3) moodText = '普通'
-          else if (latestMood === 4) moodText = '良い'
-          else if (latestMood === 5) moodText = 'とても良い'
-        }
-
-        return {
-          date,
-          moods: dailyMoodLogs.map(log => {
-            const score = log.score <= 5 ? log.score : (
-              log.score <= 2 ? 1 :
-              log.score <= 4 ? 2 :
-              log.score <= 6 ? 3 :
-              log.score <= 8 ? 4 : 5
-            );
-            return {
-              score,
-              time: log.created_at ? new Date(log.created_at).toLocaleTimeString(getLocaleString(language), { 
-                hour: '2-digit', minute: '2-digit' 
-              }) : '',
-              source: log.source || 'home'
-            }
-          }).sort((a,b) => b.time.localeCompare(a.time)),
-          latestMood,
-          gratitude: !!gratitudeLog,
-          hasPanicAttack,
-          moodText,
-          diaryText: gratitudeLog?.text,
-          trainingCount: dailyMoodLogs.filter(l => l.source === 'training').length || 0,
-        }
-      })
-
-      setLogData(combinedData)
-
-      console.log('Log page - combinedData:', combinedData)
-      console.log('Log page - logData length:', combinedData.length)
-
-      // Calculate stats (using all available data for stats)
-      let allMoodLogs: any[] = []
-      let allGratitudeLogs: any[] = []
-
-      if (userId && userId !== 'anonymous') {
-        const { data: moodData } = await supabase.from('mood_logs').select('*').eq('user_id', userId)
-        allMoodLogs = moodData || []
-        const { data: gratitudeData } = await supabase.from('gratitude_logs').select('*').eq('user_id', userId)
-        allGratitudeLogs = gratitudeData || []
-      } else {
-        // ユーザーIDがない場合は空配列
-        allMoodLogs = []
-        allGratitudeLogs = []
-      }
-            
-      const averageMood = allMoodLogs?.length 
-        ? allMoodLogs.reduce((sum, log) => sum + log.score, 0) / allMoodLogs.length 
+      // 統計を計算
+      const validMoods = sortedData.filter(day => day.averageMood !== null)
+      const averageMood = validMoods.length > 0 
+        ? Math.round(validMoods.reduce((sum, day) => sum + day.averageMood!, 0) / validMoods.length * 10) / 10
         : 0
-      const totalGratitude = allGratitudeLogs?.length || 0
+      
+      const gratitudeCount = sortedData.filter(day => day.gratitude).length
+      
+      // 連続日数を計算
+      const activityDates = new Set(
+        sortedData
+          .filter(day => day.moods.length > 0 || day.gratitude || day.hasPanicAttack)
+          .map(day => getLocalDateString(day.date))
+      );
 
-      // 連続記録日数の計算（最新日が今日でなくてもOK）
       let streakDays = 0;
-      if (combinedData.length > 0) {
-        // moodまたはgratitudeのどちらかがある日だけ抽出
-        const activityDays = combinedData.filter(d => d.latestMood || d.gratitude);
-        if (activityDays.length > 0) {
-          // 新しい順に並べ替え
-          const sorted = activityDays.slice().sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-          let prevDate = new Date(sorted[0].date + 'T00:00:00');
-          streakDays = 1;
-          for (let i = 1; i < sorted.length; i++) {
-            const currentDate = new Date(sorted[i].date + 'T00:00:00');
-            const expectedDate = new Date(prevDate);
-            expectedDate.setDate(prevDate.getDate() - 1);
-            if (currentDate.getTime() === expectedDate.getTime()) {
+      if (activityDates.size > 0) {
+        let currentDate = new Date();
+        const todayStr = getLocalDateString(currentDate);
+
+        // 最新の活動が今日でなければ昨日からチェック
+        if (!activityDates.has(todayStr)) {
+          currentDate.setDate(currentDate.getDate() - 1);
+        }
+        
+        while (activityDates.has(getLocalDateString(currentDate))) {
               streakDays++;
-              prevDate = currentDate;
-            } else {
-              break;
-            }
-          }
+          currentDate.setDate(currentDate.getDate() - 1);
         }
       }
 
       setStats({
-        averageMood: Math.round(averageMood * 10) / 10,
+        averageMood,
         streakDays,
-        totalGratitude,
+        totalGratitude: gratitudeCount,
       })
 
     } catch (error) {
@@ -398,8 +396,7 @@ export default function LogPage() {
   }
 
   const formatDate = (dateString: string) => {
-    const date = new Date(dateString)
-    return `${date.getMonth() + 1}/${date.getDate()}`
+    return new Date(dateString).toLocaleDateString(getLocaleString(language), { month: 'short', day: 'numeric' })
   }
 
   const getMoodColor = (mood: number) => {
@@ -410,7 +407,6 @@ export default function LogPage() {
     return '#e74c3c'  // red
   }
 
-  // 天気アイコンを取得する関数
   const getWeatherIcon = (date: string) => {
     // 日付に基づいてランダムな天気を生成（実際の実装では過去の天気データを使用）
     const day = new Date(date).getDate()
@@ -420,60 +416,57 @@ export default function LogPage() {
   }
 
   const CustomDot = (props: any) => {
-    const { cx, cy, payload, stroke } = props;
-
-    // 気分データがない場合はドットを描画しない
-    if (payload.latestMood === null) {
-      return <g key={`dot-empty-${payload.date}`} />;
+    const { cx, cy, payload, index } = props;
+    const logData = props.data || [];
+    
+    // 5日ごとにドットを表示（最初と最後は必ず表示）
+    if (index % 5 !== 0 && index !== 0 && index !== logData.length - 1) {
+      return null
     }
 
-    // パニック発作があった日は特別な赤いドットを描画
-    if (payload.hasPanicAttack) {
-      return (
-        <g key={`dot-panic-${payload.date}`} transform={`translate(${cx},${cy})`}>
-          <circle r="8" fill="rgba(255, 0, 0, 0.3)" />
-          <circle r="4" fill="red" />
-        </g>
-      );
+    const mood = payload.averageMood
+    if (mood === null) {
+      return null
     }
+    
+    const color = getMoodColor(mood)
 
-    // 通常の日は標準のドットを描画
     return (
       <circle
-        key={`dot-normal-${payload.date}`}
+        key={`dot-${index}`}
         cx={cx}
         cy={cy}
-        r={4}
-        fill="#fff"
-        stroke={stroke}
+        r={5}
+        fill={color}
+        stroke="#fff"
         strokeWidth={2}
       />
-    );
-  };
+    )
+  }
 
   const renderChart = () => (
     <div className="space-y-6">
       {/* Stats Cards */}
       <div className="grid grid-cols-3 gap-4">
         <div className="glass-effect rounded-2xl p-4 text-center">
-          <TrendingUp size={24} />
+          <div className="text-blue-500 mx-auto mb-2 flex justify-center"><TrendingUp size={24} /></div>
           <p className="text-2xl font-bold text-text">{stats.averageMood}</p>
           <p className="text-sm text-text/70">{t('log.average_mood')}</p>
         </div>
         <div className="glass-effect rounded-2xl p-4 text-center">
-          <Calendar size={24} />
+          <div className="text-green-500 mx-auto mb-2 flex justify-center"><Calendar size={24} /></div>
           <p className="text-2xl font-bold text-text">{stats.streakDays}</p>
           <p className="text-sm text-text/70">{t('log.streak_days')}</p>
         </div>
         <div className="glass-effect rounded-2xl p-4 text-center">
-          <Brain size={24} />
+          <div className="text-purple-500 mx-auto mb-2 flex justify-center"><Brain size={24} /></div>
           <p className="text-2xl font-bold text-text">{stats.totalGratitude}</p>
           <p className="text-sm text-text/70">{t('log.training')}</p>
         </div>
       </div>
 
       {/* Panic Attack Logs List */}
-      <div className="glass-effect rounded-2xl p-6">
+      <div className="bg-pink-50 rounded-2xl p-6">
         <h3 className="text-lg font-medium text-text mb-4">{t('panic.log_list_title')}</h3>
         <div className="space-y-2 max-h-40 overflow-y-auto pr-2">
           {panicLogs.filter(log => log.had_attack).length > 0 ? (
@@ -510,7 +503,7 @@ export default function LogPage() {
         <ResponsiveContainer width="100%" height={300} {...({} as any)}>
           <LineChart 
             data={logData}
-            margin={{ top: 5, right: 20, left: 0, bottom: 45 }}
+            margin={{ top: 5, right: 20, left: -20, bottom: 45 }}
           >
             <CartesianGrid />
             <XAxis 
@@ -520,6 +513,7 @@ export default function LogPage() {
               height={60}
               tick={({ x, y, payload }: any) => {
                 const entry = logData.find(d => d.date === payload.value);
+                const avgMood = entry?.averageMood;
                 return (
                   <g transform={`translate(${x},${y})`}>
                     <text x={0} y={0} dy={16} textAnchor="middle" fill="#567194" fontSize={12}>
@@ -528,13 +522,18 @@ export default function LogPage() {
                     <text x={0} y={0} dy={32} textAnchor="middle" fontSize={16}>
                       {getWeatherIcon(payload.value)}
                     </text>
+                    {avgMood && (
+                      <text x={0} y={0} dy={48} textAnchor="middle" fontSize={12} fill={getMoodColor(avgMood)}>
+                        {avgMood}
+                      </text>
+                    )}
                     {entry?.hasPanicAttack && (
-                        <text x={0} y={0} dy={48} textAnchor="middle" fontSize={16}>
+                        <text x={0} y={0} dy={64} textAnchor="middle" fontSize={16}>
                           ⚡️
                         </text>
                     )}
                     {entry?.diaryText && (
-                        <text x={0} y={0} dy={64} textAnchor="middle" fontSize={16}>
+                        <text x={0} y={0} dy={80} textAnchor="middle" fontSize={16}>
                           📝
                         </text>
                     )}
@@ -549,13 +548,13 @@ export default function LogPage() {
               labelFormatter={(value) => `日付: ${formatDate(value as string)}`}
               formatter={(value, name, props: any) => {
                 const entry = logData.find(d => d.date === props.payload.date);
-                const timeInfo = entry?.time ? ` (${entry.time})` : '';
-                return props.payload.latestMood === null ? ['記録なし', '気分'] : [`${value}${timeInfo}`, '気分'];
+                const avgMood = entry?.averageMood;
+                return avgMood === null ? ['記録なし', '気分'] : [`平均: ${avgMood}`, '気分'];
               }}
             />
             <Line 
               type="monotone" 
-              dataKey="latestMood" 
+              dataKey="averageMood"
               dot={CustomDot}
               connectNulls
             />
@@ -580,111 +579,152 @@ export default function LogPage() {
 
   const renderList = () => (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="p-4 sm:p-6">
-      <div className="space-y-4">
-        {logData.slice().reverse().map((log, index) => {
-          const hasActivity = log.moods.length > 0 || log.gratitude || log.hasPanicAttack
-          if (!hasActivity) return null
-          
-          return (
-            <div key={index} className="p-4 rounded-lg bg-background-light border border-border-color">
-              <h4 className="font-semibold mb-2 flex justify-between items-center">
-                <span>{formatDate(log.date)}</span>
-                <div className="flex items-center space-x-3">
-                  {log.latestMood !== null && (
-                    <div className="flex items-center space-x-1">
-                      <div 
-                        className="w-3 h-3 rounded-full"
-                        style={{ 
-                          backgroundColor: getMoodColor(
-                            // 平均気分を計算
-                            Math.round(log.moods.reduce((a, b) => a + b.score, 0) / log.moods.length)
-                          ) 
+    <div className="space-y-4">
+      {logData.slice().reverse().map((log, index) => {
+            const hasActivity = log.moods.length > 0 || log.gratitude || log.hasPanicAttack
+        if (!hasActivity) return null
+
+        return (
+              <div key={index} className="p-4 rounded-lg bg-background-light border border-border-color">
+                <h4 className="font-semibold mb-2 flex justify-between items-center">
+                  <span>{formatDate(log.date)}</span>
+              <div className="flex items-center space-x-3">
+                    {log.averageMood !== null && (
+                  <div className="flex items-center space-x-1">
+                    <div 
+                      className="w-3 h-3 rounded-full"
+                          style={{ 
+                            backgroundColor: getMoodColor(log.averageMood) 
+                          }}
+                    />
+                        <span className="text-sm text-text/70">
+                          {log.averageMood}
+                        </span>
+                    </div>
+                    )}
+                    {log.gratitude && <span>📝</span>}
+                    {log.hasPanicAttack && <span>⚡️</span>}
+                  </div>
+                </h4>
+                
+                <div className="space-y-3 text-sm text-text/80">
+                  {log.moods.map((moodEntry, moodIndex) => (
+                    <div key={moodIndex} className="flex items-center gap-3">
+                       <div 
+                        className="w-4 h-4 rounded-full flex-shrink-0"
+                        style={{ backgroundColor: getMoodColor(moodEntry.score) }}
+                      />
+                      <span
+                        dangerouslySetInnerHTML={{
+                          __html: t('log.list.mood_at', { time: moodEntry.time }).replace(moodEntry.time, `<span class="text-blue-500 font-medium">${moodEntry.time}</span>`)
                         }}
                       />
-                      <span className="text-sm text-text/70">
-                        {Math.round(log.moods.reduce((a, b) => a + b.score, 0) / log.moods.length)}
-                      </span>
+                      ({t(moodEntry.source === 'training' ? 'log.list.source_training' : 'log.list.source_home')})
+              </div>
+                  ))}
+                  {log.diaryText && (
+                    <div 
+                      onClick={() => setSelectedDiary({ date: formatDate(log.date), text: log.diaryText! })}
+                      className="cursor-pointer flex items-center gap-2 pt-2"
+                    >
+                      <span>{t('log.list.diary_entry')}</span>
+                      <div className="w-4 h-4 text-green-500"><MessageCircle /></div>
                     </div>
                   )}
-                  {log.gratitude && <span>📝</span>}
-                  {log.hasPanicAttack && <span>⚡️</span>}
+                  {log.hasPanicAttack && (
+                    <div className="flex items-center gap-2 text-red-500 pt-2">
+                      <span>{t('log.list.panic_attack_logged')}</span>
+                      <div className="w-4 h-4"><AlertTriangle /></div>
+                    </div>
+                  )}
                 </div>
-              </h4>
-              
-              <div className="space-y-3 text-sm text-text/80">
-                {log.moods.map((moodEntry, moodIndex) => (
-                  <div key={moodIndex} className="flex items-center gap-3">
-                     <div 
-                      className="w-4 h-4 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: getMoodColor(moodEntry.score) }}
-                    />
-                    <span>
-                      {t('log.list.mood_at', { time: moodEntry.time })}
-                      ({t(moodEntry.source === 'training' ? 'log.list.source_training' : 'log.list.source_home')})
-                    </span>
-                  </div>
-                ))}
-                {log.diaryText && (
-                  <div 
-                    onClick={() => setSelectedDiary({ date: formatDate(log.date), text: log.diaryText! })}
-                    className="cursor-pointer flex items-center gap-2 pt-2"
-                  >
-                    <span>{t('log.list.diary_entry')}</span>
-                    <div className="w-4 h-4 text-green-500"><MessageCircle /></div>
-                  </div>
-                )}
-                {log.hasPanicAttack && (
-                  <div className="flex items-center gap-2 text-red-500 pt-2">
-                    <span>{t('log.list.panic_attack_logged')}</span>
-                    <div className="w-4 h-4"><AlertTriangle /></div>
-                  </div>
-                )}
-              </div>
             </div>
-          )
-        })}
-      </div>
-    </motion.div>
-  )
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20 pb-20">
-        <div className="container mx-auto px-4 py-6">
-          <div className="animate-pulse space-y-4">
-            <div className="h-8 bg-primary/20 rounded w-1/3 mx-auto"></div>
-            <div className="grid grid-cols-2 gap-4">
-              {[...Array(4)].map((_, i) => (
-                <div key={i} className="h-20 bg-primary/20 rounded-2xl"></div>
-              ))}
-            </div>
-            <div className="h-64 bg-primary/20 rounded-2xl"></div>
-          </div>
-        </div>
-
-      </div>
+        )
+      })}
+    </div>
+      </motion.div>
     )
+
+  // チャットセッションを選択した時の処理
+  const selectChatSession = (session: any) => {
+    const sortedMessages = session.messages.sort((a: any, b: any) => 
+      new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    )
+    setSelectedChatSession(sortedMessages)
   }
 
-  return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'linear-gradient(135deg, rgba(166, 218, 244, 0.15) 0%, rgba(241, 191, 255, 0.15) 100%)' }}>
-      {/* ヘッダー */}
-      <Header />
+  const renderChatHistory = () => (
+    <div className="space-y-4">
+      {chatSessions.length > 0 ? (
+        chatSessions.map((session, index) => (
+          <div key={index} className="p-4 rounded-lg bg-background-light border border-border-color">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-sm text-text/70">
+                {new Date(session.first_message).toLocaleDateString(getLocaleString(language))}
+              </span>
+              <span className="text-xs text-text/50">
+                {session.message_count} {t('chat.messages')}
+              </span>
+            </div>
+            <button
+              onClick={() => selectChatSession(session)}
+              className="w-full text-left p-2 rounded bg-white/50 hover:bg-white/70 transition-colors"
+            >
+              <div className="text-sm text-text/80 line-clamp-2">
+                {session.messages[0]?.content || t('chat.no_content')}
+              </div>
+            </button>
+          </div>
+        ))
+      ) : (
+        <p className="text-text/70 text-center py-8">{t('chat.no_sessions')}</p>
+      )}
       
-      {/* メインコンテンツ */}
-      <div className="flex-1 flex justify-center items-start" style={{ paddingLeft: '5%', paddingRight: '5%' }}>
-        <div className="w-full max-w-2xl py-6 pb-20" style={{ margin: '0 auto' }}>
-        {/* Header */}
+      {selectedChatSession.length > 0 && (
+        <div className="mt-6 p-4 rounded-lg bg-background-light border border-border-color">
+          <div className="flex justify-between items-center mb-4">
+            <h4 className="font-semibold">{t('chat.session_details')}</h4>
+            <button
+              onClick={() => setSelectedChatSession([])}
+              className="p-1 rounded hover:bg-white/20"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <div className="space-y-3 max-h-60 overflow-y-auto">
+            {selectedChatSession.map((message, index) => (
+              <div key={index} className={`p-3 rounded-lg ${
+                message.role === 'user' ? 'bg-blue-100 ml-4' : 'bg-gray-100 mr-4'
+              }`}>
+                <div className="text-xs text-text/50 mb-1">
+                  {message.role === 'user' ? t('chat.user') : t('chat.assistant')}
+                </div>
+                <div className="text-sm text-text/80">
+                  {message.content}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      </div>
+    )
+
+  return (
+    <div className="bg-background text-text min-h-screen">
+      <Header />
+      <BackButton />
+      <div className="container mx-auto px-4 py-8">
         <div className="text-center mb-6">
-          <h1 className="text-2xl font-light text-text mb-4">{t('log.title')}</h1>
+          <h1 className="text-2xl font-light text-text mb-6 -mt-4">{t('log.title')}</h1>
           
           {/* Tab Navigation */}
-          <div className="flex bg-gray-100 rounded-full p-1 max-w-xs mx-auto">
+          <div className="flex bg-gray-100 rounded-full p-1 max-w-xs mx-auto mb-6">
             <button
               onClick={() => setActiveTab('chart')}
               className={`flex-1 py-2 px-4 rounded-full text-sm font-medium transition-all ${
                 activeTab === 'chart'
-                  ? 'bg-white text-text shadow-sm'
+                  ? 'bg-primary text-white shadow-sm'
                   : 'text-text/60'
               }`}
             >
@@ -694,105 +734,125 @@ export default function LogPage() {
               onClick={() => setActiveTab('list')}
               className={`flex-1 py-2 px-4 rounded-full text-sm font-medium transition-all ${
                 activeTab === 'list'
-                  ? 'bg-white text-text shadow-sm'
+                  ? 'bg-primary text-white shadow-sm'
                   : 'text-text/60'
               }`}
             >
               {t('log.list_tab')}
             </button>
-          </div>
+            <button
+              onClick={() => setActiveTab('chat')}
+              className={`flex-1 py-2 px-4 rounded-full text-sm font-medium transition-all ${
+                activeTab === 'chat'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-text/60'
+              }`}
+            >
+              {t('chat.sessions.title')}
+            </button>
         </div>
 
-        {/* 期間選択 */}
+          {/* Time Range Selector */}
         <div className="flex justify-center space-x-2 mb-4">
-          {(['30d', '90d', 'all'] as const).map((range) => {
-            const isGuest = !user
-            const isDisabled = isGuest && (range === '90d' || range === 'all')
-
-            return (
+            <button
+              onClick={() => setTimeRange('30d')}
+              className={`px-4 py-2 text-sm rounded-full transition-colors duration-200 ${timeRange === '30d' ? 'bg-primary text-white shadow-md' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'}`}
+            >
+              {t('log.30_days')}
+            </button>
+            <button
+              onClick={() => setTimeRange('90d')}
+              disabled={!user}
+              className={`px-4 py-2 text-sm rounded-full transition-colors duration-200 ${
+                timeRange === '90d' ? 'bg-primary text-white shadow-md' : 
+                !user ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+              }`}
+            >
+              {t('log.90_days')}
+            </button>
               <button
-                key={range}
-                onClick={() => !isDisabled && setTimeRange(range)}
-                className={`px-3 py-1 text-sm rounded-full transition-colors ${
-                  isDisabled
-                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                    : timeRange === range
-                    ? 'bg-primary text-white'
-                    : 'bg-gray-200 text-text/60 hover:bg-gray-300'
+              onClick={() => setTimeRange('all')}
+              disabled={!user}
+              className={`px-4 py-2 text-sm rounded-full transition-colors duration-200 ${
+                timeRange === 'all' ? 'bg-primary text-white shadow-md' : 
+                !user ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
                 }`}
-                disabled={isDisabled}
               >
-                {t(`log.duration.${range.replace('d', '')}` as 'log.duration.30' | 'log.duration.90' | 'log.duration.all')}
+              {t('log.all_time')}
               </button>
-            )
-          })}
+          </div>
+          
+          {/* Login notice for non-logged in users */}
+          {!user && (
+            <p className="text-sm text-gray-500 mb-6">
+              {t('log.login_required_for_extended_history')}
+            </p>
+          )}
         </div>
         
-        {/* ログイン促進メッセージ */}
-        {!user && (
-          <div className="text-center text-xs text-text/60 mb-6">
-            <p>{t('log.login_prompt')}</p>
-          </div>
-        )}
-
-        {/* Content */}
         <motion.div
           key={activeTab}
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -20 }}
           transition={{ duration: 0.3 }}
         >
-          {activeTab === 'chart' ? renderChart() : renderList()}
+          {activeTab === 'chart' && renderChart()}
+          {activeTab === 'list' && renderList()}
+          {activeTab === 'chat' && renderChatHistory()}
         </motion.div>
       </div>
-      </div>
       
-      {/* 日記モーダル */}
       {selectedDiary && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 bg-black/30 backdrop-blur-sm flex justify-center items-center p-4 z-50"
+          onClick={() => setSelectedDiary(null)}
+        >
           <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-white rounded-2xl p-6 max-w-md w-full max-h-96 overflow-y-auto"
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.9, opacity: 0 }}
+            className="bg-white rounded-2xl shadow-lg p-6 w-full max-w-lg"
+            onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-medium text-text">
-                {selectedDiary.date}
-              </h3>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-bold text-text">{t('log.list.diary_for_date', { date: selectedDiary.date })}</h3>
               <button
                 onClick={() => setSelectedDiary(null)}
-                className="text-text/60 hover:text-text transition-colors"
+                className="p-1 rounded-full hover:bg-gray-200 transition-colors"
               >
-                <X size={24} />
+                <span style={{ color: '#52525b' }}>
+                  <X size={20}/>
+                </span>
               </button>
             </div>
-            <div className="text-text/80">
-              {selectedDiary.text.split('\n\n').map((entry, index) => {
-                const isTimeEntry = entry.match(/^\[(\d{2}:\d{2})\] (.+)$/)
-                if (isTimeEntry) {
-                  const [, time, content] = isTimeEntry
+            <div className="text-text/80 whitespace-pre-wrap max-h-[60vh] overflow-y-auto">
+              {selectedDiary.text.split('\n').map((line, index) => {
+                // 時刻のパターン（[HH:MM]）を検出して青色に変更
+                const timePattern = /^\[(\d{1,2}:\d{2})\]/;
+                const match = line.match(timePattern);
+                
+                if (match) {
+                  const time = match[1];
+                  const restOfLine = line.replace(timePattern, '');
                   return (
-                    <div key={index} className="mb-4 p-3 bg-gray-50 rounded-lg">
-                      <div className="text-sm font-medium text-primary mb-2">
-                        {time}
-                      </div>
-                      <div className="whitespace-pre-wrap">
-                        {content}
-                      </div>
+                    <div key={index}>
+                      <span className="text-blue-500 font-medium">[{time}]</span>
+                      {restOfLine}
                     </div>
-                  )
-                } else {
-                  return (
-                    <div key={index} className="whitespace-pre-wrap">
-                      {entry}
-                    </div>
-                  )
+                  );
                 }
+                
+                return <div key={index}>{line}</div>;
               })}
-            </div>
+      </div>
           </motion.div>
-        </div>
+        </motion.div>
       )}
+
     </div>
-  )
+  );
 }

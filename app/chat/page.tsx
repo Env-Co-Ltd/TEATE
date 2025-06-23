@@ -4,7 +4,8 @@ import { useState, useEffect, useRef } from 'react'
 import { Header } from '../components/Header'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { useLanguage } from '../providers/LanguageProvider'
-import { Send, User, Volume2, VolumeX, Mic, MicOff } from 'lucide-react'
+import { Send, User, Volume2, VolumeX, Mic, MicOff, History, X } from 'lucide-react'
+import { BackButton } from '../components/BackButton'
 
 interface Message {
   text?: string;
@@ -12,6 +13,15 @@ interface Message {
   sender: 'user' | 'assistant';
   timestamp: string;
   isTyping?: boolean;
+}
+
+interface ChatSession {
+  session_id: string;
+  first_message: string;
+  last_message: string;
+  message_count: number;
+  messages: any[];
+  is_local?: boolean;
 }
 
 // Web Speech API の型定義
@@ -23,15 +33,9 @@ declare global {
 }
 
 export default function ChatPage() {
-  const { user } = useSupabase()
+  const { user, supabase } = useSupabase()
   const { t, language } = useLanguage()
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      text: t('chat.initialMessage'),
-      sender: 'assistant',
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [rabbitName, setRabbitName] = useState('ぴょん');
@@ -39,6 +43,10 @@ export default function ChatPage() {
   const [currentPlayingMessage, setCurrentPlayingMessage] = useState<number | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [isSpeechSupported, setIsSpeechSupported] = useState(false);
+  const [sessionId, setSessionId] = useState('');
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -50,6 +58,202 @@ export default function ChatPage() {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // セッションIDを生成
+  useEffect(() => {
+    const newSessionId = `chat_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    setSessionId(newSessionId);
+  }, []);
+
+  // 過去のチャット履歴を読み込み
+  useEffect(() => {
+    loadChatHistory();
+    loadChatSessions();
+  }, [user, sessionId]);
+
+  // チャット履歴を読み込む関数
+  const loadChatHistory = async () => {
+    if (!user || !sessionId) {
+      // ユーザーがログインしていない場合は初期メッセージのみ表示
+      setMessages([{
+        text: t('chat.initialMessage'),
+        sender: 'assistant',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }]);
+      setIsLoadingHistory(false);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('chat_logs')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('session_id', sessionId)
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        console.error('Error loading chat history:', error);
+      } else {
+        const historyMessages: Message[] = data.map(log => ({
+          text: log.message,
+          sender: log.sender as 'user' | 'assistant',
+          timestamp: new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }));
+
+        // 履歴がない場合は初期メッセージを表示
+        if (historyMessages.length === 0) {
+          setMessages([{
+            text: t('chat.initialMessage'),
+            sender: 'assistant',
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          }]);
+        } else {
+          setMessages(historyMessages);
+        }
+      }
+    } catch (error) {
+      console.error('Error loading chat history:', error);
+      setMessages([{
+        text: t('chat.initialMessage'),
+        sender: 'assistant',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }]);
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  };
+
+  // チャットセッション一覧を読み込む関数
+  const loadChatSessions = async () => {
+    if (!user) {
+      // ローカルストレージからセッションを読み込み
+      try {
+        const localChatData = localStorage.getItem('chat_logs')
+        if (localChatData) {
+          const localChatLogs = JSON.parse(localChatData)
+          const localSessionMap = new Map()
+          localChatLogs.forEach((log: any) => {
+            if (!localSessionMap.has(log.session_id)) {
+              localSessionMap.set(log.session_id, {
+                session_id: log.session_id,
+                first_message: log.created_at,
+                last_message: log.created_at,
+                message_count: 0,
+                messages: [],
+                is_local: true
+              })
+            }
+            const session = localSessionMap.get(log.session_id)
+            session.message_count++
+            session.messages.push(log)
+            if (new Date(log.created_at) < new Date(session.first_message)) {
+              session.first_message = log.created_at
+            }
+            if (new Date(log.created_at) > new Date(session.last_message)) {
+              session.last_message = log.created_at
+            }
+          })
+          setChatSessions(Array.from(localSessionMap.values()))
+        }
+      } catch (error) {
+        console.error('Error parsing local chat logs:', error)
+      }
+      return;
+    }
+
+    try {
+      const { data: chatData } = await supabase
+        .from('chat_logs')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+
+      if (chatData) {
+        const sessionMap = new Map()
+        chatData.forEach(log => {
+          if (!sessionMap.has(log.session_id)) {
+            sessionMap.set(log.session_id, {
+              session_id: log.session_id,
+              first_message: log.created_at,
+              last_message: log.created_at,
+              message_count: 0,
+              messages: []
+            })
+          }
+          const session = sessionMap.get(log.session_id)
+          session.message_count++
+          session.messages.push(log)
+          if (new Date(log.created_at) < new Date(session.first_message)) {
+            session.first_message = log.created_at
+          }
+          if (new Date(log.created_at) > new Date(session.last_message)) {
+            session.last_message = log.created_at
+          }
+        })
+        setChatSessions(Array.from(sessionMap.values()))
+      }
+    } catch (error) {
+      console.error('Error loading chat sessions:', error)
+    }
+  };
+
+  // メッセージをデータベースに保存する関数
+  const saveMessageToDatabase = async (message: string, sender: 'user' | 'assistant') => {
+    if (!user || !sessionId) {
+      // ユーザーがログインしていない場合はローカルストレージに保存
+      const chatLogs = JSON.parse(localStorage.getItem('chat_logs') || '[]');
+      const newLog = {
+        id: `local_${Date.now()}`,
+        user_id: 'local',
+        session_id: sessionId,
+        message,
+        sender,
+        timestamp: new Date().toISOString(),
+        language,
+        created_at: new Date().toISOString(),
+        is_local: true
+      };
+      chatLogs.push(newLog);
+      localStorage.setItem('chat_logs', JSON.stringify(chatLogs));
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from('chat_logs')
+        .insert({
+          user_id: user.id,
+          session_id: sessionId,
+          message,
+          sender,
+          language
+        });
+
+      if (error) {
+        console.error('Error saving message to database:', error);
+      }
+    } catch (error) {
+      console.error('Error saving message to database:', error);
+    }
+  };
+
+  // 履歴から会話を続ける
+  const continueFromHistory = (session: ChatSession) => {
+    const sortedMessages = session.messages.sort((a: any, b: any) => 
+      new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    )
+    
+    const historyMessages: Message[] = sortedMessages.map(log => ({
+      text: log.message,
+      sender: log.sender as 'user' | 'assistant',
+      timestamp: new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    }));
+
+    setMessages(historyMessages);
+    setSessionId(session.session_id);
+    setShowHistoryModal(false);
+  };
 
   // 音声認識の初期化
   useEffect(() => {
@@ -173,6 +377,10 @@ export default function ChatPage() {
 
     const newMessages = [...messages, userMessage];
     setMessages(newMessages);
+    
+    // ユーザーメッセージをデータベースに保存
+    await saveMessageToDatabase(inputValue, 'user');
+    
     setInputValue('');
     setIsLoading(true);
 
@@ -207,6 +415,9 @@ export default function ChatPage() {
       // Replace typing indicator with the actual message
       setMessages(prev => [...prev.filter(msg => !msg.isTyping), assistantMessage]);
 
+      // アシスタントメッセージをデータベースに保存
+      await saveMessageToDatabase(data.response, 'assistant');
+
     } catch (error) {
       console.error('Failed to get response from OpenAI:', error);
       const errorMessage: Message = {
@@ -227,97 +438,194 @@ export default function ChatPage() {
     }
   };
 
+  if (isLoadingHistory) {
+    return (
+      <div className="flex flex-col h-screen bg-gray-50">
+        <Header />
+        <main className="flex-1 flex items-center justify-center">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-text/60">{t('chat.loading_history')}</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col h-screen bg-gray-50">
+    <>
       <Header />
-      <main className="flex-1 p-4 space-y-4 overflow-y-auto">
-        {messages.map((msg, index) => (
-          <div key={index} className={`flex items-end gap-2 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
-            {msg.sender === 'assistant' && (
-              <div className="w-10 h-10 rounded-full bg-text flex items-center justify-center flex-shrink-0">
-                <img src="/rabbit-chat.png" alt="assistant" className="w-9 h-9 object-cover" />
-            </div>
-            )}
+      <main className="flex flex-col h-screen bg-background relative">
+        <div className="absolute top-4 left-4 md:hidden z-10">
+          <BackButton />
+        </div>
+        <div className="absolute top-4 -left-8 hidden md:block z-10">
+           <div className="fixed top-20 left-4">
+             <BackButton />
+           </div>
+        </div>
+        
+        <div className="flex-1 flex flex-col p-4 overflow-y-auto" style={{ paddingTop: '60px', paddingBottom: '100px' }}>
+          <div className="max-w-3xl w-full mx-auto space-y-6">
             
-            <div 
-              className={`px-4 py-2 rounded-2xl max-w-[70%] text-white ${msg.sender === 'user' ? 'rounded-br-none' : 'rounded-bl-none'}`}
-              style={{ 
-                backgroundColor: msg.sender === 'user' ? 'rgb(58, 70, 100)' : 'white',
-                color: msg.sender === 'user' ? 'white' : 'rgb(58, 70, 100)',
-                border: msg.sender === 'assistant' ? '1px solid #e5e7eb' : 'none'
-              }}
-            >
-              {msg.isTyping ? (
-                <div className="flex items-center justify-center space-x-1">
-                  <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.3s]"></span>
-                  <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.15s]"></span>
-                  <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></span>
-                </div>
-              ) : (
-                <div className="flex items-start gap-2">
-                  <p className="text-sm leading-relaxed flex-1">{msg.textKey ? t(msg.textKey) : msg.text}</p>
-                  {msg.sender === 'assistant' && (
-                    <button
-                      onClick={() => playTTS(msg.textKey ? t(msg.textKey) : msg.text || '', index)}
-                      className="flex-shrink-0 p-2 rounded-full bg-blue-100 hover:bg-blue-200 transition-colors text-blue-600"
-                      title={isPlaying && currentPlayingMessage === index ? '音声を停止' : '音声で再生'}
-                    >
-                      {isPlaying && currentPlayingMessage === index ? (
-                        <VolumeX size={16} />
-                      ) : (
-                        <Volume2 size={16} />
+            {/* メッセージ表示エリア */}
+            {messages.map((msg, index) => (
+              <div key={index} className={`flex items-end gap-2 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
+                {msg.sender === 'assistant' && (
+                  <div className="w-10 h-10 rounded-full bg-text flex items-center justify-center flex-shrink-0">
+                    <img src="/rabbit-chat.png" alt="assistant" className="w-9 h-9 object-cover" />
+                  </div>
+                )}
+                
+                <div 
+                  className={`px-4 py-2 rounded-2xl max-w-[70%] text-white ${msg.sender === 'user' ? 'rounded-br-none' : 'rounded-bl-none'}`}
+                  style={{ 
+                    backgroundColor: msg.sender === 'user' ? 'rgb(58, 70, 100)' : 'white',
+                    color: msg.sender === 'user' ? 'white' : 'rgb(58, 70, 100)',
+                    border: msg.sender === 'assistant' ? '1px solid #e5e7eb' : 'none'
+                  }}
+                >
+                  {msg.isTyping ? (
+                    <div className="flex items-center justify-center space-x-1">
+                      <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.3s]"></span>
+                      <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.15s]"></span>
+                      <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></span>
+                    </div>
+                  ) : (
+                    <div className="flex items-start gap-2">
+                      <p className="text-sm leading-relaxed flex-1">{msg.textKey ? t(msg.textKey) : msg.text}</p>
+                      {msg.sender === 'assistant' && (
+                        <button 
+                          onClick={() => playTTS(msg.textKey ? t(msg.textKey) : msg.text || '', index)}
+                          className="flex-shrink-0 p-2 rounded-full bg-blue-100 hover:bg-blue-200 transition-colors text-blue-600"
+                          title={isPlaying && currentPlayingMessage === index ? '音声を停止' : '音声で再生'}
+                        >
+                          {isPlaying && currentPlayingMessage === index ? (
+                            <VolumeX size={16} />
+                          ) : (
+                            <Volume2 size={16} />
+                          )}
+                        </button>
                       )}
-                    </button>
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
 
-            {msg.sender === 'user' && (
-              <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-white flex-shrink-0 self-start">
-                <User size={20} />
+                {msg.sender === 'user' && (
+                  <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-white flex-shrink-0 self-start">
+                    <User size={20} />
+                  </div>
+                )}
+                <span className="text-xs text-gray-400 self-end">{msg.timestamp}</span>
               </div>
-          )}
-            <span className="text-xs text-gray-400 self-end">{msg.timestamp}</span>
+            ))}
+            <div ref={messagesEndRef} />
           </div>
-        ))}
-          <div ref={messagesEndRef} />
+        </div>
       </main>
-      <footer className="bg-white border-t border-gray-200 px-4 py-3">
-        <div className="flex items-center gap-2">
+
+      {/* フッター */}
+      <footer className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border-color">
+        <div className="max-w-3xl mx-auto flex items-center space-x-2 sm:space-x-4">
+          <button
+            onClick={() => setShowHistoryModal(true)}
+            className="p-2 text-text/70 hover:text-primary transition-colors"
+          >
+            <History size={20} />
+          </button>
           <input
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-              onKeyPress={handleKeyPress}
+            onKeyPress={handleKeyPress}
             placeholder={t('chat.placeholder')}
             className="flex-1 w-full px-4 py-2 text-sm text-gray-800 bg-gray-100 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-400"
+            disabled={isLoading}
+          />
+          {isSpeechSupported && (
+            <button 
+              onClick={toggleSpeechRecognition}
+              className={`p-2 rounded-full transition-colors ${
+                isListening 
+                  ? 'bg-red-500 text-white' 
+                  : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+              }`}
+              title={isListening ? '音声認識を停止' : '音声で入力'}
               disabled={isLoading}
-            />
-            {isSpeechSupported && (
-              <button
-                onClick={toggleSpeechRecognition}
-                className={`p-2 rounded-full transition-colors ${
-                  isListening 
-                    ? 'bg-red-500 text-white' 
-                    : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
-                }`}
-                title={isListening ? '音声認識を停止' : '音声で入力'}
-                disabled={isLoading}
-              >
-                {isListening ? <MicOff size={20} /> : <Mic size={20} />}
-              </button>
-            )}
-              <button
-                onClick={handleSendMessage}
+            >
+              {isListening ? <MicOff size={20} /> : <Mic size={20} />}
+            </button>
+          )}
+          <button
+            onClick={handleSendMessage}
             className="p-2 rounded-full text-white transition-colors disabled:opacity-50"
             style={{ backgroundColor: 'rgb(58, 70, 100)' }}
             disabled={!inputValue.trim() || isLoading}
+          >
+            <Send size={20} />
+          </button>
+        </div>
+      </footer>
+
+      {/* 履歴モーダル */}
+      {showHistoryModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-md w-full max-h-96 overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-medium text-text">{t('chat.history.title')}</h3>
+              <button
+                onClick={() => setShowHistoryModal(false)}
+                className="text-text/60 hover:text-text transition-colors"
               >
-                <Send size={20} />
+                <X size={24} />
               </button>
             </div>
-      </footer>
-    </div>
+            
+            <div className="space-y-3">
+              {chatSessions.length > 0 ? (
+                chatSessions.map((session, index) => (
+                  <div 
+                    key={index} 
+                    className="p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors"
+                    onClick={() => continueFromHistory(session)}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-text">
+                          {new Date(session.first_message).toLocaleDateString([], { 
+                            month: '2-digit', 
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </span>
+                        {session.is_local && (
+                          <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full">
+                            {t('chat.local_storage')}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs text-gray-500">
+                        {session.message_count} {t('chat.messages')}
+                      </span>
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {t('chat.last_message')}: {new Date(session.last_message).toLocaleTimeString([], { 
+                        hour: '2-digit', 
+                        minute: '2-digit' 
+                      })}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-8">
+                  <p className="text-text/60">{t('chat.no_history')}</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   )
 }

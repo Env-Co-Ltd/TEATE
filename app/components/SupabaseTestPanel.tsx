@@ -51,28 +51,16 @@ export function SupabaseTestPanel() {
 
     // Test 2: 基本接続テスト
     try {
-      console.log('Testing basic connection...')
+      // console.log('Testing basic connection...')
+      const { data, error } = await supabase.from('mood_logs').select('count').limit(1)
       
-      // より詳細な接続テスト
-      const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/`, {
-        method: 'GET',
-        headers: {
-          'apikey': process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}`
-        }
-      })
-
-      details.push(`HTTP Status: ${response.status}`)
-      details.push(`Response OK: ${response.ok}`)
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        details.push(`Error: ${errorText}`)
+      if (error) {
+        details.push(`Connection Error: ${error.message}`)
         
         setTestResults(prev => ({
           ...prev,
           connection: 'error',
-          message: `HTTP ${response.status}: ${response.statusText}`,
+          message: `接続エラー: ${error.message}`,
           details
         }))
         setIsRunning(false)

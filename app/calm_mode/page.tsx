@@ -1,11 +1,13 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { Play, Pause, RotateCcw, Volume2, VolumeX, Music, Volume1, Volume } from 'lucide-react'
+import { Play, Pause, RotateCcw, Volume2, VolumeX, Music, Volume1, Volume, ArrowDown } from 'lucide-react'
 import { useLanguage } from '../providers/LanguageProvider'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { Header } from '../components/Header'
 import BreathingCircle from '../components/BreathingCircle'
+import { BackButton } from '../components/BackButton'
+import { motion, useScroll, useSpring } from "framer-motion"
 
 export default function CalmModePage() {
   const { t, language } = useLanguage()
@@ -31,6 +33,13 @@ export default function CalmModePage() {
   const [attackStrength, setAttackStrength] = useState(3)
   const [tookMedication, setTookMedication] = useState(false)
   const [recoveryTime, setRecoveryTime] = useState(15)
+  
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 30,
+    restDelta: 0.001
+  });
   
   const totalTimeIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const cycleIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -170,7 +179,7 @@ export default function CalmModePage() {
           console.error('BGM play error:', e);
           // 自動再生が拒否された場合、ユーザーに通知
           if (e.name === 'NotAllowedError') {
-            console.log('BGM autoplay was blocked. User interaction required.');
+            // console.log('BGM autoplay was blocked. User interaction required.');
           }
         });
       } else {
@@ -194,7 +203,7 @@ export default function CalmModePage() {
     let countdown = DURATION[PHASE_SEQUENCE[phaseIndex]];
     
     const newPhase = PHASE_SEQUENCE[phaseIndex];
-    console.log('Setting breathing phase:', newPhase); // デバッグログ
+    // console.log('Setting breathing phase:', newPhase); // デバッグログ
     setBreathingPhase(newPhase);
     
     // フェーズ開始時に音を再生（pauseフェーズでは音を鳴らさない）
@@ -219,7 +228,7 @@ export default function CalmModePage() {
                 setCycle(c => c + 1);
             }
 
-            console.log('Changing breathing phase to:', newPhase); // デバッグログ
+            // console.log('Changing breathing phase to:', newPhase); // デバッグログ
             setBreathingPhase(newPhase);
             countdown = DURATION[newPhase];
             
@@ -248,14 +257,15 @@ export default function CalmModePage() {
     }
   }
 
-  const handleStart = () => {
-    console.log('handleStart called'); // デバッグログ
+  const handleStart = async () => {
+    // console.log('handleStart called'); // デバッグログ
     setIsActive(true)
     startBreathingSession()
+    await saveBreathingSession()
   }
 
   const handleStop = async () => {
-    console.log('handleStop called'); // デバッグログ
+    // console.log('handleStop called'); // デバッグログ
     setIsActive(false)
     stopBreathingSession()
     await saveBreathingSession()
@@ -265,7 +275,7 @@ export default function CalmModePage() {
     if (totalTime === 0) return
 
     if (!user) {
-      console.log('User not logged in. Skipping save to Supabase.');
+      // console.log('User not logged in. Skipping save to Supabase.');
       // ここにローカルストレージに保存するロジックなどを追加できます
       return;
     }
@@ -288,7 +298,7 @@ export default function CalmModePage() {
         throw error;
       }
 
-      console.log('Breathing session saved successfully:', data);
+      // console.log('Breathing session saved successfully:', data);
 
     } catch (error: any) {
       console.error('Error saving breathing session:', error.message || error);
@@ -307,7 +317,7 @@ export default function CalmModePage() {
       };
       existingLogs.push(newLog);
       localStorage.setItem('panic_attack_logs', JSON.stringify(existingLogs));
-      console.log('Saved to localStorage:', newLog);
+      // console.log('Saved to localStorage:', newLog);
       return true;
     } catch (error) {
       console.error('Error saving to localStorage:', error);
@@ -325,7 +335,7 @@ export default function CalmModePage() {
 
       if (unsyncedLogs.length === 0) return;
 
-      console.log('Syncing local data to Supabase:', unsyncedLogs);
+      // console.log('Syncing local data to Supabase:', unsyncedLogs);
 
       for (const log of unsyncedLogs) {
         const { error } = await supabase.from('panic_attack_logs').insert({
@@ -340,7 +350,7 @@ export default function CalmModePage() {
           // 同期成功したログをローカルストレージから削除
           const updatedLogs = localLogs.filter((l: any) => l.id !== log.id);
           localStorage.setItem('panic_attack_logs', JSON.stringify(updatedLogs));
-          console.log('Synced log:', log.id);
+          // console.log('Synced log:', log.id);
         } else {
           console.error('Error syncing log:', log.id, error);
         }
@@ -359,8 +369,8 @@ export default function CalmModePage() {
 
   // 発作記録を保存する関数
   const handleSavePanicLog = async () => {
-    console.log('handleSavePanicLog called'); // デバッグログ
-    console.log('user:', user); // デバッグログ
+    // console.log('handleSavePanicLog called'); // デバッグログ
+    // console.log('user:', user); // デバッグログ
     
     // 保存するデータを準備
     const logData = {
@@ -370,11 +380,11 @@ export default function CalmModePage() {
       recovery_time: hadAttack ? recoveryTime : null,
     };
 
-    console.log('logData to save:', logData); // デバッグログ
+    // console.log('logData to save:', logData); // デバッグログ
 
     // ユーザーがログインしていない場合、またはSupabaseの環境変数が設定されていない場合はローカルストレージに保存
     if (!user || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-      console.log('No user or Supabase config, saving to localStorage'); // デバッグログ
+      // console.log('No user or Supabase config, saving to localStorage'); // デバッグログ
       const success = saveToLocalStorage(logData);
       
       if (success) {
@@ -392,28 +402,28 @@ export default function CalmModePage() {
     
     // ログインしている場合はSupabaseに保存を試行
     try {
-      console.log('Attempting to save to Supabase with data:', {
-        user_id: user.id,
-        ...logData
-      });
+      // console.log('Attempting to save to Supabase with data:', {
+      //   user_id: user.id,
+      //   ...logData
+      // });
       
       const { error } = await supabase.from('panic_attack_logs').insert({
         user_id: user.id,
         ...logData
       });
 
-      console.log('Supabase response error:', error);
-      console.log('Supabase error details:', {
-        message: error?.message,
-        details: error?.details,
-        hint: error?.hint,
-        code: error?.code
-      });
+      // console.log('Supabase response error:', error);
+      // console.log('Supabase error details:', {
+      //   message: error?.message,
+      //   details: error?.details,
+      //   hint: error?.hint,
+      //   code: error?.code
+      // });
 
       if (error) {
         console.error('Error saving panic attack log:', error);
         // Supabaseでの保存に失敗した場合、ローカルストレージに保存
-        console.log('Supabase save failed, falling back to localStorage');
+        // console.log('Supabase save failed, falling back to localStorage');
         const success = saveToLocalStorage(logData);
         
         if (success) {
@@ -424,10 +434,10 @@ export default function CalmModePage() {
           setTookMedication(false);
           setRecoveryTime(15);
         } else {
-          alert(t('error.save_failed'));
+        alert(t('error.save_failed'));
         }
       } else {
-        console.log('Successfully saved panic attack log');
+        // console.log('Successfully saved panic attack log');
         alert(t('log.save_success'));
         // 状態をリセット
         setHadAttack(false);
@@ -435,13 +445,13 @@ export default function CalmModePage() {
         setTookMedication(false);
         setRecoveryTime(15);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error saving panic attack log:', error);
       console.error('Error type:', typeof error);
       console.error('Error stringified:', JSON.stringify(error, null, 2));
       
       // 例外が発生した場合もローカルストレージに保存
-      console.log('Exception occurred, falling back to localStorage');
+      // console.log('Exception occurred, falling back to localStorage');
       const success = saveToLocalStorage(logData);
       
       if (success) {
@@ -452,42 +462,88 @@ export default function CalmModePage() {
         setTookMedication(false);
         setRecoveryTime(15);
       } else {
-        alert(t('error.save_failed'));
+      alert(t('error.save_failed'));
       }
     }
   };
 
   const handleReset = () => {
-    console.log('handleReset called'); // デバッグログ
+    // console.log('handleReset called'); // デバッグログ
     setIsActive(false)
     stopBreathingSession()
     setCycle(0)
     setTotalTime(0)
     setBreathingPhase('initial')
+    setRecoveryTime(15)
   }
 
   // isActiveの状態変化を追跡
   useEffect(() => {
-    console.log('isActive changed to:', isActive);
+    // console.log('isActive changed to:', isActive);
   }, [isActive]);
 
   // breathingPhaseの状態変化を追跡
   useEffect(() => {
-    console.log('breathingPhase changed to:', breathingPhase);
+    // console.log('breathingPhase changed to:', breathingPhase);
   }, [breathingPhase]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: '#F9FAFB', color: '#3a4664' }}>
+    <>
+      <motion.div className="fixed top-0 left-0 right-0 h-1 bg-primary z-50" style={{ scaleX }} />
+      <div className="bg-gradient-to-br from-[#dce6f2] via-[#f9eef2] to-[#e8f3f8] text-text min-h-screen">
       <Header />
-      <main style={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ width: '100%', maxWidth: '28rem', padding: '1rem', textAlign: 'center' }}>
-          
-          <p style={{ fontSize: '1.125rem', color: '#3a4664', marginBottom: '1.5rem', textAlign: 'center' }}>
+        <main>
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="min-h-screen flex flex-col items-center justify-center p-4 pb-10">
+            
+            {/* モバイル用の戻るボタン */}
+            <div className="md:hidden absolute top-20 left-4 z-20">
+              <BackButton />
+            </div>
+
+            <div className="relative w-full max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16">
+              {/* PC用の戻るボタン */}
+              <div className="absolute top-1/2 -translate-y-1/2 -left-16 hidden md:block z-50">
+                <BackButton />
+              </div>
+              {/* 左側: 呼吸サークル */}
+              <div className="w-full md:w-1/2 flex flex-col items-center">
+                <div className="w-full flex justify-center items-center mb-4" style={{ minHeight: '96px', paddingLeft: '4rem' }}>
+                  <div className="flex items-center">
+                      {/* Speech bubble */}
+                      <div className="relative bg-primary text-text py-3 px-6 rounded-xl shadow-md">
+                          <p className="text-xl md:text-2xl font-medium">
             {t('breathing.instruction_calm')}
           </p>
+                          <div 
+                            className="absolute left-full top-1/2 w-0 h-0 border-solid border-t-transparent border-b-transparent border-l-primary"
+                            style={{
+                              transform: 'translateY(-50%)',
+                              borderTopWidth: '15px',
+                              borderBottomWidth: '15px',
+                              borderLeftWidth: '15px',
+                            }}
+                          />
+                      </div>
+                      {/* Rabbit */}
+                      <div
+                          className="w-20 h-20 md:w-24 md:h-24 rounded-full flex items-center justify-center shadow-lg ml-5"
+                          style={{ background: 'linear-gradient(to top left, rgb(98, 104, 128), rgb(151, 169, 171))' }}
+                      >
+                          <img
+                              src="/calm-rabbit.png"
+                              alt="Calm Rabbit"
+                              className="w-16 h-16 md:w-20 md:h-20"
+                              style={{ objectFit: 'contain' }}
+                          />
+                      </div>
+                  </div>
+                </div>
           
           {/* アニメーションと再生ボタンのコンテナ */}
-          <div style={{ position: 'relative', display: 'inline-block', marginBottom: '2rem' }}>
+                <div style={{ position: 'relative', display: 'inline-block', marginBottom: '0' }}>
             <BreathingCircle breathingState={breathingPhase} />
             
             {/* 再生ボタン */}
@@ -530,7 +586,7 @@ export default function CalmModePage() {
                   }}
                   aria-label="開始"
                 >
-                  <Play size={28} />
+                        <Play size={28} />
                 </button>
               ) : (
                 <button
@@ -568,54 +624,49 @@ export default function CalmModePage() {
           </div>
 
           {/* リセット、クール数、タイマー */}
-          <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', marginBottom: '1.5rem' }}>
+                <div className="flex justify-around items-center w-full max-w-xs mx-auto my-2 p-2 bg-white/50 rounded-full shadow-inner">
             {/* リセットボタン */}
             <button
               onClick={handleReset}
-              style={{
-                padding: '0.75rem',
-                borderRadius: '12px',
-                color: '#3a4664',
-                backgroundColor: 'white',
-                border: '1px solid #E5E7EB',
-                lineHeight: 1,
-              }}
+                    className="p-2 rounded-full text-gray-600 hover:bg-white/80 disabled:opacity-50 transition"
               aria-label="リセット"
               disabled={!isActive && totalTime === 0}
             >
-              <RotateCcw size={24} />
+                    <RotateCcw size={20} />
             </button>
 
             {/* クール数表示 */}
-            <div style={{ textAlign: 'center' }}>
-              <span style={{ fontSize: '1.75rem', color: '#3a4664', fontWeight: 'bold' }}>
+                  <div className="text-center">
+                    <span className="text-xl text-gray-800 font-bold">
                 {cycle}
               </span>
-              <p style={{ fontSize: '0.75rem', color: '#3a4664', marginTop: '0.25rem' }}>
+                    <p className="text-[10px] text-gray-600 mt-0.5">
                 {t('breathing.cycles')}
               </p>
             </div>
 
             {/* タイマー */}
-            <div style={{ textAlign: 'center' }}>
-              <p style={{ fontSize: '1.75rem', fontWeight: 'bold', letterSpacing: '-0.025em', fontFamily: 'tabular-nums', margin: '0', color: '#3a4664' }}>
+                  <div className="text-center">
+                    <p className="text-xl font-bold tabular-nums text-gray-800">
                 {String(Math.floor(totalTime / 60)).padStart(2, '0')}:
                 {String(totalTime % 60).padStart(2, '0')}
               </p>
-              <p style={{ fontSize: '0.75rem', color: '#3a4664', marginTop: '0.25rem' }}>{t('breathing.total_time')}</p>
+                    <p className="text-[10px] text-gray-600 mt-0.5">{t('breathing.total_time')}</p>
             </div>
           </div>
 
           {/* 音楽コントロール */}
           <div style={{ 
-            marginBottom: '2rem', 
+                  marginBottom: '0', 
             padding: '1rem', 
             backgroundColor: 'white', 
             borderRadius: '0.75rem', 
             boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-            border: '1px solid #E5E7EB'
+                  border: '1px solid #E5E7EB',
+                  width: '100%',
+                  maxWidth: '320px',
           }}>
-            <h3 style={{ fontSize: '0.875rem', fontWeight: '600', marginBottom: '0.75rem', color: '#3a4664' }}>
+                  <h3 style={{ fontSize: '0.875rem', fontWeight: '600', marginBottom: '0.75rem', color: '#3a4664', textAlign: 'center' }}>
               {t('music.settings')}
             </h3>
             
@@ -682,7 +733,7 @@ export default function CalmModePage() {
 
               {/* BGM音量 */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: '120px' }}>
-                <Music size={14} />
+                      <Music size={14} />
                 <input
                   type="range"
                   min="0"
@@ -700,14 +751,17 @@ export default function CalmModePage() {
                     accentColor: 'rgb(136, 166, 218)'
                   }}
                 />
+                    </div>
               </div>
             </div>
           </div>
 
-          {/* 発作の記録 */}
+              {/* 右側：発作記録 */}
+              <div className="w-full md:w-1/2 flex flex-col items-center justify-center">
           <div style={{ 
-            marginTop: '2rem', 
-            padding: '1.5rem', 
+                  width: '100%',
+                  maxWidth: '320px',
+                  padding: '1.5rem', 
             backgroundColor: 'white', 
             borderRadius: '0.75rem', 
             boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
@@ -809,22 +863,22 @@ export default function CalmModePage() {
                   {/* 回復時間 */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     <label style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.recovery_time')}</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <input
-                        type="number"
-                        value={recoveryTime}
-                        onChange={(e) => setRecoveryTime(parseInt(e.target.value))}
-                        style={{
-                          padding: '0.5rem',
-                          borderRadius: '0.5rem',
-                          border: '1px solid #D1D5DB',
-                          backgroundColor: 'white',
-                          fontSize: '0.875rem',
-                          width: '5rem'
-                        }}
-                      />
-                      <span style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.minutes')}</span>
-                    </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <input
+                              type="number"
+                      value={recoveryTime}
+                      onChange={(e) => setRecoveryTime(parseInt(e.target.value))}
+                      style={{
+                        padding: '0.5rem',
+                        borderRadius: '0.5rem',
+                        border: '1px solid #D1D5DB',
+                        backgroundColor: 'white',
+                        fontSize: '0.875rem',
+                                width: '5rem'
+                      }}
+                            />
+                            <span style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.minutes')}</span>
+                          </div>
                   </div>
                 </>
               )}
@@ -842,17 +896,56 @@ export default function CalmModePage() {
                   borderRadius: '0.5rem',
                   border: 'none',
                   cursor: 'pointer',
-                  transition: 'background-color 0.2s'
+                        transition: 'background-color 0.2s'
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgb(120, 150, 200)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgb(136, 166, 218)'; }}
+                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgb(120, 150, 200)'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgb(136, 166, 218)'; }}
               >
                 {t('log.save')}
               </button>
             </div>
           </div>
         </div>
+            </div>
+          </motion.div>
       </main>
+      </div>
+    </>
+  )
+}
+
+function Controls({ isActive, onStart, onStop, onReset, t, onSavePanicLog }: any) {
+  return (
+    <div className="flex flex-col items-center gap-6 mt-8">
+      <div className="flex gap-4">
+        {!isActive ? (
+          <button
+            onClick={onStart}
+            className="w-20 h-20 bg-green-500 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-green-600 transition-colors"
+          >
+            <Play size={36} />
+          </button>
+        ) : (
+          <button
+            onClick={onStop}
+            className="w-20 h-20 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-red-600 transition-colors"
+          >
+            <Pause size={36} />
+          </button>
+        )}
+        <button
+          onClick={onReset}
+          className="w-20 h-20 bg-gray-500 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-gray-600 transition-colors"
+        >
+          <RotateCcw size={32} />
+        </button>
+      </div>
+      <button
+        onClick={onSavePanicLog}
+        className="mt-4 px-6 py-3 bg-blue-500 text-white rounded-lg shadow-md hover:bg-blue-600 transition-colors"
+      >
+        {t('calm.save_panic_log')}
+      </button>
     </div>
   )
 }

@@ -18,7 +18,7 @@ class Request {
   
   get = (path, options = {}) => {
     const uri = `${this.config.baseURL}${path}`;
-    console.log(uri);
+    // console.log(uri);
 
     const fetchOptions = {
       method: 'GET',
@@ -37,7 +37,7 @@ class Request {
       })
       .then(data => ({ data })) // Wrap in data property to match expected structure
       .catch((error) => {
-        console.log(uri, error);
+        // console.log(uri, error);
         throw error; // Re-throw to allow proper error handling upstream
       });
   }

@@ -97,11 +97,24 @@ CREATE TABLE IF NOT EXISTS panic_attack_logs (
   constraint panic_attack_logs_user_id_fkey foreign key (user_id) references auth.users (id) on update cascade on delete cascade
 ) tablespace pg_default;
 
+-- Create chat_logs table
+CREATE TABLE IF NOT EXISTS chat_logs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id text NOT NULL,
+  session_id text NOT NULL,
+  message text NOT NULL,
+  sender text NOT NULL CHECK (sender IN ('user', 'assistant')),
+  timestamp timestamptz DEFAULT now(),
+  language text DEFAULT 'ja',
+  created_at timestamptz DEFAULT now()
+);
+
 -- Enable Row Level Security
 ALTER TABLE mood_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gratitude_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE breathing_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE user_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chat_logs ENABLE ROW LEVEL SECURITY;
 
 -- Create policies for mood_logs
 CREATE POLICY "Users can read own mood logs"
@@ -162,8 +175,32 @@ CREATE POLICY "Users can update own settings"
   FOR UPDATE
   USING (true);
 
+-- Create policies for chat_logs
+CREATE POLICY "Users can read own chat logs"
+  ON chat_logs
+  FOR SELECT
+  USING (true);
+
+CREATE POLICY "Users can insert own chat logs"
+  ON chat_logs
+  FOR INSERT
+  WITH CHECK (true);
+
+CREATE POLICY "Users can update own chat logs"
+  ON chat_logs
+  FOR UPDATE
+  USING (true);
+
+CREATE POLICY "Users can delete own chat logs"
+  ON chat_logs
+  FOR DELETE
+  USING (true);
+
 -- Create indexes for better performance
 CREATE INDEX IF NOT EXISTS idx_mood_logs_user_date ON mood_logs(user_id, date);
 CREATE INDEX IF NOT EXISTS idx_gratitude_logs_user_date ON gratitude_logs(user_id, date);
 CREATE INDEX IF NOT EXISTS idx_breathing_sessions_user_date ON breathing_sessions(user_id, date);
 CREATE INDEX IF NOT EXISTS idx_user_settings_user_id ON user_settings(user_id);
+CREATE INDEX IF NOT EXISTS idx_chat_logs_user_id ON chat_logs(user_id);
+CREATE INDEX IF NOT EXISTS idx_chat_logs_session_id ON chat_logs(session_id);
+CREATE INDEX IF NOT EXISTS idx_chat_logs_created_at ON chat_logs(created_at);
