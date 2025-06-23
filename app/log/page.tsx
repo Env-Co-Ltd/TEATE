@@ -538,11 +538,6 @@ export default function LogPage() {
                   day: 'numeric',
                   weekday: 'short'
                 })}
-                {log.time && (
-                  <span className="text-sm text-text/60 ml-2">
-                    {log.time}
-                  </span>
-                )}
               </h4>
               <div className="flex items-center space-x-3">
                 {log.mood !== null && (
@@ -570,7 +565,9 @@ export default function LogPage() {
                     </span>
                   )}
                   {log.time && (
-                    <span className="text-xs text-text/60">{log.time}</span>
+                    <span className="text-xs text-text/60">
+                      {t('log.today_recording_time')}: {new Date(`1970-01-01T${log.time}Z`).toLocaleTimeString(getLocaleString(language), { hour: 'numeric', minute: 'numeric', hour12: true })}
+                    </span>
                   )}
                   {log.gratitude && (
                     <div className="flex items-center space-x-1 text-xs text-blue-500">

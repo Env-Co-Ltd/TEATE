@@ -107,11 +107,12 @@ export default function HomePage() {
           className="text-center space-y-4"
         >
           <Image
-            src="/logo.png"
+            src="/TEATE.png"
             alt="TE・A・TE"
             width={120}
             height={60}
             className="mx-auto"
+            priority
           />
           <div className="flex justify-center space-x-1">
             {[...Array(3)].map((_, i) => (

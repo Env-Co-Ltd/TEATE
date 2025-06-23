@@ -1550,6 +1550,39 @@ export const translations: { [key: string]: { [key in Language]: string } } = {
     de: 'Erholung',
     hi: 'ठीक होना',
     ar: 'الشفاء'
+  },
+  'log.training_count_one': {
+    en: '1st time',
+    ja: '1回目',
+    zh: '第1次',
+    ko: '1번째',
+    es: '1ª vez',
+    fr: '1ère fois',
+    de: '1. Mal',
+    hi: 'पहली बार',
+    ar: 'المرة الأولى'
+  },
+  'log.training_count_other': {
+    en: '{count} times',
+    ja: '{count}回目',
+    zh: '{count}次',
+    ko: '{count}번째',
+    es: '{count} veces',
+    fr: '{count} fois',
+    de: '{count} Mal',
+    hi: '{count} बार',
+    ar: '{count} مرات'
+  },
+  'log.today_recording_time': {
+    en: 'Today\'s Recording Time',
+    ja: '今日の記録時間',
+    zh: '今日记录时间',
+    ko: '오늘 기록 시간',
+    es: 'Hora de grabación de hoy',
+    fr: 'Heure d\'enregistrement d\'aujourd\'hui',
+    de: 'Heutige Aufnahmezeit',
+    hi: 'आज का रिकॉर्डिंग समय',
+    ar: 'وقت التسجيل اليوم'
   }
 };
 
