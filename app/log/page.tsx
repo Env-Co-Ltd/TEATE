@@ -64,6 +64,12 @@ export default function LogPage() {
   const fetchLogData = async () => {
     setLoading(true)
     
+    console.log('=== Log Page Debug ===')
+    console.log('User:', user)
+    console.log('LocalStorage user_id:', localStorage.getItem('user_id'))
+    console.log('LocalStorage userId:', localStorage.getItem('userId'))
+    console.log('TimeRange:', timeRange)
+    
     let fromDate: string | undefined = undefined
     if (timeRange === '30d') {
       const date = new Date()
@@ -75,11 +81,14 @@ export default function LogPage() {
       fromDate = date.toISOString().split('T')[0]
     }
     
+    console.log('FromDate:', fromDate)
+    
     try {
       // ローカルストレージから発作ログを取得
       let localPanicLogs: PanicLog[] = []
       try {
         const localData = localStorage.getItem('panic_attack_logs');
+        console.log('Local panic logs data:', localData)
         if (localData) {
           localPanicLogs = JSON.parse(localData);
           if (fromDate) {
@@ -97,14 +106,14 @@ export default function LogPage() {
       let trainingCounts: {[date: string]: number} = {} // トレーニング回数をカウント
 
       // ユーザーIDを取得（ログインしていない場合はlocalStorageから）
-      const userId = user ? user.id : localStorage.getItem('userId') || 'anonymous'
+      const userId = user ? user.id : localStorage.getItem('user_id') || localStorage.getItem('userId') || 'anonymous'
 
-      console.log('Log page - user:', user)
-      console.log('Log page - userId:', userId)
+      console.log('Final userId:', userId)
       console.log('Log page - timeRange:', timeRange)
       console.log('Log page - fromDate:', fromDate)
 
       if (userId && userId !== 'anonymous') {
+        console.log('Using Supabase data for user:', userId)
         const createQuery = (table: string) => {
           let query = supabase.from(table).select('*').eq('user_id', userId)
           const dateColumn = table === 'panic_attack_logs' ? 'created_at' : 'date';
@@ -118,9 +127,9 @@ export default function LogPage() {
         const { data: gratitudeData } = await createQuery('gratitude_logs')
         const { data: panicData } = await createQuery('panic_attack_logs')
         
-        console.log('Log page - moodData:', moodData)
-        console.log('Log page - gratitudeData:', gratitudeData)
-        console.log('Log page - panicData:', panicData)
+        console.log('Supabase moodData:', moodData)
+        console.log('Supabase gratitudeData:', gratitudeData)
+        console.log('Supabase panicData:', panicData)
         
         moodLogs = moodData || []
         gratitudeLogs = gratitudeData || []
@@ -133,9 +142,12 @@ export default function LogPage() {
           }
         })
       } else {
+        console.log('Using localStorage data (guest mode)')
         // ローカルモード：localStorageからデータを取得
         const days = timeRange === '30d' ? 30 : (timeRange === '90d' ? 90 : 365) // 初回記録の場合は365日分取得
         const today = new Date()
+        
+        console.log('Checking localStorage for', days, 'days')
         
         // 過去の日付からlocalStorageのデータを取得
         for (let i = 0; i < days; i++) {
@@ -150,6 +162,10 @@ export default function LogPage() {
           // トレーニング画面の気分データを取得（別のキーで保存されている場合）
           const trainingMoodValue = localStorage.getItem(`training_mood_${dateStr}`)
           const trainingMoodTime = localStorage.getItem(`training_mood_time_${dateStr}`)
+          
+          if (homeMoodValue || trainingMoodValue) {
+            console.log(`Found mood data for ${dateStr}:`, { homeMoodValue, trainingMoodValue })
+          }
           
           // ホーム画面のデータを優先、なければトレーニング画面のデータを使用
           let moodValue = homeMoodValue || trainingMoodValue
@@ -175,6 +191,7 @@ export default function LogPage() {
           const gratitudeKey = `gratitude_${dateStr}`
           const gratitudeValue = localStorage.getItem(gratitudeKey)
           if (gratitudeValue) {
+            console.log(`Found gratitude data for ${dateStr}:`, gratitudeValue)
             gratitudeLogs.push({
               date: dateStr,
               text: gratitudeValue,
@@ -183,8 +200,8 @@ export default function LogPage() {
           }
         }
         
-        console.log('Log page - local moodLogs:', moodLogs)
-        console.log('Log page - local gratitudeLogs:', gratitudeLogs)
+        console.log('Local moodLogs:', moodLogs)
+        console.log('Local gratitudeLogs:', gratitudeLogs)
       }
       
       const allPanicLogs = [...supabasePanicLogs, ...localPanicLogs];
@@ -399,17 +416,17 @@ export default function LogPage() {
       {/* Stats Cards */}
       <div className="grid grid-cols-3 gap-4">
         <div className="glass-effect rounded-2xl p-4 text-center">
-          <TrendingUp className="w-6 h-6 text-green-500 mx-auto mb-2" />
+          <TrendingUp size={24} />
           <p className="text-2xl font-bold text-text">{stats.averageMood}</p>
           <p className="text-sm text-text/70">{t('log.average_mood')}</p>
         </div>
         <div className="glass-effect rounded-2xl p-4 text-center">
-          <Calendar className="w-6 h-6 text-blue-500 mx-auto mb-2" />
+          <Calendar size={24} />
           <p className="text-2xl font-bold text-text">{stats.streakDays}</p>
           <p className="text-sm text-text/70">{t('log.streak_days')}</p>
         </div>
         <div className="glass-effect rounded-2xl p-4 text-center">
-          <Brain className="w-6 h-6 text-red-500 mx-auto mb-2" />
+          <Brain size={24} />
           <p className="text-2xl font-bold text-text">{stats.totalGratitude}</p>
           <p className="text-sm text-text/70">{t('log.training')}</p>
         </div>
@@ -463,7 +480,7 @@ export default function LogPage() {
               fontSize={12}
               interval="preserveStartEnd"
               height={60}
-              tick={({ x, y, payload }) => {
+              tick={({ x, y, payload }: any) => {
                 const entry = logData.find(d => d.date === payload.value);
                 return (
                   <g transform={`translate(${x},${y})`}>
@@ -489,7 +506,7 @@ export default function LogPage() {
             />
             <Tooltip 
               labelFormatter={(value) => `日付: ${formatDate(value as string)}`}
-              formatter={(value, name, props) => {
+              formatter={(value, name, props: any) => {
                 const entry = logData.find(d => d.date === props.payload.date);
                 const timeInfo = entry?.time ? ` (${entry.time})` : '';
                 return props.payload.mood === null ? ['記録なし', '気分'] : [`${value}${timeInfo}`, '気分'];
@@ -578,7 +595,7 @@ export default function LogPage() {
                   )}
                   {log.gratitude && (
                     <div className="flex items-center space-x-1 text-xs text-blue-500">
-                      <MessageCircle className="w-4 h-4" />
+                      <MessageCircle size={16} />
                       <span>{t('log.training')}</span>
                     </div>
                   )}
