@@ -120,20 +120,20 @@ type TheaterRoomDocumentViewObject = {
 
 export default class Session {
 
-  siteURL: string; // (string, optional, read only),
-  room: string; // (string, optional),
-  theater: TheaterViewObject; // , optional),
-  event: EventViewObject; // , optional),
-  id: string; // , optional),
-  price: number; // , optional),
-  type: string[]; // (Array[string], optional),
-  types: SessionTypes[]; // (Array[SessionTypes], optional),
-  date: DummyDate; // (DummyDate, optional),
-  realDate: DummyDate; // (DummyDate, optional),
-  time: string; // (string, optional),
-  defaultSector: string; // (string, optional),
-  midnightMessage: string; // (string, optional),
-  hasSeatSelection: boolean; // (boolean, optional)
+  siteURL!: string; // (string, optional, read only),
+  room!: string; // (string, optional),
+  theater!: TheaterViewObject; // , optional),
+  event!: EventViewObject; // , optional),
+  id!: string; // , optional),
+  price!: number; // , optional),
+  type!: string[]; // (Array[string], optional),
+  types!: SessionTypes[]; // (Array[SessionTypes], optional),
+  date!: DummyDate; // (DummyDate, optional),
+  realDate!: DummyDate; // (DummyDate, optional),
+  time!: string; // (string, optional),
+  defaultSector!: string; // (string, optional),
+  midnightMessage!: string; // (string, optional),
+  hasSeatSelection!: boolean; // (boolean, optional)
 
   constructor(session) {
     Object.assign(this, session);

@@ -1,4 +1,3 @@
-
 type ImageViewObject = {
   url: string; // string, optional),
   type: string; //string, optional) = ['PosterPortrait', 'PosterHorizontal', 'Logo']stringEnum:"PosterPortrait", "PosterHorizontal", "Logo"
@@ -29,31 +28,31 @@ type TheaterRoomDocumentViewObject = {
 
 export default class Theater {
 
-  id: string; // string, optional),
-  images: ImageViewObject[]; // Array[ImageViewObject], optional),
-  urlKey: string; // string, optional),
-  name: string; // string, optional),
-  siteURL: string; // string, optional, read only),
-  cnpj: string; // string, optional),
-  districtAuthorization: string; // string, optional),
-  address: string; // string, optional),
-  addressComplement: string; // string, optional),
-  number: string; // string, optional),
-  cityId: string; // string, optional),
-  cityName: string; // string, optional),
-  state: string; // string, optional),
-  uf: string; // string, optional),
-  neighborhood: string; // string, optional),
-  properties: TheaterProperties; // TheaterProperties, optional),
-  telephones: string[]; // Array[string], optional),
-  geolocation: GeolocationViewObject; // GeolocationViewObject, optional),
-  deliveryType: string[]; // Array[string], optional),
-  corporation: string; // string, optional),
-  corporationId: string; // string, optional),
-  corporationPriority: string; // integer, optional),
-  corporationAvatarBackground: string; // string, optional),
-  rooms: TheaterRoomViewObject[]; // Array[TheaterRoomViewObject], optional),
-  totalRooms: number; // integer, optional, read only)
+  id!: string; // string, optional),
+  images!: ImageViewObject[]; // Array[ImageViewObject], optional),
+  urlKey!: string; // string, optional),
+  name!: string; // string, optional),
+  siteURL!: string; // string, optional, read only),
+  cnpj!: string; // string, optional),
+  districtAuthorization!: string; // string, optional),
+  address!: string; // string, optional),
+  addressComplement!: string; // string, optional),
+  number!: string; // string, optional),
+  cityId!: string; // string, optional),
+  cityName!: string; // string, optional),
+  state!: string; // string, optional),
+  uf!: string; // string, optional),
+  neighborhood!: string; // string, optional),
+  properties!: TheaterProperties; // TheaterProperties, optional),
+  telephones!: string[]; // Array[string], optional),
+  geolocation!: GeolocationViewObject; // GeolocationViewObject, optional),
+  deliveryType!: string[]; // Array[string], optional),
+  corporation!: string; // string, optional),
+  corporationId!: string; // string, optional),
+  corporationPriority!: string; // integer, optional),
+  corporationAvatarBackground!: string; // string, optional),
+  rooms!: TheaterRoomViewObject[]; // Array[TheaterRoomViewObject], optional),
+  totalRooms!: number; // integer, optional, read only)
 
   constructor(theater) {
     Object.assign(this, theater);
