@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Bell, User, ArrowLeft, LogOut, Download, Database, Wifi, WifiOff } from 'lucide-react'
+import { Bell, User, ArrowLeft, LogOut, Download, Database, Wifi, WifiOff, AlertTriangle } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useLanguage } from '../providers/LanguageProvider'
 import { Header } from '../components/Header'
@@ -13,14 +13,14 @@ import React from 'react'
 import ReactDOM from 'react-dom'
 
 type SettingItem = {
-  label: string;
+  label: string | React.ReactNode;
   type: 'input' | 'toggle' | 'select' | 'time';
   value: string | boolean;
   onChange: (value: any) => void;
   placeholder?: string;
   options?: { value: string; label: string }[];
   disabled?: boolean;
-  description?: string;
+  description?: string | (() => string);
 };
 
 type SettingSection = {
@@ -206,6 +206,11 @@ export default function SettingsPage() {
         else if (currentPermission === 'denied' && savedNotifications) {
           saveSettings('notifications', false);
         }
+        // 権限がgrantedの場合は必ず設定をオンにする
+        else if (currentPermission === 'granted') {
+          saveSettings('notifications', true);
+          scheduleBedtimeNotification();
+        }
       }
     };
 
@@ -249,6 +254,19 @@ export default function SettingsPage() {
       notifications: localStorage.getItem('notifications') !== 'false',
       localMode: localStorage.getItem('localMode') === 'true'
     }
+    
+    // 通知設定を権限状態に基づいて調整
+    if ('Notification' in window) {
+      const permission = Notification.permission;
+      if (permission === 'granted') {
+        savedSettings.notifications = true;
+        localStorage.setItem('notifications', 'true');
+      } else if (permission === 'denied') {
+        savedSettings.notifications = false;
+        localStorage.setItem('notifications', 'false');
+      }
+    }
+    
     setSettings(savedSettings)
     
     // ベッドタイム設定が存在しない場合はデフォルト値を設定
@@ -277,16 +295,27 @@ export default function SettingsPage() {
         
         if (isMobile) {
           alert(
-            '通知がブロックされています。\n\n' +
+            '🔔 通知がブロックされています！\n\n' +
             '【設定方法】\n' +
+            '📱 スマートフォンの場合：\n' +
             '1. ブラウザの設定を開く\n' +
             '2. 「サイトの設定」または「プライバシーとセキュリティ」を選択\n' +
             '3. 「通知」を選択\n' +
             '4. このサイトの通知を「許可」に変更\n\n' +
+            '💻 デスクトップの場合：\n' +
+            '1. アドレスバーの左側の🔒アイコンをクリック\n' +
+            '2. 「通知」を「許可」に変更\n\n' +
             '設定後、再度通知をオンにしてください。'
           );
         } else {
-          alert('通知がブロックされています。ブラウザの設定から通知を許可してください。');
+          alert(
+            '🔔 通知がブロックされています！\n\n' +
+            '【設定方法】\n' +
+            '1. アドレスバーの左側の🔒アイコンをクリック\n' +
+            '2. 「通知」を「許可」に変更\n' +
+            '3. ページを再読み込み\n\n' +
+            '設定後、再度通知をオンにしてください。'
+          );
         }
         
         // 権限状態を再確認
@@ -295,6 +324,7 @@ export default function SettingsPage() {
           if (newPermission === 'granted') {
             saveSettings('notifications', true);
             scheduleBedtimeNotification();
+            alert('✅ 通知が許可されました！');
           } else {
             saveSettings('notifications', false);
           }
@@ -451,9 +481,30 @@ export default function SettingsPage() {
       icon: Bell,
       items: [
         {
-          label: t('settings.enable_notifications'),
+          label: (
+            <div className="flex items-center space-x-2">
+              <span>{t('settings.enable_notifications')}</span>
+              {('Notification' in window && Notification.permission === 'denied') && (
+                <AlertTriangle className="w-4 h-4 text-red-500" />
+              )}
+            </div>
+          ),
           type: 'toggle',
-          value: settings.notifications,
+          value: (() => {
+            if ('Notification' in window) {
+              const permission = Notification.permission;
+              // 権限がgrantedの場合は必ずtrue
+              if (permission === 'granted') {
+                return true;
+              }
+              // 権限がdeniedの場合は必ずfalse
+              if (permission === 'denied') {
+                return false;
+              }
+            }
+            // それ以外は保存された設定を使用
+            return settings.notifications;
+          })(),
           onChange: (value: boolean) => {
             if (value) {
               // 通知をオンにする場合
@@ -468,15 +519,75 @@ export default function SettingsPage() {
                   // 未設定の場合は権限を要求
                   requestNotificationPermission();
                 } else if (currentPermission === 'denied') {
-                  // 拒否されている場合は案内を表示
-                  requestNotificationPermission();
+                  // 拒否されている場合は詳細な案内を表示
+                  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+                  
+                  if (isMobile) {
+                    alert(
+                      '🔔 通知がブロックされています！\n\n' +
+                      '【設定方法】\n' +
+                      '📱 スマートフォンの場合：\n' +
+                      '1. ブラウザの設定を開く\n' +
+                      '2. 「サイトの設定」または「プライバシーとセキュリティ」を選択\n' +
+                      '3. 「通知」を選択\n' +
+                      '4. このサイトの通知を「許可」に変更\n\n' +
+                      '💻 デスクトップの場合：\n' +
+                      '1. アドレスバーの左側の🔒アイコンをクリック\n' +
+                      '2. 「通知」を「許可」に変更\n\n' +
+                      '設定後、再度通知をオンにしてください。'
+                    );
+                  } else {
+                    alert(
+                      '🔔 通知がブロックされています！\n\n' +
+                      '【設定方法】\n' +
+                      '1. アドレスバーの左側の🔒アイコンをクリック\n' +
+                      '2. 「通知」を「許可」に変更\n' +
+                      '3. ページを再読み込み\n\n' +
+                      '設定後、再度通知をオンにしてください。'
+                    );
+                  }
+                  
+                  // 権限状態を再確認
+                  setTimeout(() => {
+                    const newPermission = Notification.permission;
+                    if (newPermission === 'granted') {
+                      saveSettings('notifications', true);
+                      scheduleBedtimeNotification();
+                      alert('✅ 通知が許可されました！');
+                    } else {
+                      saveSettings('notifications', false);
+                    }
+                  }, 2000);
+                  
+                  return;
                 }
               }
             } else {
               // 通知をオフにする場合
               saveSettings('notifications', false);
             }
-          }
+          },
+          description: (() => {
+            if ('Notification' in window) {
+              const permission = Notification.permission;
+              if (permission === 'denied') {
+                return '⚠️ 通知がブロックされています。ブラウザの設定から許可してください。';
+              } else if (permission === 'default') {
+                return 'ℹ️ 通知の許可が必要です。';
+              } else if (permission === 'granted') {
+                return '✅ 通知が許可されています。';
+              }
+            }
+            return '❌ 通知がサポートされていません。';
+          })(),
+          disabled: (() => {
+            if ('Notification' in window) {
+              const permission = Notification.permission;
+              // denied状態の場合のみ無効化
+              return permission === 'denied';
+            }
+            return false;
+          })()
         },
         {
           label: t('settings.bedtime'),
@@ -492,6 +603,25 @@ export default function SettingsPage() {
       ]
     }
   ]
+
+  // 通知のデバッグ情報を表示
+  const notificationDebugInfo = () => {
+    if ('Notification' in window) {
+      const permission = Notification.permission;
+      const savedSetting = localStorage.getItem('notifications') !== 'false';
+      const isEnabled = settings.notifications;
+      
+      return (
+        <div className="mt-2 p-2 bg-gray-50 rounded text-xs text-gray-600">
+          <p>権限: {permission}</p>
+          <p>保存設定: {savedSetting ? 'ON' : 'OFF'}</p>
+          <p>現在設定: {isEnabled ? 'ON' : 'OFF'}</p>
+          <p>整合性: {permission === 'granted' && isEnabled ? '✅' : permission === 'denied' && !isEnabled ? '✅' : '⚠️'}</p>
+        </div>
+      );
+    }
+    return null;
+  };
 
   const renderSettingItem = (item: SettingItem) => {
     switch (item.type) {
@@ -525,61 +655,37 @@ export default function SettingsPage() {
 
       case 'toggle':
         if (typeof item.value !== 'boolean') return null;
+        const isNotificationDenied = 'Notification' in window && Notification.permission === 'denied';
         return (
           <button
             onClick={() => !item.disabled && item.onChange(!item.value)}
             disabled={item.disabled}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${item.disabled ? 'bg-gray-100 cursor-not-allowed' : item.value ? 'bg-primary' : 'bg-gray-200'
-              }`}
+            className={`
+              relative inline-flex h-6 w-11 items-center rounded-full transition-colors
+              ${item.value ? 'bg-pink-500' : 'bg-gray-300'}
+              ${item.disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:opacity-80'}
+              ${isNotificationDenied ? 'ring-2 ring-red-300' : ''}
+            `}
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${item.value ? 'translate-x-6' : 'translate-x-1'
-                }`}
+              className={`
+                inline-block h-4 w-4 transform rounded-full bg-white transition-transform
+                ${item.value ? 'translate-x-6' : 'translate-x-1'}
+              `}
             />
           </button>
         )
 
       case 'time':
         if (typeof item.value !== 'string') return null;
-        // 時間リスト生成
-        const timeOptions: { value: string, label: string }[] = [];
-        for (let hour = 18; hour <= 24; hour++) {
-          const h = hour === 24 ? 0 : hour;
-          const ampm = h < 12 || h === 24 ? 'AM' : 'PM';
-          let displayHour = h > 12 ? h - 12 : h;
-          if (displayHour === 0) displayHour = 12;
-          const timeString00 = `${String(h).padStart(2, '0')}:00`;
-          timeOptions.push({ value: timeString00, label: `${displayHour}:00 ${ampm}` });
-          if (hour < 24) {
-            const timeString30 = `${String(h).padStart(2, '0')}:30`;
-            timeOptions.push({ value: timeString30, label: `${displayHour}:30 ${ampm}` });
-          }
-        }
-        timeOptions.forEach(opt => {
-          const [hourStr] = opt.value.split(':');
-          const hour = parseInt(hourStr, 10);
-          if (hour >= 18 || hour === 0) {
-            if (opt.label.includes('AM') && hour !== 0) {
-              opt.label = opt.label.replace('AM', 'PM');
-            } else if (hour === 0) {
-              opt.label = opt.label.replace('PM', 'AM');
-              if (opt.label.startsWith('0:')) opt.label = '12' + opt.label.substring(1);
-            }
-          }
-        });
-        timeOptions.push({ value: '00:30', label: '12:30 AM' });
-        timeOptions.sort((a, b) => a.value.localeCompare(b.value));
         return (
-          <select
+          <input
+            type="time"
             value={item.value}
-            onChange={e => item.onChange(e.target.value)}
+            onChange={(e) => item.onChange(e.target.value)}
             className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm sm:text-base"
-          >
-            {timeOptions.map(opt => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-        );
+          />
+        )
 
       default:
         return null
@@ -627,7 +733,7 @@ export default function SettingsPage() {
                     </div>
                     {item.description && (
                       <p className="text-xs text-text/60 ml-0">
-                        {item.description}
+                        {typeof item.description === 'function' ? item.description() : item.description}
                       </p>
                     )}
                   </div>
@@ -635,6 +741,19 @@ export default function SettingsPage() {
               </div>
             </motion.div>
           ))}
+
+          {/* 通知デバッグ情報 */}
+          {settingSections.find(section => section.title === t('settings.notifications')) && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6 }}
+              className="glass-effect rounded-xl sm:rounded-2xl p-4 sm:p-6 mt-4"
+            >
+              <h3 className="text-sm font-medium text-gray-700 mb-2">通知デバッグ情報</h3>
+              {notificationDebugInfo()}
+            </motion.div>
+          )}
 
           {/* Reset Section */}
           <motion.div

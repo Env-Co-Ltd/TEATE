@@ -63,13 +63,11 @@ export function GoogleAuthButton({
         }
       }
       
-      // モバイル用のリダイレクトURLを生成
-      let redirectUrl
+      // リダイレクトURLを生成（PCとモバイル両方でSupabaseの標準URLを使用）
+      let redirectUrl = 'https://zdiegeugkmnslojrawfe.supabase.co/auth/v1/callback'
+      
+      // モバイルブラウザの種類に応じて追加パラメータを設定
       if (isMobile) {
-        // モバイルではSupabaseの標準リダイレクトURLを使用（モバイル対応）
-        redirectUrl = 'https://zdiegeugkmnslojrawfe.supabase.co/auth/v1/callback'
-        
-        // モバイルブラウザの種類に応じて追加パラメータを設定
         if (isIOS) {
           redirectUrl += '?mobile=true&platform=ios'
         } else if (isAndroid) {
@@ -78,10 +76,8 @@ export function GoogleAuthButton({
           redirectUrl += '?mobile=true&platform=mobile'
         }
       } else {
-        // デスクトップではカスタムリダイレクトURLを使用
-        const baseUrl = window.location.origin
-        const callbackPath = '/auth/callback'
-        redirectUrl = `${baseUrl}${callbackPath}`
+        // PC用のパラメータを追加
+        redirectUrl += '?platform=desktop'
       }
       
       console.log('Redirect URL:', redirectUrl)
