@@ -151,7 +151,18 @@ export function NotificationManager() {
       {/* 通知ベルボタン */}
       <div className="relative">
         <button
-          onClick={() => setShowNotifications(!showNotifications)}
+          onClick={() => {
+            if ('Notification' in window) {
+              if (Notification.permission === 'denied') {
+                alert('通知がブロックされています。ブラウザの設定から通知を許可してください。');
+              } else if (Notification.permission === 'default') {
+                Notification.requestPermission().then(permission => {
+                  setPermission(permission);
+                });
+              }
+            }
+            setShowNotifications(!showNotifications);
+          }}
           className={`p-2 rounded-full shadow-lg hover:bg-gray-50 transition-colors relative ${
             unreadCount > 0 ? 'bg-pink-500 text-white' : 'bg-primary text-white'
           }`}

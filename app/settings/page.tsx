@@ -31,7 +31,7 @@ type SettingSection = {
 
 function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v: string) => void, label: string }) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const [dropdownPos, setDropdownPos] = React.useState<{top: number, left: number, width: number}>({top: 200, left: 200, width: 240});
+  const [dropdownPos, setDropdownPos] = React.useState<{top: number, left: number, width: number}>({top: 0, left: 0, width: 0});
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
 
@@ -51,7 +51,6 @@ function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v:
       timeOptions.push({ value: timeString30, label: `${displayHour}:30 ${ampm}` });
     }
   }
-  // AM/PMの修正
   timeOptions.forEach(opt => {
     const [hourStr] = opt.value.split(':');
     const hour = parseInt(hourStr, 10);
@@ -66,23 +65,6 @@ function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v:
   });
   timeOptions.push({ value: '00:30', label: '12:30 AM' });
   timeOptions.sort((a, b) => a.value.localeCompare(b.value));
-
-  const selectedOption = timeOptions.find(opt => opt.value === value);
-  const displayValue = selectedOption ? selectedOption.label : value;
-
-  React.useEffect(() => {
-    if (isOpen && buttonRef.current) {
-      const rect = buttonRef.current.getBoundingClientRect();
-      setDropdownPos({
-        top: rect.bottom + window.scrollY,
-        left: rect.left + window.scrollX,
-        width: rect.width
-      });
-    }
-    if (isOpen) {
-      console.log('dropdownPos', dropdownPos);
-    }
-  }, [isOpen]);
 
   // 外部クリック判定
   React.useEffect(() => {
@@ -104,11 +86,11 @@ function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v:
   const dropdown = isOpen && typeof window !== 'undefined' ? ReactDOM.createPortal(
     <div
       ref={dropdownRef}
-      className="fixed z-[99999] bg-white border border-gray-200 rounded-lg shadow-lg"
+      className="fixed z-[99999] bg-red-500 border border-gray-200 rounded-lg shadow-lg"
       style={{
         top: dropdownPos.top,
         left: dropdownPos.left,
-        width: dropdownPos.width,
+        width: 240,
         maxHeight: '160px',
         overflowY: 'auto',
       }}
@@ -137,12 +119,24 @@ function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v:
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          console.log('TimeDropdown clicked');
+          if (buttonRef.current) {
+            const rect = buttonRef.current.getBoundingClientRect();
+            console.log('dropdownPos to set', rect);
+            setDropdownPos({
+              top: rect.bottom + window.scrollY,
+              left: rect.left + window.scrollX,
+              width: rect.width
+            });
+            setIsOpen(true);
+          }
+        }}
         className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm sm:text-base text-left bg-white"
       >
-        {displayValue}
+        {timeOptions.find(opt => opt.value === value)?.label || value}
       </button>
-      {dropdown}
+      {(() => { if (isOpen && typeof window !== 'undefined') { console.log('dropdownPos actual', dropdownPos); } return dropdown })()}
     </div>
   );
 }
@@ -457,8 +451,44 @@ export default function SettingsPage() {
 
       case 'time':
         if (typeof item.value !== 'string') return null;
+        // 時間リスト生成
+        const timeOptions: { value: string, label: string }[] = [];
+        for (let hour = 18; hour <= 24; hour++) {
+          const h = hour === 24 ? 0 : hour;
+          const ampm = h < 12 || h === 24 ? 'AM' : 'PM';
+          let displayHour = h > 12 ? h - 12 : h;
+          if (displayHour === 0) displayHour = 12;
+          const timeString00 = `${String(h).padStart(2, '0')}:00`;
+          timeOptions.push({ value: timeString00, label: `${displayHour}:00 ${ampm}` });
+          if (hour < 24) {
+            const timeString30 = `${String(h).padStart(2, '0')}:30`;
+            timeOptions.push({ value: timeString30, label: `${displayHour}:30 ${ampm}` });
+          }
+        }
+        timeOptions.forEach(opt => {
+          const [hourStr] = opt.value.split(':');
+          const hour = parseInt(hourStr, 10);
+          if (hour >= 18 || hour === 0) {
+            if (opt.label.includes('AM') && hour !== 0) {
+              opt.label = opt.label.replace('AM', 'PM');
+            } else if (hour === 0) {
+              opt.label = opt.label.replace('PM', 'AM');
+              if (opt.label.startsWith('0:')) opt.label = '12' + opt.label.substring(1);
+            }
+          }
+        });
+        timeOptions.push({ value: '00:30', label: '12:30 AM' });
+        timeOptions.sort((a, b) => a.value.localeCompare(b.value));
         return (
-          <TimeDropdown value={item.value} onChange={item.onChange} label={item.label} />
+          <select
+            value={item.value}
+            onChange={e => item.onChange(e.target.value)}
+            className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm sm:text-base"
+          >
+            {timeOptions.map(opt => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
         );
 
       default:
@@ -469,6 +499,13 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
+      {/* テスト用 select */}
+      <div style={{padding: 16}}>
+        <select>
+          <option>テスト1</option>
+          <option>テスト2</option>
+        </select>
+      </div>
       <div className="p-4 sm:p-6 pb-20">
         <div className="absolute top-16 left-4 md:hidden z-20">
           <BackButton />

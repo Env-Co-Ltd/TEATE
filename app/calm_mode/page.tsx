@@ -516,6 +516,16 @@ export default function CalmModePage() {
   useEffect(() => {
   }, [breathingPhase]);
 
+  // 音だけのための厳密なタイマー
+  useEffect(() => {
+    if (isActive && isAudioInitialized && getCountVolume() > 0) {
+      const interval = setInterval(() => {
+        playSoundSafely(audioBeepRef, 'beep');
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [isActive, isAudioInitialized, countSoundLevel]);
+
   return (
     <>
       <motion.div className="fixed top-0 left-0 right-0 h-1 bg-primary z-50" style={{ scaleX }} />
