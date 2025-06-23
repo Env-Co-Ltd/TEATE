@@ -75,8 +75,18 @@ export async function GET(request: Request) {
       userId: data.user?.id,
       sessionExists: !!data.session,
       accessToken: data.session?.access_token ? 'present' : 'missing',
-      refreshToken: data.session?.refresh_token ? 'present' : 'missing'
+      refreshToken: data.session?.refresh_token ? 'present' : 'missing',
+      expiresAt: data.session?.expires_at,
+      expiresIn: data.session?.expires_in
     });
+
+    // Cookieの確認
+    try {
+      const cookieStore = cookies()
+      console.log('Cookie store available:', !!cookieStore);
+    } catch (cookieError) {
+      console.log('Could not access cookie store:', cookieError);
+    }
 
     // ユーザー設定の初期化
     if (data.user) {
