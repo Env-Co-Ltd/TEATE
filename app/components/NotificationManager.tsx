@@ -95,8 +95,25 @@ export function NotificationManager() {
 
   // 通知を読み込み
   useEffect(() => {
-    const storedNotifications = JSON.parse(localStorage.getItem('notifications') || '[]')
-    setNotifications(storedNotifications)
+    try {
+      const storedNotifications = JSON.parse(localStorage.getItem('notifications') || '[]')
+      
+      // 配列であることを確認し、timestampをDateオブジェクトに変換
+      const validNotifications = Array.isArray(storedNotifications) 
+        ? storedNotifications.map((notification: any) => ({
+            ...notification,
+            timestamp: new Date(notification.timestamp),
+            isRead: Boolean(notification.isRead)
+          }))
+        : []
+      
+      setNotifications(validNotifications)
+    } catch (error) {
+      console.error('Failed to load notifications:', error)
+      setNotifications([])
+      // 破損したデータをクリア
+      localStorage.removeItem('notifications')
+    }
   }, [])
 
   // 定期的な通知チェック
@@ -144,7 +161,9 @@ export function NotificationManager() {
   }, [t])
 
   // 未読通知数
-  const unreadCount = notifications.filter(n => !n.isRead).length
+  const unreadCount = Array.isArray(notifications) 
+    ? notifications.filter(n => !n.isRead).length 
+    : 0
 
   return (
     <>
@@ -187,7 +206,7 @@ export function NotificationManager() {
             </div>
             
             <div className="p-2">
-              {notifications.length === 0 ? (
+              {!Array.isArray(notifications) || notifications.length === 0 ? (
                 <div className="text-center py-8 text-gray-500">
                   <Bell size={24} className="mx-auto mb-2 opacity-50" />
                   <p className="text-sm">{t('notification.no_notifications')}</p>

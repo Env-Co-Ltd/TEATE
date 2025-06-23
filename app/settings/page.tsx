@@ -499,13 +499,6 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
-      {/* テスト用 select */}
-      <div style={{padding: 16}}>
-        <select>
-          <option>テスト1</option>
-          <option>テスト2</option>
-        </select>
-      </div>
       <div className="p-4 sm:p-6 pb-20">
         <div className="absolute top-16 left-4 md:hidden z-20">
           <BackButton />

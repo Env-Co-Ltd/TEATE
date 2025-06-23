@@ -80,27 +80,22 @@ export default function CalmModePage() {
 
   // 音声を安全に再生する関数
   const playSoundSafely = async (audioRef: React.MutableRefObject<HTMLAudioElement | null>, soundType: 'beep' | 'switch') => {
-    if (!audioRef.current || getCountVolume() === 0) return;
+    if (getCountVolume() === 0) return;
     
     try {
-      // 既に再生中の場合は停止してから再生
-      if (!audioRef.current.paused) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-      }
-      
-      // 音量を設定
-      audioRef.current.volume = getCountVolume();
+      // 毎回新しいAudioインスタンスを作成
+      const audio = new Audio(soundType === 'beep' ? '/beep-313342.mp3' : '/beep-329314.mp3');
+      audio.volume = getCountVolume();
       
       // 音声の準備状態を確認
-      if (audioRef.current.readyState >= 2) { // HAVE_CURRENT_DATA以上
-        await audioRef.current.play();
+      if (audio.readyState >= 2) { // HAVE_CURRENT_DATA以上
+        await audio.play();
       } else {
         // 音声が準備できていない場合は少し待ってから再生
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
           const checkReady = () => {
-            if (audioRef.current && audioRef.current.readyState >= 2) {
-              audioRef.current.play().then(resolve).catch(resolve);
+            if (audio.readyState >= 2) {
+              audio.play().then(resolve).catch(resolve);
             } else {
               setTimeout(checkReady, 10);
             }
@@ -109,8 +104,11 @@ export default function CalmModePage() {
         });
       }
     } catch (error) {
-      console.error(`Failed to play ${soundType} sound:`, error);
-      setAudioError(`音声の再生に失敗しました: ${error}`);
+      // AbortErrorは無視（音声の競合による中断）
+      if (error instanceof Error && error.name !== 'AbortError') {
+        console.error(`Failed to play ${soundType} sound:`, error);
+        setAudioError(`音声の再生に失敗しました: ${error}`);
+      }
     }
   };
 
@@ -515,16 +513,6 @@ export default function CalmModePage() {
   // breathingPhaseの状態変化を追跡
   useEffect(() => {
   }, [breathingPhase]);
-
-  // 音だけのための厳密なタイマー
-  useEffect(() => {
-    if (isActive && isAudioInitialized && getCountVolume() > 0) {
-      const interval = setInterval(() => {
-        playSoundSafely(audioBeepRef, 'beep');
-      }, 1000);
-      return () => clearInterval(interval);
-    }
-  }, [isActive, isAudioInitialized, countSoundLevel]);
 
   return (
     <>
