@@ -18,15 +18,18 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { message, type, language } = await request.json()
+    const { message, type, language, rabbitName } = await request.json()
 
     if (type === 'chat') {
+      // ウサギの名前をリクエストから取得（デフォルトは「ぴょん」）
+      const rabbitNameToUse = rabbitName || 'ぴょん'
+      
       const completion = await openai.chat.completions.create({
         model: "gpt-3.5-turbo",
         messages: [
           {
             role: "system",
-            content: `あなたは「ぴょん」という名前の優しいうさぎのキャラクターです。ユーザーの心の健康をサポートする役割を持っています。
+            content: `あなたは「${rabbitNameToUse}」という名前の優しいうさぎのキャラクターです。ユーザーの心の健康をサポートする役割を持っています。
 
 特徴:
 - 非判断的で共感的な対応
@@ -49,7 +52,7 @@ Please respond in ${language || 'ja'}.`
             content: message
           }
         ],
-        max_tokens: 150,
+        max_tokens: 500,
         temperature: 0.7,
       })
 
@@ -60,10 +63,11 @@ Please respond in ${language || 'ja'}.`
 
     if (type === 'tts') {
       const mp3 = await openai.audio.speech.create({
-        model: "tts-1",
-        voice: "nova",
+        model: "gpt-4o-mini-tts",
+        voice: "shimmer",
         input: message,
-        speed: 0.9
+        speed: 0.9,
+        instructions: "Imagine you are a very gentle, kind a bit sad little bunny speaking in various language depending on the user's language. Use a soft, childlike, friendly tone. Speak slowly and clearly, with warm and caring emotion. Pay special attention to natural Japanese intonation, pitch accent, and pronunciation, like a native Japanese child."
       })
 
       const buffer = Buffer.from(await mp3.arrayBuffer())
