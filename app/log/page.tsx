@@ -363,19 +363,35 @@ export default function LogPage() {
   }
 
   const CustomDot = (props: any) => {
-    const { cx, cy, payload } = props;
-    
+    const { cx, cy, payload, stroke } = props;
+
+    // 気分データがない場合はドットを描画しない
+    if (payload.mood === null) {
+      return <g key={`dot-empty-${payload.date}`} />;
+    }
+
+    // パニック発作があった日は特別な赤いドットを描画
     if (payload.hasPanicAttack) {
       return (
-        <g key={`dot-${payload.date}`} transform={`translate(${cx},${cy})`}>
+        <g key={`dot-panic-${payload.date}`} transform={`translate(${cx},${cy})`}>
           <circle r="8" fill="rgba(255, 0, 0, 0.3)" />
           <circle r="4" fill="red" />
         </g>
       );
     }
 
-    // 何も表示しない場合は空のg要素を返す
-    return <g key={`dot-${payload.date}`} />;
+    // 通常の日は標準のドットを描画
+    return (
+      <circle
+        key={`dot-normal-${payload.date}`}
+        cx={cx}
+        cy={cy}
+        r={4}
+        fill="#fff"
+        stroke={stroke}
+        strokeWidth={2}
+      />
+    );
   };
 
   const renderChart = () => (

@@ -1,39 +1,31 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState } from 'react'
-import { createSupabaseClient } from '../../lib/supabase'
-import type { User } from '@supabase/supabase-js'
-import type { Database } from '../../lib/supabase'
+import { createClient } from '@/lib/supabase/client'
+import type { User, SupabaseClient } from '@supabase/supabase-js'
 
-interface SupabaseContextType {
-  supabase: ReturnType<typeof createSupabaseClient>
+type SupabaseContextType = {
+  supabase: SupabaseClient
   user: User | null
   loading: boolean
   isConnected: boolean
-}
+};
 
-const SupabaseContext = createContext<SupabaseContextType>({
-  supabase: null as any,
-  user: null,
-  loading: true,
-  isConnected: false
-})
+const SupabaseContext = createContext<SupabaseContextType | undefined>(undefined)
 
 export const useSupabase = () => {
   const context = useContext(SupabaseContext)
-  if (!context) {
-    throw new Error('useSupabase must be used within SupabaseProvider')
+  if (context === undefined) {
+    throw new Error('useSupabase must be used within a SupabaseProvider')
   }
   return context
 }
 
 export function SupabaseProvider({ children }: { children: React.ReactNode }) {
+  const [supabase] = useState(() => createClient())
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [isConnected, setIsConnected] = useState(false)
-  
-  // Supabaseクライアントの初期化（lib/supabase.tsの関数を使用）
-  const supabase = createSupabaseClient()
 
   useEffect(() => {
     const testConnection = async () => {
@@ -48,17 +40,17 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
   }, [supabase])
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        console.log('Auth state changed:', event, session?.user?.email)
-        setUser(session?.user ?? null)
-        setLoading(false)
-        
-        if (event === 'SIGNED_IN' && session?.user) {
-          syncLocalData(session.user.id);
-        }
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      console.log('Auth state changed:', event, session?.user?.email)
+      setUser(session?.user ?? null)
+      setLoading(false)
+
+      if (event === 'SIGNED_IN' && session?.user) {
+        syncLocalData(session.user.id);
       }
-    )
+    })
 
     return () => {
       subscription.unsubscribe()
