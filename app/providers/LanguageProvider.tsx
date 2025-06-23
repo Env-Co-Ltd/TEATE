@@ -1,7 +1,6 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect } from 'react'
-import { createClient } from '@supabase/supabase-js'
 
 // サポートする言語の定義
 export type Language = 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi' | 'ar'
@@ -1587,6 +1586,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
+    // サーバーサイドレンダリング時は実行しない
     if (typeof window === 'undefined') return
     
     // ローカルストレージから言語設定を取得
@@ -1608,7 +1608,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   // 言語設定が変更されたら保存
   useEffect(() => {
-    if (isInitialized && typeof window !== 'undefined') {
+    // サーバーサイドレンダリング時は実行しない
+    if (typeof window === 'undefined') return
+    
+    if (isInitialized) {
       localStorage.setItem('preferred_language', language)
     }
   }, [language, isInitialized])
@@ -1621,27 +1624,30 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   // テキストを翻訳する関数
   const translateText = async (text: string): Promise<string> => {
     try {
+      // サーバーサイドレンダリング時は元のテキストを返す
+      if (typeof window === 'undefined') {
+        return text
+      }
+
       // キャッシュをチェック（メモリキャッシュ）
       if (translationCache[text]?.[language]) {
         return translationCache[text][language]
       }
 
       // LocalStorageキャッシュをチェック
-      if (typeof window !== 'undefined') {
-        const cacheKey = `translation_${language}_${text}`
-        const cachedTranslation = localStorage.getItem(cacheKey)
-        if (cachedTranslation) {
-          console.log('Using cached translation for:', text)
-          // メモリキャッシュにも保存
-          setTranslationCache(prev => ({
-            ...prev,
-            [text]: {
-              ...(prev[text] || {}),
-              [language]: cachedTranslation
-            }
-          }))
-          return cachedTranslation
-        }
+      const cacheKey = `translation_${language}_${text}`
+      const cachedTranslation = localStorage.getItem(cacheKey)
+      if (cachedTranslation) {
+        console.log('Using cached translation for:', text)
+        // メモリキャッシュにも保存
+        setTranslationCache(prev => ({
+          ...prev,
+          [text]: {
+            ...(prev[text] || {}),
+            [language]: cachedTranslation
+          }
+        }))
+        return cachedTranslation
       }
 
       // 空のテキストや短すぎるテキストは翻訳しない
@@ -1685,10 +1691,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       }
 
       // LocalStorageにキャッシュを保存
-      if (typeof window !== 'undefined') {
-        const cacheKey = `translation_${language}_${text}`
-        localStorage.setItem(cacheKey, translation)
-      }
+      const cacheKey2 = `translation_${language}_${text}`
+      localStorage.setItem(cacheKey2, translation)
 
       // メモリキャッシュに保存
       setTranslationCache(prev => ({
@@ -1737,13 +1741,3 @@ export function useLanguage() {
   }
   return context
 }
-
-// Supabaseクライアントのセッションを確認
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-)
-
-// ユーザー情報を確認
-const { data: { user } } = await supabase.auth.getUser()
-console.log('Current user:', user)
