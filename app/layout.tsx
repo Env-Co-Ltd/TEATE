@@ -2,57 +2,61 @@ import type { Metadata, Viewport } from 'next'
 import { Inter, Noto_Sans_JP } from 'next/font/google'
 import './globals.css'
 import { SupabaseProvider } from './providers/SupabaseProvider'
-import { LanguageProvider, translations, Language } from './providers/LanguageProvider'
+import { LanguageProvider } from './providers/LanguageProvider'
 
 const inter = Inter({ subsets: ['latin'] })
-const notoSansJP = Noto_Sans_JP({ 
+const notoSansJP = Noto_Sans_JP({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700']
+  weight: ['300', '400', '500', '600', '700'],
 })
 
-export async function generateMetadata(): Promise<Metadata> {
-  // Use default language for metadata generation to avoid cookies error
-  const lang: Language = 'ja'
-
-  const title = translations['meta.title']?.[lang] || 'TE・A・TE'
-  const description = translations['meta.description']?.[lang] || 'A Wellness App that Gently Stays by Your Side'
-
-  return {
-    title: title,
-    description: description,
-    keywords: ['TEATE', 'TE・A・TE', 'てあて', 'AI', 'メンタルヘルス', 'セルフケア', 'うさぎ', '対話'],
-    manifest: '/manifest.json',
-    icons: {
-      icon: '/favicon.ico',
-      apple: '/icon-192x192.png',
-    },
-    openGraph: {
-      title: title,
-      description: description,
-      url: 'https://teate-app.vercel.app',
-      siteName: title,
-      images: [
-        {
-          url: 'https://teate-app.vercel.app/logo.png',
-          width: 512,
-          height: 512,
-        },
-      ],
-      locale: lang,
-      type: 'website',
-    },
-    twitter: {
-      card: 'summary',
-      title: title,
-      description: description,
-      images: ['https://teate-app.vercel.app/logo.png'],
-    },
-    appleWebApp: {
-      capable: true,
-      statusBarStyle: 'default',
-      title: 'TE・A・TE',
-    }
-  }
+export const metadata: Metadata = {
+  title: 'TE・A・TE - あなたに寄り添うAIウェルネスパートナー',
+  description:
+    'TE・A・TEは、あなたの毎日に優しく寄り添うAIウェルネス・メンタルヘルス支援アプリです。うさぎの「てあて」との対話やマインドフルネスで、心のセルフケアを始めましょう。',
+  keywords: [
+    'TEATE',
+    'TE・A・TE',
+    'てあて',
+    'AI',
+    'メンタルヘルス',
+    'セルフケア',
+    'うさぎ',
+    '対話',
+  ],
+  manifest: '/manifest.json',
+  icons: {
+    icon: '/favicon.ico',
+    apple: '/icon-192x192.png',
+  },
+  openGraph: {
+    title: 'TE・A・TE - あなたに寄り添うAIウェルネスパートナー',
+    description:
+      'あなたの毎日に優しく寄り添うAIウェルネス・メンタルヘルス支援アプリです。',
+    url: 'https://teate-app.vercel.app',
+    siteName: 'TE・A・TE',
+    images: [
+      {
+        url: 'https://teate-app.vercel.app/TEATE.png',
+        width: 512,
+        height: 512,
+      },
+    ],
+    locale: 'ja_JP',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'TE・A・TE - あなたに寄り添うAIウェルネスパートナー',
+    description:
+      'あなたの毎日に優しく寄り添うAIウェルネス・メンタルヘルス支援アプリです。',
+    images: ['https://teate-app.vercel.app/TEATE.png'],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'TE・A・TE',
+  },
 }
 
 export const viewport: Viewport = {
@@ -60,24 +64,22 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: '#a6daf4'
+  themeColor: '#a6daf4',
 }
 
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode
-}) {
+}>) {
   return (
     <html lang="ja">
-      <body 
+      <body
         className={`${inter.className} ${notoSansJP.className}`}
         suppressHydrationWarning={true}
       >
-        <SupabaseProvider>
-          <LanguageProvider>
-            {children}
-          </LanguageProvider>
+        <SupabaseProvider children={children}>
+          <LanguageProvider children={children} />
         </SupabaseProvider>
       </body>
     </html>

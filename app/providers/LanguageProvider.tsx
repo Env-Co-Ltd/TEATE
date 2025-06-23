@@ -43,7 +43,13 @@ interface LanguageContextType {
   translateText: (text: string) => Promise<string>
 }
 
-const LanguageContext = createContext<LanguageContextType | undefined>(undefined)
+const LanguageContext = createContext<LanguageContextType>({
+  language: DEFAULT_LANGUAGE,
+  setLanguage: () => {},
+  t: (key: string) => key,
+  getSupportedLanguages: () => [],
+  translateText: async (text: string) => text
+})
 
 // 翻訳キャッシュの型定義
 interface TranslationCache {
@@ -1780,8 +1786,5 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
 export function useLanguage() {
   const context = useContext(LanguageContext)
-  if (context === undefined) {
-    throw new Error('useLanguage must be used within a LanguageProvider')
-  }
   return context
 }

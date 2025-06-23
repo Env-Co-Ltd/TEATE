@@ -14,7 +14,7 @@ export default function OnboardingPage() {
   const router = useRouter()
   const { language, setLanguage, t, getSupportedLanguages, translateText } = useLanguage()
   const { user, loading } = useSupabase()
-  
+
   const [step, setStep] = useState<OnboardingStep>('language')
   const [isClient, setIsClient] = useState(false)
   const [isInitialized, setIsInitialized] = useState(false)
@@ -26,7 +26,7 @@ export default function OnboardingPage() {
   const [isMuted, setIsMuted] = useState(false)
   const [videoLoading, setVideoLoading] = useState(true)
   const [videoError, setVideoError] = useState(false)
-  const [translatedTexts, setTranslatedTexts] = useState<{[key: string]: string}>({
+  const [translatedTexts, setTranslatedTexts] = useState<{ [key: string]: string }>({
     'choose_language': 'Choose your language / 言語を選択してください',
     'lets_get_started': "Let's get started with your journey!",
     'supporting_mental_wellness': 'Supporting your mental wellness journey',
@@ -70,9 +70,9 @@ export default function OnboardingPage() {
   useEffect(() => {
     const initializeTranslations = async () => {
       if (!isClient || !language || translationsInitialized) return
-      
+
       console.log('Initializing translations for language:', language)
-      
+
       const textsToTranslate: { [key: string]: string } = {
         'choose_language': 'Choose your language / 言語を選択してください',
         'lets_get_started': "Let's get started with your journey!",
@@ -87,7 +87,7 @@ export default function OnboardingPage() {
         'video_not_supported_ja': 'ビデオを再生できません',
         'welcome_message': 'Welcome to your mental wellness journey!',
         'welcome_message_ja': '心をサポートする旅へようこそ！',
-        'welcome_sub_message':'I hope that you will find this journey helpful.',
+        'welcome_sub_message': 'I hope that you will find this journey helpful.',
         'welcome_sub_message_ja': 'この旅があなたの心をサポートすることを願っています。',
         'rabbit_intro': 'Meet your friend who will guide you through this journey.',
         'rabbit_intro_ja': 'この旅を導くあなたの友達に会いましょう。',
@@ -111,9 +111,9 @@ export default function OnboardingPage() {
         'redirecting_ja': 'ダッシュボードにリダイレクトしています...'
       }
 
-      const translations: {[key: string]: string} = {}
+      const translations: { [key: string]: string } = {}
       const allKeys = new Set(Object.keys(textsToTranslate));
-      
+
       if (language === 'ja') {
         for (const [key, text] of Object.entries(textsToTranslate)) {
           if (key.endsWith('_ja')) {
@@ -139,7 +139,7 @@ export default function OnboardingPage() {
         setTranslatedTexts(prev => ({ ...prev, ...translations }))
       } else {
         setIsTranslating(true)
-        
+
         try {
           for (const [key, text] of Object.entries(textsToTranslate)) {
             if (!key.endsWith('_ja')) {
@@ -156,14 +156,14 @@ export default function OnboardingPage() {
         } finally {
           setIsTranslating(false)
         }
-        
+
         console.log('Final translations:', translations)
         setTranslatedTexts(prev => ({ ...prev, ...translations }))
       }
-      
+
       console.log('Translation initialization completed for language:', language)
       console.log('Updated translations:', translations)
-      
+
       setTranslationsInitialized(true)
     }
 
@@ -180,13 +180,13 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     if (!isClient) return
-    
+
     if (!isInitialized) {
       setIsInitialized(true)
 
       const hasCompletedOnboarding = localStorage.getItem('onboarding_completed')
       const hasCompletedNames = localStorage.getItem('rabbitName') && localStorage.getItem('userName')
-      
+
       if (hasCompletedOnboarding && hasCompletedNames) {
         router.push('/')
         return
@@ -222,14 +222,14 @@ export default function OnboardingPage() {
 
   const handleAuthSelect = async (method: 'google' | 'guest') => {
     setAuthMethod(method)
-    
+
     if (method === 'guest') {
       localStorage.setItem('auth_method', 'guest')
       localStorage.setItem('user_id', `guest_${Date.now()}`)
-      
+
       const hasCompletedNames = localStorage.getItem('rabbitName') && localStorage.getItem('userName')
       console.log('hasCompletedNames:', hasCompletedNames)
-      
+
       if (hasCompletedNames) {
         console.log('Names completed, going to animation step')
         setStep('animation')
@@ -288,7 +288,7 @@ export default function OnboardingPage() {
       localStorage.setItem('has_seen_intro_video', 'true')
       localStorage.setItem('onboarding_completed', 'true')
       setStep('complete')
-      
+
       setTimeout(() => {
         router.push('/')
       }, 2000)
@@ -312,7 +312,7 @@ export default function OnboardingPage() {
         backgroundRepeat: 'no-repeat',
         backgroundColor: 'transparent'
       }}>
-        <div className="glass-effect max-w-md w-full flex flex-col items-center" style={{ 
+        <div className="glass-effect max-w-md w-full flex flex-col items-center" style={{
           background: 'rgba(255, 255, 255, 0.8)',
           backdropFilter: 'blur(10px)',
           WebkitBackdropFilter: 'blur(10px)',
@@ -321,8 +321,8 @@ export default function OnboardingPage() {
           borderRadius: '24px'
         }}>
           <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-            <Globe className="w-12 h-12 text-[#3a4664] mx-auto mb-4" />
-            <p style={{ 
+            <Globe size={48} />
+            <p style={{
               fontSize: '14px',
               color: '#3a4664',
               opacity: 0.8,
@@ -358,7 +358,7 @@ export default function OnboardingPage() {
         textAlign: 'center',
         padding: '1rem'
       }}>
-        <div className="glass-effect max-w-md w-full flex flex-col items-center" style={{ 
+        <div className="glass-effect max-w-md w-full flex flex-col items-center" style={{
           background: 'rgba(255, 255, 255, 0.8)',
           backdropFilter: 'blur(10px)',
           WebkitBackdropFilter: 'blur(10px)',
@@ -367,8 +367,8 @@ export default function OnboardingPage() {
           borderRadius: '24px'
         }}>
           <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-            <Globe className="w-12 h-12 text-[#3a4664] mx-auto mb-4" />
-            <p style={{ 
+            <Globe size={48} />
+            <p style={{
               fontSize: '14px',
               color: '#3a4664',
               opacity: 0.8,
@@ -403,7 +403,7 @@ export default function OnboardingPage() {
                 <span style={{ fontWeight: language === lang ? '600' : '400' }}>
                   {languageLabels[lang].nativeLabel}
                 </span>
-                <span style={{ 
+                <span style={{
                   fontSize: '14px',
                   opacity: 0.6,
                   fontWeight: language === lang ? '500' : '400'
@@ -422,11 +422,11 @@ export default function OnboardingPage() {
     console.log('Rendering auth step with language:', language)
     console.log('Translated texts:', translatedTexts)
     console.log('Is translating:', isTranslating)
-    
+
     return (
       <div className="min-h-screen flex items-center justify-center bg-transparent">
         <div className="w-full flex justify-center items-center">
-          <div className="glass-effect max-w-md w-full flex flex-col items-center" style={{ 
+          <div className="glass-effect max-w-md w-full flex flex-col items-center" style={{
             background: 'rgba(255, 255, 255, 0.8)',
             backdropFilter: 'blur(10px)',
             WebkitBackdropFilter: 'blur(10px)',
@@ -435,7 +435,7 @@ export default function OnboardingPage() {
             borderRadius: '24px'
           }}>
             <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-              <h1 style={{ 
+              <h1 style={{
                 fontSize: '24px',
                 fontWeight: '700',
                 color: '#3a4664',
@@ -459,7 +459,7 @@ export default function OnboardingPage() {
                   translatedTexts['lets_get_started'] || "Let's get started with your journey!"
                 )}
               </h1>
-              <p style={{ 
+              <p style={{
                 fontSize: '14px',
                 color: '#3a4664',
                 opacity: 0.8,
@@ -473,8 +473,8 @@ export default function OnboardingPage() {
             </div>
 
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <GoogleAuthButton 
-                mode="signin" 
+              <GoogleAuthButton
+                mode="signin"
                 redirectTo="/"
                 className="w-full"
               />
@@ -514,7 +514,7 @@ export default function OnboardingPage() {
               </button>
             </div>
 
-            <p style={{ 
+            <p style={{
               fontSize: '12px',
               color: '#3a4664',
               opacity: 0.5,
@@ -525,7 +525,7 @@ export default function OnboardingPage() {
             </p>
           </div>
         </div>
-        
+
         <style jsx>{`
           @keyframes spin {
             0% { transform: rotate(0deg); }
@@ -541,7 +541,7 @@ export default function OnboardingPage() {
     return (
       <div
         className="min-h-screen flex items-center justify-center"
-        style={{ 
+        style={{
           position: 'relative',
           backgroundImage: "url('/opening.png')",
           backgroundSize: 'cover',
@@ -563,7 +563,7 @@ export default function OnboardingPage() {
               Loading video...
             </div>
           )}
-          
+
           {videoError && (
             <div style={{
               position: 'absolute',
@@ -599,7 +599,7 @@ export default function OnboardingPage() {
               </button>
             </div>
           )}
-          
+
           <video
             autoPlay
             muted={isMuted}
@@ -677,7 +677,7 @@ export default function OnboardingPage() {
   const renderAnimationStep = () => (
     <div className="w-full flex justify-center items-center px-4">
       <div className="w-full max-w-[400px]">
-        <div className="glass-effect" style={{ 
+        <div className="glass-effect" style={{
           background: 'rgba(255, 255, 255, 0.85)',
           backdropFilter: 'blur(10px)',
           WebkitBackdropFilter: 'blur(10px)',
@@ -695,11 +695,11 @@ export default function OnboardingPage() {
             <div className="w-32 h-32 mx-auto relative">
               <motion.div
                 className="absolute inset-0 bg-gradient-to-br from-primary/30 to-secondary/30 rounded-full"
-                animate={{ 
+                animate={{
                   scale: [1, 1.2, 1],
                   opacity: [0.5, 0.8, 0.5]
                 }}
-                transition={{ 
+                transition={{
                   duration: 2,
                   repeat: Infinity,
                   ease: "easeInOut"
@@ -768,11 +768,11 @@ export default function OnboardingPage() {
                 <motion.div
                   key={i}
                   className="w-2 h-2 bg-primary rounded-full"
-                  animate={{ 
+                  animate={{
                     opacity: [0.3, 1, 0.3],
                     scale: [1, 1.2, 1]
                   }}
-                  transition={{ 
+                  transition={{
                     duration: 1.5,
                     repeat: Infinity,
                     delay: i * 0.3
@@ -803,7 +803,7 @@ export default function OnboardingPage() {
   const renderRabbitNameStep = () => (
     <div className="w-full flex justify-center items-center px-4">
       <div className="w-full max-w-[400px]">
-        <div className="glass-effect" style={{ 
+        <div className="glass-effect" style={{
           background: 'rgba(255, 255, 255, 0.85)',
           backdropFilter: 'blur(10px)',
           WebkitBackdropFilter: 'blur(10px)',
@@ -821,7 +821,7 @@ export default function OnboardingPage() {
           }}>
             {translatedTexts['enter_rabbit_name'] || 'What would you like to name this friend?'}
           </h1>
-          
+
           <p style={{
             fontSize: '14px',
             color: '#3a4664',
@@ -884,7 +884,7 @@ export default function OnboardingPage() {
                 background: '#3a4664',
                 borderRadius: '50%'
               }}>
-                <ArrowRight size={18} color="white" />
+                <ArrowRight size={18} />
               </div>
             </button>
           </div>
@@ -905,7 +905,7 @@ export default function OnboardingPage() {
   const renderUserNameStep = () => (
     <div className="w-full flex justify-center items-center px-4">
       <div className="w-full max-w-[400px]">
-        <div className="glass-effect" style={{ 
+        <div className="glass-effect" style={{
           background: 'rgba(255, 255, 255, 0.85)',
           backdropFilter: 'blur(10px)',
           WebkitBackdropFilter: 'blur(10px)',
@@ -923,7 +923,7 @@ export default function OnboardingPage() {
           }}>
             {translatedTexts['enter_your_name'] || 'What should we call you?'}
           </h1>
-          
+
           <p style={{
             fontSize: '14px',
             color: '#3a4664',
@@ -986,7 +986,7 @@ export default function OnboardingPage() {
                 background: '#3a4664',
                 borderRadius: '50%'
               }}>
-                <ArrowRight size={18} color="white" />
+                <ArrowRight size={18} />
               </div>
             </button>
           </div>
@@ -1007,7 +1007,7 @@ export default function OnboardingPage() {
   const renderCompleteStep = () => (
     <div className="w-full flex justify-center items-center px-4">
       <div className="w-full max-w-[400px]">
-        <div className="glass-effect" style={{ 
+        <div className="glass-effect" style={{
           background: 'rgba(255, 255, 255, 0.85)',
           backdropFilter: 'blur(10px)',
           WebkitBackdropFilter: 'blur(10px)',
@@ -1016,11 +1016,11 @@ export default function OnboardingPage() {
           textAlign: 'center'
         }}>
           <motion.div
-            animate={{ 
+            animate={{
               rotate: [0, 5, -5, 0],
               scale: [1, 1.1, 1]
             }}
-            transition={{ 
+            transition={{
               duration: 2,
               repeat: Infinity,
               ease: "easeInOut"
@@ -1098,7 +1098,7 @@ export default function OnboardingPage() {
             transition={{ duration: 2, repeat: Infinity }}
             className="flex justify-center mt-6"
           >
-            <Sparkles className="w-8 h-8 text-yellow-400" />
+            <Sparkles size={32} />
           </motion.div>
         </div>
       </div>
@@ -1135,13 +1135,13 @@ export default function OnboardingPage() {
               {renderLanguageStep()}
             </div>
           )}
-          
+
           {step === 'auth' && (
             <div className="min-h-screen flex items-center justify-center">
               {renderAuthStep()}
             </div>
           )}
-          
+
           {step === 'video-animation' && (
             <div className="w-full h-full">
               {renderVideoAnimationStep()}
@@ -1153,19 +1153,19 @@ export default function OnboardingPage() {
               {renderAnimationStep()}
             </div>
           )}
-          
+
           {step === 'rabbit-name' && (
             <div className="min-h-screen flex items-center justify-center">
               {renderRabbitNameStep()}
             </div>
           )}
-          
+
           {step === 'user-name' && (
             <div className="min-h-screen flex items-center justify-center">
               {renderUserNameStep()}
             </div>
           )}
-          
+
           {step === 'complete' && (
             <div className="min-h-screen flex items-center justify-center">
               {renderCompleteStep()}
