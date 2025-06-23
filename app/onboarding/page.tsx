@@ -112,6 +112,7 @@ export default function OnboardingPage() {
       }
 
       const translations: {[key: string]: string} = {}
+      const allKeys = new Set(Object.keys(textsToTranslate));
       
       if (language === 'ja') {
         for (const [key, text] of Object.entries(textsToTranslate)) {
@@ -121,7 +122,7 @@ export default function OnboardingPage() {
             console.log(`Japanese text for ${cleanKey}:`, text)
           } else {
             const jaKey = `${key}_ja`;
-            if (!(jaKey in textsToTranslate)) {
+            if (!allKeys.has(jaKey)) {
               translations[key] = text
               console.log(`English text for ${key} (no Japanese version):`, text)
             }
