@@ -190,6 +190,46 @@ export default function SettingsPage() {
     }
   }, [settings.bedtime, settings.notifications])
 
+  // 通知権限の状態を定期的に再確認
+  useEffect(() => {
+    const checkNotificationPermission = () => {
+      if ('Notification' in window) {
+        const currentPermission = Notification.permission;
+        const savedNotifications = localStorage.getItem('notifications') !== 'false';
+        
+        // 権限がgrantedなのに設定がオフになっている場合、設定をオンに更新
+        if (currentPermission === 'granted' && !savedNotifications) {
+          saveSettings('notifications', true);
+          scheduleBedtimeNotification();
+        }
+        // 権限がdeniedなのに設定がオンになっている場合、設定をオフに更新
+        else if (currentPermission === 'denied' && savedNotifications) {
+          saveSettings('notifications', false);
+        }
+      }
+    };
+
+    // 初回チェック
+    checkNotificationPermission();
+    
+    // 定期的に権限状態を再確認（モバイルでの設定変更に対応）
+    const interval = setInterval(checkNotificationPermission, 30000); // 30秒ごとに確認
+    
+    // ページの可視性変更時にも権限を再確認
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        checkNotificationPermission();
+      }
+    };
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
   const handleInstallPWA = async () => {
     if (deferredPrompt) {
       deferredPrompt.prompt()
@@ -229,12 +269,46 @@ export default function SettingsPage() {
 
   const requestNotificationPermission = async () => {
     if ('Notification' in window) {
-      const permission = await Notification.requestPermission()
+      const currentPermission = Notification.permission;
+      
+      if (currentPermission === 'denied') {
+        // モバイルでの詳細な案内
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+        if (isMobile) {
+          alert(
+            '通知がブロックされています。\n\n' +
+            '【設定方法】\n' +
+            '1. ブラウザの設定を開く\n' +
+            '2. 「サイトの設定」または「プライバシーとセキュリティ」を選択\n' +
+            '3. 「通知」を選択\n' +
+            '4. このサイトの通知を「許可」に変更\n\n' +
+            '設定後、再度通知をオンにしてください。'
+          );
+        } else {
+          alert('通知がブロックされています。ブラウザの設定から通知を許可してください。');
+        }
+        
+        // 権限状態を再確認
+        setTimeout(() => {
+          const newPermission = Notification.permission;
+          if (newPermission === 'granted') {
+            saveSettings('notifications', true);
+            scheduleBedtimeNotification();
+          } else {
+            saveSettings('notifications', false);
+          }
+        }, 2000);
+        
+        return;
+      }
+      
+      const permission = await Notification.requestPermission();
       if (permission === 'granted') {
-        saveSettings('notifications', true)
-        scheduleBedtimeNotification()
+        saveSettings('notifications', true);
+        scheduleBedtimeNotification();
       } else {
-        saveSettings('notifications', false)
+        saveSettings('notifications', false);
       }
     }
   }
@@ -382,9 +456,25 @@ export default function SettingsPage() {
           value: settings.notifications,
           onChange: (value: boolean) => {
             if (value) {
-              requestNotificationPermission()
+              // 通知をオンにする場合
+              if ('Notification' in window) {
+                const currentPermission = Notification.permission;
+                
+                if (currentPermission === 'granted') {
+                  // 既に許可されている場合は設定を更新
+                  saveSettings('notifications', true);
+                  scheduleBedtimeNotification();
+                } else if (currentPermission === 'default') {
+                  // 未設定の場合は権限を要求
+                  requestNotificationPermission();
+                } else if (currentPermission === 'denied') {
+                  // 拒否されている場合は案内を表示
+                  requestNotificationPermission();
+                }
+              }
             } else {
-              saveSettings('notifications', false)
+              // 通知をオフにする場合
+              saveSettings('notifications', false);
             }
           }
         },

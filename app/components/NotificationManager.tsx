@@ -21,16 +21,40 @@ export function NotificationManager() {
 
   // 通知権限を確認・要求
   useEffect(() => {
-    if ('Notification' in window) {
-      setPermission(Notification.permission)
-      
-      if (Notification.permission === 'default') {
-        Notification.requestPermission().then(permission => {
-          setPermission(permission)
-        })
+    const checkPermission = () => {
+      if ('Notification' in window) {
+        const currentPermission = Notification.permission;
+        setPermission(currentPermission);
+        
+        // 権限がdefaultの場合のみ自動で要求
+        if (currentPermission === 'default') {
+          Notification.requestPermission().then(permission => {
+            setPermission(permission);
+          });
+        }
       }
-    }
-  }, [])
+    };
+
+    // 初回チェック
+    checkPermission();
+    
+    // 定期的に権限状態を再確認（モバイルでの設定変更に対応）
+    const interval = setInterval(checkPermission, 30000); // 30秒ごとに確認
+    
+    // ページの可視性変更時にも権限を再確認
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        checkPermission();
+      }
+    };
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
 
   // 通知を送信する関数
   const sendNotification = (title: string, message: string) => {
@@ -172,15 +196,44 @@ export function NotificationManager() {
         <button
           onClick={() => {
             if ('Notification' in window) {
-              if (Notification.permission === 'denied') {
-                alert('通知がブロックされています。ブラウザの設定から通知を許可してください。');
-              } else if (Notification.permission === 'default') {
+              const currentPermission = Notification.permission;
+              
+              if (currentPermission === 'denied') {
+                // モバイルでの詳細な案内
+                const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+                
+                if (isMobile) {
+                  alert(
+                    '通知がブロックされています。\n\n' +
+                    '【設定方法】\n' +
+                    '1. ブラウザの設定を開く\n' +
+                    '2. 「サイトの設定」または「プライバシーとセキュリティ」を選択\n' +
+                    '3. 「通知」を選択\n' +
+                    '4. このサイトの通知を「許可」に変更\n\n' +
+                    '設定後、このボタンを再度タップしてください。'
+                  );
+                } else {
+                  alert('通知がブロックされています。ブラウザの設定から通知を許可してください。');
+                }
+                
+                // 権限状態を再確認
+                setTimeout(() => {
+                  setPermission(Notification.permission);
+                }, 1000);
+              } else if (currentPermission === 'default') {
                 Notification.requestPermission().then(permission => {
                   setPermission(permission);
+                  if (permission === 'granted') {
+                    alert('通知が許可されました！');
+                  }
                 });
+              } else if (currentPermission === 'granted') {
+                // 通知が許可されている場合は通知パネルを表示
+                setShowNotifications(!showNotifications);
               }
+            } else {
+              setShowNotifications(!showNotifications);
             }
-            setShowNotifications(!showNotifications);
           }}
           className={`p-2 rounded-full shadow-lg hover:bg-gray-50 transition-colors relative ${
             unreadCount > 0 ? 'bg-pink-500 text-white' : 'bg-primary text-white'

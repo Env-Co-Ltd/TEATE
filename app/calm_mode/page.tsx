@@ -51,6 +51,13 @@ export default function CalmModePage() {
   const [isAudioInitialized, setIsAudioInitialized] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
 
+  // 音声プール（モバイル対応）
+  const audioPool = useRef<HTMLAudioElement[]>([]);
+  const switchAudioPool = useRef<HTMLAudioElement[]>([]);
+  const poolIndex = useRef(0);
+  const switchPoolIndex = useRef(0);
+  const lastPlayTime = useRef(0);
+
   // カウント音の音量を設定
   const getCountVolume = () => {
     switch (countSoundLevel) {
@@ -78,30 +85,48 @@ export default function CalmModePage() {
     setCountSoundLevel((prev) => (prev + 1) % 4);
   }
 
-  // 音声を安全に再生する関数
+  // 音声を安全に再生する関数（モバイル対応版）
   const playSoundSafely = async (audioRef: React.MutableRefObject<HTMLAudioElement | null>, soundType: 'beep' | 'switch') => {
     if (getCountVolume() === 0) return;
     
+    // 連続再生を防ぐ（最小間隔: 50ms）
+    const now = Date.now();
+    if (now - lastPlayTime.current < 50) return;
+    lastPlayTime.current = now;
+    
     try {
-      // 毎回新しいAudioインスタンスを作成
-      const audio = new Audio(soundType === 'beep' ? '/beep-313342.mp3' : '/beep-329314.mp3');
+      // 音声プールから音声を取得
+      const pool = soundType === 'beep' ? audioPool.current : switchAudioPool.current;
+      const index = soundType === 'beep' ? poolIndex.current : switchPoolIndex.current;
+      const audio = pool[index];
+      
+      if (!audio) return;
+      
+      // 次の音声に移動
+      if (soundType === 'beep') {
+        poolIndex.current = (poolIndex.current + 1) % pool.length;
+      } else {
+        switchPoolIndex.current = (switchPoolIndex.current + 1) % pool.length;
+      }
+      
+      // 音量を設定
       audio.volume = getCountVolume();
       
-      // 音声の準備状態を確認
-      if (audio.readyState >= 2) { // HAVE_CURRENT_DATA以上
-        await audio.play();
-      } else {
-        // 音声が準備できていない場合は少し待ってから再生
-        await new Promise((resolve, reject) => {
-          const checkReady = () => {
-            if (audio.readyState >= 2) {
-              audio.play().then(resolve).catch(resolve);
-            } else {
-              setTimeout(checkReady, 10);
-            }
-          };
-          checkReady();
-        });
+      // 音声を最初から再生
+      audio.currentTime = 0;
+      
+      // モバイル対応：ユーザーインタラクションが必要な場合の処理
+      if (audio.paused) {
+        try {
+          await audio.play();
+        } catch (error) {
+          // モバイルでの自動再生制限を回避
+          if (error instanceof Error && error.name === 'NotAllowedError') {
+            // ユーザーインタラクションが必要な場合は音を鳴らさない
+            return;
+          }
+          throw error;
+        }
       }
     } catch (error) {
       // AbortErrorは無視（音声の競合による中断）
@@ -112,7 +137,7 @@ export default function CalmModePage() {
     }
   };
 
-  // 音声ファイルを初期化する関数
+  // 音声ファイルを初期化する関数（モバイル対応版）
   const initializeAudio = async () => {
     try {
       // 既存の音声をクリーンアップ
@@ -129,47 +154,84 @@ export default function CalmModePage() {
         bgmRef.current = null;
       }
 
-      // 新しい音声要素を作成
-      audioBeepRef.current = new Audio('/beep-313342.mp3');
-      audioSwitchRef.current = new Audio('/beep-329314.mp3');
-      bgmRef.current = new Audio(`/${selectedBgm}.mp3`);
-      
-      // 音声のプリロード設定
-      if (audioBeepRef.current) {
-        audioBeepRef.current.preload = 'auto';
-        audioBeepRef.current.volume = getCountVolume();
+      // 音声プールをクリア
+      audioPool.current.forEach(audio => {
+        audio.pause();
+        audio.src = '';
+      });
+      audioPool.current = [];
+      poolIndex.current = 0;
+
+      switchAudioPool.current.forEach(audio => {
+        audio.pause();
+        audio.src = '';
+      });
+      switchAudioPool.current = [];
+      switchPoolIndex.current = 0;
+
+      // 音声プールを作成（ビープ音用に複数のインスタンス）
+      const poolSize = 5; // モバイルでは複数の音声インスタンスを用意
+      for (let i = 0; i < poolSize; i++) {
+        const audio = new Audio('/beep-313342.mp3');
+        audio.preload = 'auto';
+        audio.volume = getCountVolume();
+        audioPool.current.push(audio);
       }
-      if (audioSwitchRef.current) {
-        audioSwitchRef.current.preload = 'auto';
-        audioSwitchRef.current.volume = getCountVolume();
+
+      // 切り替え音用の音声プールを作成
+      const switchPoolSize = 3; // 切り替え音は少なめで十分
+      for (let i = 0; i < switchPoolSize; i++) {
+        const audio = new Audio('/beep-329314.mp3');
+        audio.preload = 'auto';
+        audio.volume = getCountVolume();
+        switchAudioPool.current.push(audio);
       }
-      
+
       // BGMの設定
-      if (bgmRef.current) {
-        bgmRef.current.loop = true;
-        bgmRef.current.volume = bgmVolume;
-        bgmRef.current.preload = 'auto';
-      }
+      bgmRef.current = new Audio(`/${selectedBgm}.mp3`);
+      bgmRef.current.loop = true;
+      bgmRef.current.volume = bgmVolume;
+      bgmRef.current.preload = 'auto';
       
-      // 音声の読み込みを待つ
-      await Promise.all([
-        new Promise((resolve, reject) => {
-          if (audioBeepRef.current) {
-            audioBeepRef.current.addEventListener('canplaythrough', resolve);
-            audioBeepRef.current.addEventListener('error', reject);
-            // 読み込みを開始
-            audioBeepRef.current.load();
-          }
-        }),
-        new Promise((resolve, reject) => {
-          if (audioSwitchRef.current) {
-            audioSwitchRef.current.addEventListener('canplaythrough', resolve);
-            audioSwitchRef.current.addEventListener('error', reject);
-            // 読み込みを開始
-            audioSwitchRef.current.load();
-          }
-        })
-      ]);
+      // 音声の読み込みを待つ（タイムアウト付き）
+      const loadPromises = [
+        ...audioPool.current.map(audio => 
+          new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => {
+              reject(new Error('Audio load timeout'));
+            }, 5000); // 5秒タイムアウト
+            
+            audio.addEventListener('canplaythrough', () => {
+              clearTimeout(timeout);
+              resolve(true);
+            });
+            audio.addEventListener('error', (e) => {
+              clearTimeout(timeout);
+              reject(e);
+            });
+            audio.load();
+          })
+        ),
+        ...switchAudioPool.current.map(audio => 
+          new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => {
+              reject(new Error('Switch audio load timeout'));
+            }, 5000);
+            
+            audio.addEventListener('canplaythrough', () => {
+              clearTimeout(timeout);
+              resolve(true);
+            });
+            audio.addEventListener('error', (e) => {
+              clearTimeout(timeout);
+              reject(e);
+            });
+            audio.load();
+          })
+        )
+      ];
+      
+      await Promise.all(loadPromises);
       
       setIsAudioInitialized(true);
       setAudioError(null);
@@ -189,14 +251,20 @@ export default function CalmModePage() {
       if (totalTimeIntervalRef.current) clearInterval(totalTimeIntervalRef.current);
       if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
       
-      if (audioBeepRef.current) {
-        audioBeepRef.current.pause();
-        audioBeepRef.current = null;
-      }
-      if (audioSwitchRef.current) {
-        audioSwitchRef.current.pause();
-        audioSwitchRef.current = null;
-      }
+      // 音声プールをクリーンアップ
+      audioPool.current.forEach(audio => {
+        audio.pause();
+        audio.src = '';
+      });
+      audioPool.current = [];
+      
+      // 切り替え音プールをクリーンアップ
+      switchAudioPool.current.forEach(audio => {
+        audio.pause();
+        audio.src = '';
+      });
+      switchAudioPool.current = [];
+      
       if (bgmRef.current) {
         bgmRef.current.pause();
         bgmRef.current = null;
@@ -206,12 +274,15 @@ export default function CalmModePage() {
 
   // カウント音レベルが変更された時の処理
   useEffect(() => {
-    if (audioBeepRef.current) {
-      audioBeepRef.current.volume = getCountVolume();
-    }
-    if (audioSwitchRef.current) {
-      audioSwitchRef.current.volume = getCountVolume();
-    }
+    // 音声プールの音量を更新
+    audioPool.current.forEach(audio => {
+      audio.volume = getCountVolume();
+    });
+    
+    // 切り替え音プールの音量を更新
+    switchAudioPool.current.forEach(audio => {
+      audio.volume = getCountVolume();
+    });
   }, [countSoundLevel]);
 
   // BGM選択が変更された時の処理
@@ -271,7 +342,7 @@ export default function CalmModePage() {
     
     // フェーズ開始時に音を再生（pauseフェーズでは音を鳴らさない）
     if (getCountVolume() > 0 && newPhase !== 'pause' && isAudioInitialized) {
-      playSoundSafely(audioBeepRef, 'beep');
+      playSoundSafely(null, 'beep');
     }
 
     cycleIntervalRef.current = setInterval(() => {
@@ -280,7 +351,7 @@ export default function CalmModePage() {
         if (countdown >= 1) {
             // カウントダウン中は通常のビープ音（pauseフェーズでは音を鳴らさない）
             if (getCountVolume() > 0 && PHASE_SEQUENCE[phaseIndex] !== 'pause' && isAudioInitialized) {
-              playSoundSafely(audioBeepRef, 'beep');
+              playSoundSafely(null, 'beep');
             }
         } else {
             // フェーズ終了時
@@ -296,7 +367,7 @@ export default function CalmModePage() {
             
             // フェーズ切り替え時に切り替え音を再生（pauseフェーズでは音を鳴らさない）
             if (getCountVolume() > 0 && newPhase !== 'pause' && isAudioInitialized) {
-              playSoundSafely(audioSwitchRef, 'switch');
+              playSoundSafely(null, 'switch');
             }
         }
     }, 1000);
