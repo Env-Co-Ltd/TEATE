@@ -83,7 +83,8 @@ export default function LogPage() {
         if (localData) {
           localPanicLogs = JSON.parse(localData);
           if (fromDate) {
-            localPanicLogs = localPanicLogs.filter(log => new Date(log.created_at) >= new Date(fromDate));
+            const finalFromDate = fromDate;
+            localPanicLogs = localPanicLogs.filter(log => new Date(log.created_at) >= new Date(finalFromDate));
           }
         }
       } catch (error) {
@@ -361,6 +362,22 @@ export default function LogPage() {
     return weatherTypes[index]
   }
 
+  const CustomDot = (props: any) => {
+    const { cx, cy, payload } = props;
+    
+    if (payload.hasPanicAttack) {
+      return (
+        <g transform={`translate(${cx},${cy})`}>
+          <circle r="8" fill="rgba(255, 0, 0, 0.3)" />
+          <circle r="4" fill="red" />
+        </g>
+      );
+    }
+
+    // 何も表示しない場合は空のg要素を返す
+    return <g />;
+  };
+
   const renderChart = () => (
     <div className="space-y-6">
       {/* Stats Cards */}
@@ -467,33 +484,7 @@ export default function LogPage() {
               dataKey="mood" 
               stroke="#a6daf4" 
               strokeWidth={3}
-              dot={(props) => {
-                const { cx, cy, payload } = props;
-                if (!payload.mood) return null;
-                return (
-                  <g key={payload.date}>
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={6}
-                      fill={getMoodColor(payload.mood)}
-                      stroke="white"
-                      strokeWidth={2}
-                      style={{ cursor: 'pointer' }}
-                      onClick={() => {
-                        if (payload.time) {
-                          const sourceText = payload.source === 'training' ? 
-                            `\n🧘 トレーニング${payload.trainingCount && payload.trainingCount > 1 ? ` (${payload.trainingCount}回目)` : ''}` : '';
-                          alert(`${formatDate(payload.date)} ${payload.time}\n気分: ${payload.moodText} (${payload.mood}/5)${sourceText}`)
-                        }
-                      }}
-                    />
-                    {payload.time && (
-                      <title>{`${formatDate(payload.date)} ${payload.time} - ${payload.moodText} (${payload.mood}/5)${payload.source === 'training' ? ` 🧘 トレーニング${payload.trainingCount && payload.trainingCount > 1 ? ` (${payload.trainingCount}回目)` : ''}` : ''}`}</title>
-                    )}
-                  </g>
-                );
-              }}
+              dot={CustomDot}
               connectNulls
             />
           </LineChart>
