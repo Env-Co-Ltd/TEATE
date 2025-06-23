@@ -337,14 +337,18 @@ export default function SettingsPage() {
             onClick={() => router.back()}
             className="p-2 rounded-full hover:bg-gray-100 transition-colors mr-3"
           >
-            <ArrowLeft className="w-5 h-5 text-text" />
+            <div className="w-5 h-5 text-text">
+              <ArrowLeft size={undefined} />
+            </div>
           </button>
           <h1 className="text-xl sm:text-2xl font-light text-text">{t('settings.title')}</h1>
         </div>
 
         {/* Settings Sections */}
         <div className="space-y-4 sm:space-y-6">
-          {settingSections.map((section, sectionIndex) => (
+          {settingSections.map((section, sectionIndex) => {
+            const IconComponent = section.icon as any;
+            return (
             <motion.div
               key={section.title}
               initial={{ opacity: 0, y: 20 }}
@@ -353,7 +357,9 @@ export default function SettingsPage() {
               className="glass-effect rounded-xl sm:rounded-2xl p-4 sm:p-6"
             >
               <div className="flex items-center space-x-3 mb-3 sm:mb-4">
-                <section.icon className="w-4 sm:w-5 h-4 sm:h-5 text-primary" />
+                <div className="w-4 sm:w-5 h-4 sm:h-5 text-primary">
+                  <IconComponent size={undefined} />
+                </div>
                 <h2 className="text-base sm:text-lg font-medium text-text">{section.title}</h2>
               </div>
               
@@ -377,7 +383,8 @@ export default function SettingsPage() {
                 ))}
               </div>
             </motion.div>
-          ))}
+            )
+          })}
 
           {/* Reset Section */}
           <motion.div
@@ -387,7 +394,9 @@ export default function SettingsPage() {
             className="glass-effect rounded-xl sm:rounded-2xl p-4 sm:p-6"
           >
             <div className="flex items-center space-x-3 mb-3 sm:mb-4">
-              <LogOut className="w-4 sm:w-5 h-4 sm:h-5 text-red-500" />
+              <div className="w-4 sm:w-5 h-4 sm:h-5 text-red-500">
+                <LogOut size={undefined} />
+              </div>
               <h2 className="text-base sm:text-lg font-medium text-text">{t('settings.reset_app')}</h2>
             </div>
             

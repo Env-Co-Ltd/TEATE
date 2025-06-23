@@ -66,60 +66,105 @@ export default function TrainingPage() {
     const userId = localStorage.getItem('userId') || 'anonymous'
     const today = new Date().toISOString().split('T')[0]
     const now = new Date().toISOString()
+    const currentTime = new Date().toLocaleTimeString('ja-JP', { 
+      hour: '2-digit', 
+      minute: '2-digit' 
+    })
 
-    console.log('Training completion - userId:', userId)
-    console.log('Training completion - today:', today)
-    console.log('Training completion - finalMood:', finalMood)
-    console.log('Training completion - gratitudeText:', gratitudeText)
-    console.log('Training completion - reflectionAnswers:', reflectionAnswers)
+    console.log('Training completion started:', { userId, today, currentTime, finalMood, gratitudeText });
 
+    // 1. 常にローカルストレージに保存する
     try {
-      // Supabaseに接続を試行
-      const { data: testData } = await supabase.from('mood_logs').select('count').limit(1)
-      
-      if (testData !== null) {
-        // Supabaseに接続可能：データベースに保存
-        const gratitudeResult = await supabase
-          .from('gratitude_logs')
-          .insert({
-            user_id: userId,
-            date: today,
-            text: gratitudeText,
-            reflection_answers: reflectionAnswers,
-            created_at: now
-          })
+      // --- 気分ログの保存 ---
+      // これまでのホーム画面からの記録（単一）とトレーニングからの記録（複数）を区別
+      // ホームからのmoodは `mood_YYYY-MM-DD`
+      // トレーニングからのmoodは `training_mood_YYYY-MM-DD` (配列)
+      const moodLogEntry = {
+        score: finalMood,
+        created_at: now,
+        source: 'training',
+        user_id: userId,
+        date: today
+      };
+      const moodLogsKey = `training_mood_${today}`;
+      const existingMoodLogs = JSON.parse(localStorage.getItem(moodLogsKey) || '[]');
+      existingMoodLogs.push(moodLogEntry);
+      localStorage.setItem(moodLogsKey, JSON.stringify(existingMoodLogs));
+      console.log('Saved training mood to localStorage:', moodLogEntry);
 
-        console.log('Gratitude log save result:', gratitudeResult)
+      // --- 日記(Gratitude)の保存 ---
+      if (gratitudeText) {
+        const diaryWithTime = `[${currentTime}] ${gratitudeText}`;
+        const gratitudeKey = `gratitude_${today}`;
+        const existingGratitude = localStorage.getItem(gratitudeKey) || '';
+        const finalDiaryText = existingGratitude ? `${existingGratitude}\n\n${diaryWithTime}` : diaryWithTime;
+        localStorage.setItem(gratitudeKey, finalDiaryText);
+        console.log('Saved diary to localStorage:', finalDiaryText);
+      }
 
-        const moodResult = await supabase
+      // --- リフレクションの保存 ---
+      localStorage.setItem(`reflection_${today}`, JSON.stringify(reflectionAnswers));
+      console.log('Data saved to localStorage successfully');
+
+    } catch (e) {
+      console.error("Failed to save to localStorage", e);
+    }
+    
+    // 2. Supabaseへの保存を試みる (ユーザーIDが'anonymous'でない場合)
+    if (userId !== 'anonymous') {
+      try {
+        console.log('Attempting to save to Supabase...');
+        
+        // --- 日記の保存(Upsert) ---
+        if (gratitudeText) {
+            const diaryWithTime = `[${currentTime}] ${gratitudeText}`;
+            const { data: existingGratitude } = await supabase
+              .from('gratitude_logs')
+              .select('text')
+              .eq('user_id', userId)
+              .eq('date', today)
+              .single()
+
+            let finalDiaryText = diaryWithTime
+            if (existingGratitude?.text) {
+              finalDiaryText = `${existingGratitude.text}\n\n${diaryWithTime}`
+            }
+
+            const { error: gratitudeError } = await supabase
+              .from('gratitude_logs')
+              .upsert({
+                user_id: userId,
+                date: today,
+                text: finalDiaryText,
+                reflection_answers: reflectionAnswers,
+                // created_atは自動更新されるので不要な場合が多い
+              }, { onConflict: 'user_id,date' })
+
+            if (gratitudeError) throw gratitudeError;
+            console.log('Supabase gratitude log saved.');
+        }
+
+        // --- 気分の保存(Insert) ---
+        // upsertではなくinsertを使い、同じ日に複数の記録を許容する
+        const { error: moodError } = await supabase
           .from('mood_logs')
-          .upsert({
+          .insert({
             user_id: userId,
             date: today,
             score: finalMood,
             created_at: now,
             source: 'training'
-          }, { onConflict: 'user_id,date' })
+          })
 
-        console.log('Mood log save result:', moodResult)
-        setHasLoggedToday(true)
-      } else {
-        throw new Error('Supabase connection failed')
+        if (moodError) throw moodError;
+        console.log('Supabase mood log saved.');
+        
+      } catch (error) {
+        console.error('Supabase operation failed:', error)
       }
-    } catch (error) {
-      console.log('Supabase connection failed, saving to localStorage:', error)
-      
-      // ローカルモード：localStorageに保存
-      localStorage.setItem(`mood_${today}`, finalMood.toString())
-      localStorage.setItem(`mood_time_${today}`, now)
-      localStorage.setItem(`mood_source_${today}`, 'training')
-      localStorage.setItem(`gratitude_${today}`, gratitudeText)
-      localStorage.setItem(`reflection_${today}`, JSON.stringify(reflectionAnswers))
-      
-      console.log('Data saved to localStorage')
-      setHasLoggedToday(true)
     }
-
+    
+    setHasLoggedToday(true)
     setCurrentStep('complete')
   }
 
@@ -222,7 +267,7 @@ export default function TrainingPage() {
           className="w-full bg-primary text-white py-3 rounded-full font-medium hover:bg-primary/80 transition-colors flex items-center justify-center space-x-2"
         >
           <span>{t('training.next')}</span>
-          <ChevronRight className="w-5 h-5" />
+          <ChevronRight size={20} />
         </motion.button>
       )}
     </motion.div>
@@ -291,7 +336,7 @@ export default function TrainingPage() {
       animate={{ opacity: 1, scale: 1 }}
       className="text-center space-y-6"
     >
-      <CheckCircle className="w-16 h-16 text-[#1abc9c] mx-auto" />
+      <CheckCircle size={64} />
       
       <h2 className="text-xl font-medium text-text">
         {t('training.final_complete_title')}

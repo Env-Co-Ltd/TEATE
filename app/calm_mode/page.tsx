@@ -372,18 +372,29 @@ export default function CalmModePage() {
     
     // ログインしている場合はSupabaseに保存
     try {
+      console.log('Attempting to save to Supabase with data:', {
+        user_id: user.id,
+        ...logData
+      });
+      
       const { error } = await supabase.from('panic_attack_logs').insert({
         user_id: user.id,
         ...logData
       });
 
-      console.log('Supabase response error:', error); // デバッグログ
+      console.log('Supabase response error:', error);
+      console.log('Supabase error details:', {
+        message: error?.message,
+        details: error?.details,
+        hint: error?.hint,
+        code: error?.code
+      });
 
       if (error) {
         console.error('Error saving panic attack log:', error);
         alert(t('error.save_failed'));
       } else {
-        console.log('Successfully saved panic attack log'); // デバッグログ
+        console.log('Successfully saved panic attack log');
         alert(t('log.save_success'));
         // 状態をリセット
         setHadAttack(false);
@@ -393,6 +404,8 @@ export default function CalmModePage() {
       }
     } catch (error) {
       console.error('Error saving panic attack log:', error);
+      console.error('Error type:', typeof error);
+      console.error('Error stringified:', JSON.stringify(error, null, 2));
       alert(t('error.save_failed'));
     }
   };
@@ -470,7 +483,7 @@ export default function CalmModePage() {
                   }}
                   aria-label="開始"
                 >
-                  <Play size={28} style={{ marginLeft: '0.2rem' }} />
+                  <Play size={28} />
                 </button>
               ) : (
                 <button
@@ -622,7 +635,7 @@ export default function CalmModePage() {
 
               {/* BGM音量 */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: '120px' }}>
-                <Music size={14} style={{ color: '#3a4664' }} />
+                <Music size={14} />
                 <input
                   type="range"
                   min="0"

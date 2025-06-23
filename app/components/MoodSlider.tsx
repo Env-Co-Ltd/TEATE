@@ -255,7 +255,9 @@ export function MoodSlider() {
           >
           {weeklyAverage !== null && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-primary" style={{ flexShrink: 0 }} />
+                <div className="w-4 h-4 sm:w-5 sm:h-5 text-primary" style={{ flexShrink: 0 }}>
+                  <TrendingUp size={undefined} />
+                </div>
                 <div>
               <p className="text-xs sm:text-sm text-text/70">週平均</p>
                   <p className="text-sm sm:text-base font-semibold text-primary">{weeklyAverage}</p>
@@ -269,7 +271,9 @@ export function MoodSlider() {
           
           {streak > 0 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-secondary-dark" style={{ flexShrink: 0 }} />
+                <div className="w-4 h-4 sm:w-5 sm:h-5 text-secondary-dark" style={{ flexShrink: 0 }}>
+                  <Calendar size={undefined} />
+                </div>
                 <div>
               <p className="text-xs sm:text-sm text-text/70">連続記録</p>
                   <p className="text-sm sm:text-base font-semibold text-secondary-dark">{streak}日</p>
@@ -293,7 +297,9 @@ export function MoodSlider() {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-primary" style={{ flexShrink: 0 }} />
+              <div className="w-4 h-4 sm:w-5 sm:h-5 text-primary" style={{ flexShrink: 0 }}>
+                <Heart size={undefined} />
+              </div>
               <div>
                 <p className="text-xs sm:text-sm text-text/70">{t('mood.today_log_time')}</p>
                 <p className="text-sm sm:text-base font-semibold text-primary">

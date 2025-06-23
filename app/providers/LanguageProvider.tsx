@@ -534,26 +534,26 @@ export const translations: { [key: string]: { [key in Language]: string } } = {
     ar: 'جيد جداً'
   },
   'training.gratitude_label': {
-    en: 'What are you grateful for today?',
-    ja: '今日、何に感謝していますか？',
-    zh: '你今天感谢什么？',
-    ko: '오늘 무엇에 감사하나요?',
-    es: '¿Por qué estás agradecido hoy?',
-    fr: 'De quoi êtes-vous reconnaissant aujourd\'hui ?',
-    de: 'Wofür bist du heute dankbar?',
-    hi: 'आज आप किस बात के लिए आभारी हैं?',
-    ar: 'ما الذي أنت ممتن له اليوم؟'
+    en: 'Today\'s Diary',
+    ja: '今日の日記',
+    zh: '今天的日记',
+    ko: '오늘의 일기',
+    es: 'Diario de hoy',
+    fr: 'Journal d\'aujourd\'hui',
+    de: 'Tagesbuch von heute',
+    hi: 'आज की डायरी',
+    ar: 'مذكرات اليوم'
   },
   'training.gratitude_placeholder': {
-    en: 'Write what you are grateful for...',
-    ja: '感謝していることを書いてください...',
-    zh: '写下你感谢的事情...',
-    ko: '감사한 일을 적어보세요...',
-    es: 'Escribe por qué estás agradecido...',
-    fr: 'Écrivez ce dont vous êtes reconnaissant...',
-    de: 'Schreibe, wofür du dankbar bist...',
-    hi: 'जिस बात के लिए आप आभारी हैं वह लिखें...',
-    ar: 'اكتب ما أنت ممتن له...'
+    en: 'Write about your health, mood, or anything...',
+    ja: '体調やなんでも書いてください',
+    zh: '写下你的健康状况、心情或任何事...',
+    ko: '건강 상태, 기분 또는 무엇이든 적어보세요...',
+    es: 'Escribe sobre tu salud, estado de ánimo o cualquier cosa...',
+    fr: 'Écrivez sur votre santé, votre humeur ou n\'importe quoi...',
+    de: 'Schreibe über deine Gesundheit, Stimmung oder irgendetwas...',
+    hi: 'अपने स्वास्थ्य, मूड या कुछ भी लिखें...',
+    ar: 'اكتب عن صحتك أو مزاجك أو أي شيء...'
   },
   'training.final_complete_title': {
     en: 'Training Complete!',
