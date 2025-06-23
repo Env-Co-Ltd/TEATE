@@ -26,6 +26,34 @@ type TheaterRoomDocumentViewObject = {
   expiration: string; //string, optional)
 }
 
+type TheaterData = {
+  id: string;
+  images: ImageViewObject[];
+  urlKey: string;
+  name: string;
+  siteURL: string;
+  cnpj: string;
+  districtAuthorization: string;
+  address: string;
+  addressComplement: string;
+  number: string;
+  cityId: string;
+  cityName: string;
+  state: string;
+  uf: string;
+  neighborhood: string;
+  properties: TheaterProperties;
+  telephones: string[];
+  geolocation: GeolocationViewObject;
+  deliveryType: string[];
+  corporation: string;
+  corporationId: string;
+  corporationPriority: string;
+  corporationAvatarBackground: string;
+  rooms: TheaterRoomViewObject[];
+  totalRooms: number;
+};
+
 export default class Theater {
 
   id!: string; // string, optional),
@@ -54,7 +82,7 @@ export default class Theater {
   rooms!: TheaterRoomViewObject[]; // Array[TheaterRoomViewObject], optional),
   totalRooms!: number; // integer, optional, read only)
 
-  constructor(theater) {
+  constructor(theater: TheaterData) {
     Object.assign(this, theater);
   }
 

@@ -118,6 +118,23 @@ type TheaterRoomDocumentViewObject = {
   expiration: string; //string, optional)
 }
 
+type SessionData = {
+  siteURL: string;
+  room: string;
+  theater: TheaterViewObject;
+  event: EventViewObject;
+  id: string;
+  price: number;
+  type: string[];
+  types: SessionTypes[];
+  date: DummyDate;
+  realDate: DummyDate;
+  time: string;
+  defaultSector: string;
+  midnightMessage: string;
+  hasSeatSelection: boolean;
+};
+
 export default class Session {
 
   siteURL!: string; // (string, optional, read only),
@@ -135,7 +152,7 @@ export default class Session {
   midnightMessage!: string; // (string, optional),
   hasSeatSelection!: boolean; // (boolean, optional)
 
-  constructor(session) {
+  constructor(session: SessionData) {
     Object.assign(this, session);
   }
 

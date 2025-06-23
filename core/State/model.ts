@@ -12,6 +12,30 @@ type Image = {
   url: string,
 };
 
+type MovieData = {
+  id: string;
+  title: string;
+  originalTitle: string;
+  countryOrigin: string;
+  priority: number;
+  contentRating: string;
+  duration: number;
+  rating: number;
+  synopsis: string;
+  cast: string;
+  director: string;
+  distributor: string;
+  inPreSale: boolean;
+  urlKey: string;
+  isPlaying: boolean;
+  countIsPlaying: number;
+  premiereDate: PremiereDate;
+  creationDate: string;
+  city: string;
+  siteURL: string;
+  images: Image[];
+};
+
 export default class Movie {
   id!: string;
   title!: string;
@@ -35,7 +59,7 @@ export default class Movie {
   siteURL!: string;
   images!: Image[];
 
-  constructor(movie) {
+  constructor(movie: MovieData) {
     Object.assign(this, movie);
   }
 
