@@ -25,8 +25,8 @@ const NameInputForm: React.FC<NameInputFormProps> = ({ title, description, value
       <div className="glass-effect p-8 rounded-2xl shadow-xl text-center">
         <h1 className="text-2xl font-bold text-text mb-3">{title}</h1>
         <p className="text-sm text-text/80 mb-6">{description}</p>
-      <input
-        type="text"
+        <input
+          type="text"
           value={value}
           onChange={onChange}
           placeholder={placeholder}
@@ -61,7 +61,7 @@ type OnboardingStep = 'language' | 'video' | 'rabbit-name' | 'user-name'
 export default function OnboardingPage() {
   const router = useRouter()
   const { t, language, setLanguage, getSupportedLanguages, getLanguageLabel } = useLanguage()
-  
+
   const [step, setStep] = useState<OnboardingStep>('language')
   const [subtitles, setSubtitles] = useState<Subtitle[]>([])
   const [currentCaption, setCurrentCaption] = useState('')
@@ -89,7 +89,7 @@ export default function OnboardingPage() {
       router.push('/')
     }
   }, [router])
-  
+
   useEffect(() => {
     if (step === 'rabbit-name') {
       const existingRabbitName = localStorage.getItem('rabbitName')
@@ -105,34 +105,34 @@ export default function OnboardingPage() {
     return blocks.map(block => {
       const lines = block.split('\n')
       if (lines.length < 2) return null
-      
+
       const id = parseInt(lines[0], 10)
       const timeLine = lines[1]
       const text = lines.slice(2).join('<br/>')
-      
+
       const timeMatch = timeLine.match(/(\d{2}):(\d{2}):(\d{2}),(\d{3}) --> (\d{2}):(\d{2}):(\d{2}),(\d{3})/)
       if (!timeMatch) return null
-      
-      const timeToMs = (h:string, m:string, s:string, ms:string) => 
-          parseInt(h, 10) * 3600000 + parseInt(m, 10) * 60000 + parseInt(s, 10) * 1000 + parseInt(ms, 10)
+
+      const timeToMs = (h: string, m: string, s: string, ms: string) =>
+        parseInt(h, 10) * 3600000 + parseInt(m, 10) * 60000 + parseInt(s, 10) * 1000 + parseInt(ms, 10)
 
       const startTime = timeToMs(timeMatch[1], timeMatch[2], timeMatch[3], timeMatch[4])
       const endTime = timeToMs(timeMatch[5], timeMatch[6], timeMatch[7], timeMatch[8])
-      
+
       return { id, startTime, endTime, text }
     }).filter((sub): sub is Subtitle => sub !== null)
-            }
+  }
 
   useEffect(() => {
     if (step !== 'video' || !language) return
 
     const getSubtitleFile = (lang: Language): string => {
-        const subtitleMap: Record<Language, string> = {
-            'en': '/opening_en.srt', 'ja': '/opening_ja.srt', 'zh': '/opening_zh.srt',
-            'ko': '/opening_ko.srt', 'es': '/opening_es.srt', 'fr': '/opening_fr.srt',
-            'de': '/opening_de.srt', 'hi': '/opening_hi.srt', 'ar': '/opening_ar.srt',
-        };
-        return subtitleMap[lang] || '/opening_en.srt';
+      const subtitleMap: Record<Language, string> = {
+        'en': '/opening_en.srt', 'ja': '/opening_ja.srt', 'zh': '/opening_zh.srt',
+        'ko': '/opening_ko.srt', 'es': '/opening_es.srt', 'fr': '/opening_fr.srt',
+        'de': '/opening_de.srt', 'hi': '/opening_hi.srt', 'ar': '/opening_ar.srt',
+      };
+      return subtitleMap[lang] || '/opening_en.srt';
     }
 
     const loadSubtitles = async () => {
@@ -146,7 +146,7 @@ export default function OnboardingPage() {
       } catch (error) {
         console.error('Error loading subtitles:', error)
         setSubtitles([])
-    }
+      }
     }
     loadSubtitles()
   }, [step, language])
@@ -170,9 +170,9 @@ export default function OnboardingPage() {
     setLanguage(lang)
     setStep('video')
   }
-  
+
   const handleVideoEnd = () => {
-      setStep('rabbit-name')
+    setStep('rabbit-name')
   }
 
   const handleRabbitNameSubmit = (e: React.FormEvent) => {
@@ -188,7 +188,7 @@ export default function OnboardingPage() {
     if (userName.trim()) {
       localStorage.setItem('userName', userName.trim())
       localStorage.setItem('onboarding_completed', 'true')
-        router.push('/')
+      router.push('/')
     }
   }
 
@@ -211,7 +211,7 @@ export default function OnboardingPage() {
       </div>
     </motion.div>
   )
-  
+
   const renderVideo = () => (
     <motion.div key="video" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
       className="w-full h-full flex items-center justify-center">
@@ -219,20 +219,21 @@ export default function OnboardingPage() {
         <video ref={videoRef} src={videoSrc} autoPlay playsInline onEnded={handleVideoEnd}
           className="w-full h-full object-contain sm:rounded-lg sm:shadow-2xl" />
         {currentCaption && (
-          <div className="absolute bottom-4 left-0 right-0 px-2 sm:px-4 pointer-events-none text-center">
+          <div className="absolute left-0 right-0 px-2 sm:px-4 pointer-events-none text-center"
+            style={{ bottom: isMobile ? '120px' : '80px' }}>
             <div className="bg-black/70 text-white text-center text-xs sm:text-sm md:text-base p-2 sm:p-3 rounded-lg inline-block"
-                 dangerouslySetInnerHTML={{ __html: currentCaption }} />
+              dangerouslySetInnerHTML={{ __html: currentCaption }} />
           </div>
         )}
       </div>
-      </motion.div>
+    </motion.div>
   )
 
   const renderRabbitNameStep = () => (
     <NameInputForm
       title={t('onboarding.rabbit_name_title')}
       description={t('onboarding.rabbit_intro')}
-          value={rabbitName}
+      value={rabbitName}
       onChange={(e) => setRabbitName(e.target.value)}
       onSubmit={handleRabbitNameSubmit}
       buttonText={t('next')}
@@ -246,7 +247,7 @@ export default function OnboardingPage() {
     <NameInputForm
       title={t('onboarding.user_name_title')}
       description={t('onboarding.user_intro')}
-          value={userName}
+      value={userName}
       onChange={(e) => setUserName(e.target.value)}
       onSubmit={handleUserNameSubmit}
       buttonText={t('complete')}
@@ -266,15 +267,15 @@ export default function OnboardingPage() {
     }
   }
 
-  const backgroundUrl = step === 'video' 
-    ? (isMobile ? "url('/mobile-bg.png')" : "url('/bg.png')") 
+  const backgroundUrl = step === 'video'
+    ? (isMobile ? "url('/mobile-bg.png')" : "url('/bg.png')")
     : "url('/opening.png')";
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-cover bg-center transition-all duration-500" style={{ backgroundImage: backgroundUrl }}>
       <AnimatePresence mode="wait">
         {renderStep()}
-        </AnimatePresence>
+      </AnimatePresence>
     </div>
   )
 }
