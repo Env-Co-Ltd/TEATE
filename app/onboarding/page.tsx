@@ -73,7 +73,7 @@ export default function OnboardingPage() {
       
       console.log('Initializing translations for language:', language)
       
-      const textsToTranslate = {
+      const textsToTranslate: { [key: string]: string } = {
         'choose_language': 'Choose your language / 言語を選択してください',
         'lets_get_started': "Let's get started with your journey!",
         'lets_get_started_ja': '自分の旅をはじめよう！',
@@ -120,7 +120,8 @@ export default function OnboardingPage() {
             translations[cleanKey] = text
             console.log(`Japanese text for ${cleanKey}:`, text)
           } else {
-            if (!textsToTranslate[`${key}_ja`]) {
+            const jaKey = `${key}_ja`;
+            if (!(jaKey in textsToTranslate)) {
               translations[key] = text
               console.log(`English text for ${key} (no Japanese version):`, text)
             }
