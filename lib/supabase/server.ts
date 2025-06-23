@@ -1,8 +1,8 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
-import { cookies, type ReadonlyRequestCookies } from 'next/headers'
+import { cookies } from 'next/headers'
 
 export function createClient() {
-  const cookieStore: ReadonlyRequestCookies = cookies()
+  const cookieStore: any = cookies()
 
   // Define Supabase URL and anon key from environment variables
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
