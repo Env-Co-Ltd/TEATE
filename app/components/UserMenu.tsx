@@ -14,7 +14,15 @@ export function UserMenu() {
   const userDropdownRef = useRef<HTMLDivElement>(null)
 
   const handleLogin = () => {
-    router.push('/login')
+    console.log('Login button clicked, navigating to /login')
+    try {
+      router.push('/login')
+      console.log('Navigation initiated')
+    } catch (error) {
+      console.error('Navigation error:', error)
+      // フォールバック: window.locationを使用
+      window.location.href = '/login'
+    }
   }
 
   const handleLogout = async () => {

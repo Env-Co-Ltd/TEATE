@@ -193,7 +193,7 @@ export default function HomePage() {
   return (
     <>
       <Header />
-      <div className="min-h-screen bg-gradient-to-br from-[#e3e8f7] via-[#f5e1fa] to-[#f7d0e7] text-text">
+      <div className="min-h-screen bg-gradient-to-br from-[#e6f3ff] via-[#f0f8ff] to-[#f5f0ff] text-text">
         <main className="p-4 pt-10">
           <div className="max-w-3xl mx-auto space-y-8">
             {/* 接続ステータス表示 */}
