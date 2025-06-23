@@ -372,8 +372,9 @@ export default function CalmModePage() {
 
     console.log('logData to save:', logData); // デバッグログ
 
-    if (!user) {
-      console.log('No user found, saving to localStorage'); // デバッグログ
+    // ユーザーがログインしていない場合、またはSupabaseの環境変数が設定されていない場合はローカルストレージに保存
+    if (!user || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      console.log('No user or Supabase config, saving to localStorage'); // デバッグログ
       const success = saveToLocalStorage(logData);
       
       if (success) {
@@ -389,7 +390,7 @@ export default function CalmModePage() {
       return;
     }
     
-    // ログインしている場合はSupabaseに保存
+    // ログインしている場合はSupabaseに保存を試行
     try {
       console.log('Attempting to save to Supabase with data:', {
         user_id: user.id,
@@ -411,7 +412,20 @@ export default function CalmModePage() {
 
       if (error) {
         console.error('Error saving panic attack log:', error);
-        alert(t('error.save_failed'));
+        // Supabaseでの保存に失敗した場合、ローカルストレージに保存
+        console.log('Supabase save failed, falling back to localStorage');
+        const success = saveToLocalStorage(logData);
+        
+        if (success) {
+          alert(t('log.save_success'));
+          // 状態をリセット
+          setHadAttack(false);
+          setAttackStrength(3);
+          setTookMedication(false);
+          setRecoveryTime(15);
+        } else {
+          alert(t('error.save_failed'));
+        }
       } else {
         console.log('Successfully saved panic attack log');
         alert(t('log.save_success'));
@@ -425,7 +439,21 @@ export default function CalmModePage() {
       console.error('Error saving panic attack log:', error);
       console.error('Error type:', typeof error);
       console.error('Error stringified:', JSON.stringify(error, null, 2));
-      alert(t('error.save_failed'));
+      
+      // 例外が発生した場合もローカルストレージに保存
+      console.log('Exception occurred, falling back to localStorage');
+      const success = saveToLocalStorage(logData);
+      
+      if (success) {
+        alert(t('log.save_success'));
+        // 状態をリセット
+        setHadAttack(false);
+        setAttackStrength(3);
+        setTookMedication(false);
+        setRecoveryTime(15);
+      } else {
+        alert(t('error.save_failed'));
+      }
     }
   };
 
