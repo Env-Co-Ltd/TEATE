@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { useLanguage, Language } from '../providers/LanguageProvider'
 import { ArrowRight } from 'lucide-react'
+import { useSupabase } from '../providers/SupabaseProvider'
 
 interface NameInputFormProps {
   title: string;
@@ -61,6 +62,7 @@ type OnboardingStep = 'language' | 'video' | 'rabbit-name' | 'user-name'
 export default function OnboardingPage() {
   const router = useRouter()
   const { t, language, setLanguage, getSupportedLanguages, getLanguageLabel } = useLanguage()
+  const { authState, loading } = useSupabase()
 
   const [step, setStep] = useState<OnboardingStep>('language')
   const [subtitles, setSubtitles] = useState<Subtitle[]>([])
@@ -83,6 +85,12 @@ export default function OnboardingPage() {
     window.addEventListener('resize', checkIsMobile)
     return () => window.removeEventListener('resize', checkIsMobile)
   }, [])
+
+  useEffect(() => {
+    if (!loading && authState.shouldRedirect && authState.redirectTo) {
+      router.push(authState.redirectTo)
+    }
+  }, [authState, loading, router])
 
   useEffect(() => {
     if (localStorage.getItem('onboarding_completed')) {

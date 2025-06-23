@@ -10,7 +10,7 @@ import { Header } from '../components/Header'
 import { ArrowLeft, Shield, Globe, Heart, AlertCircle } from 'lucide-react'
 
 export default function LoginPage() {
-  const { user, loading, isConnected } = useSupabase()
+  const { user, loading, isConnected, authState } = useSupabase()
   const { t } = useLanguage()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -20,6 +20,11 @@ export default function LoginPage() {
   useEffect(() => {
     setIsClient(true)
     
+    // オンボーディング未完了ならリダイレクト
+    if (typeof window !== 'undefined' && !localStorage.getItem('onboarding_completed')) {
+      router.push('/onboarding')
+      return
+    }
     // URLパラメータからエラーを取得
     const errorParam = searchParams.get('error')
     const messageParam = searchParams.get('message')
@@ -27,13 +32,14 @@ export default function LoginPage() {
     if (errorParam && messageParam) {
       setError(decodeURIComponent(messageParam))
     }
-  }, [searchParams])
+  }, [searchParams, router])
 
   useEffect(() => {
-    if (!loading && user) {
-      router.push('/')
+    // 認証状態に基づいてリダイレクト
+    if (!loading && authState.shouldRedirect && authState.redirectTo) {
+      router.push(authState.redirectTo)
     }
-  }, [user, loading, router])
+  }, [authState, loading, router])
 
   const handleGuestLogin = () => {
     // ゲストログインの処理

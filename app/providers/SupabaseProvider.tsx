@@ -4,11 +4,21 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { User, SupabaseClient } from '@supabase/supabase-js'
 
+type AuthState = {
+  isAuthenticated: boolean
+  authMethod: 'supabase' | 'guest' | null
+  isOnboardingCompleted: boolean
+  shouldRedirect: boolean
+  redirectTo: string | null
+}
+
 type SupabaseContextType = {
   supabase: SupabaseClient
   user: User | null
   loading: boolean
   isConnected: boolean
+  authState: AuthState
+  checkAuthState: () => void
 };
 
 const SupabaseContext = createContext<SupabaseContextType | undefined>(undefined)
@@ -26,6 +36,58 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [isConnected, setIsConnected] = useState(false)
+  const [authState, setAuthState] = useState<AuthState>({
+    isAuthenticated: false,
+    authMethod: null,
+    isOnboardingCompleted: false,
+    shouldRedirect: false,
+    redirectTo: null
+  })
+  
+  const checkAuthState = () => {
+    const authMethod = localStorage.getItem('auth_method')
+    const isOnboardingCompleted = !!localStorage.getItem('onboarding_completed')
+    
+    let isAuthenticated = false
+    let shouldRedirect = false
+    let redirectTo: string | null = null
+    
+    // Supabase認証の場合
+    if (user) {
+      isAuthenticated = true
+      if (!isOnboardingCompleted) {
+        shouldRedirect = true
+        redirectTo = '/onboarding'
+      }
+    }
+    // ゲスト認証の場合
+    else if (authMethod === 'guest') {
+      isAuthenticated = true
+      if (!isOnboardingCompleted) {
+        shouldRedirect = true
+        redirectTo = '/onboarding'
+      }
+    }
+    // 未認証の場合
+    else {
+      isAuthenticated = false
+      shouldRedirect = true
+      redirectTo = '/login'
+    }
+    
+    setAuthState({
+      isAuthenticated,
+      authMethod: authMethod as 'supabase' | 'guest' | null,
+      isOnboardingCompleted,
+      shouldRedirect,
+      redirectTo
+    })
+    
+    // ローディング状態を更新
+    if (loading) {
+      setLoading(false)
+    }
+  }
   
   useEffect(() => {
   const testConnection = async () => {
@@ -42,10 +104,17 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null)
+      setLoading(false)
     })
 
     return () => subscription.unsubscribe()
   }, [])
+  
+  useEffect(() => {
+    if (!loading) {
+      checkAuthState()
+    }
+  }, [user, loading])
   
   const syncLocalData = async (userId: string) => {
     try {
@@ -141,7 +210,7 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
   };
 
   return (
-    <SupabaseContext.Provider value={{ supabase, user, loading, isConnected }}>
+    <SupabaseContext.Provider value={{ supabase, user, loading, isConnected, authState, checkAuthState }}>
       {children}
     </SupabaseContext.Provider>
   )

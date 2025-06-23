@@ -490,21 +490,7 @@ export default function SettingsPage() {
             </div>
           ),
           type: 'toggle',
-          value: (() => {
-            if ('Notification' in window) {
-              const permission = Notification.permission;
-              // 権限がgrantedの場合は必ずtrue
-              if (permission === 'granted') {
-                return true;
-              }
-              // 権限がdeniedの場合は必ずfalse
-              if (permission === 'denied') {
-                return false;
-              }
-            }
-            // それ以外は保存された設定を使用
-            return settings.notifications;
-          })(),
+          value: settings.notifications,
           onChange: (value: boolean) => {
             if (value) {
               // 通知をオンにする場合
@@ -580,14 +566,7 @@ export default function SettingsPage() {
             }
             return '❌ 通知がサポートされていません。';
           })(),
-          disabled: (() => {
-            if ('Notification' in window) {
-              const permission = Notification.permission;
-              // denied状態の場合のみ無効化
-              return permission === 'denied';
-            }
-            return false;
-          })()
+          disabled: false
         },
         {
           label: t('settings.bedtime'),
@@ -658,7 +637,7 @@ export default function SettingsPage() {
         const isNotificationDenied = 'Notification' in window && Notification.permission === 'denied';
         return (
           <button
-            onClick={() => !item.disabled && item.onChange(!item.value)}
+            onClick={() => item.onChange(!item.value)}
             disabled={item.disabled}
             className={`
               relative inline-flex h-6 w-11 items-center rounded-full transition-colors
@@ -666,6 +645,7 @@ export default function SettingsPage() {
               ${item.disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:opacity-80'}
               ${isNotificationDenied ? 'ring-2 ring-red-300' : ''}
             `}
+            title={isNotificationDenied ? '通知がブロックされています。クリックして設定方法を確認してください。' : ''}
           >
             <span
               className={`

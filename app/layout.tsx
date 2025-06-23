@@ -52,10 +52,11 @@ export const metadata: Metadata = {
       'あなたの毎日に優しく寄り添うAIウェルネス・メンタルヘルス支援アプリです。',
     images: ['https://teate-app.vercel.app/TEATE.png'],
   },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'default',
-    title: 'TE・A・TE',
+  other: {
+    'mobile-web-app-capable': 'yes',
+    'apple-mobile-web-app-capable': 'yes',
+    'apple-mobile-web-app-status-bar-style': 'default',
+    'apple-mobile-web-app-title': 'TE・A・TE',
   },
 }
 

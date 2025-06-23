@@ -50,7 +50,7 @@ const localeMap: { [key in 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi'
 
 export default function HomePage() {
   const { t, language } = useLanguage()
-  const { user, isConnected } = useSupabase()
+  const { user, isConnected, authState, loading } = useSupabase()
   const router = useRouter()
   const [currentTime, setCurrentTime] = useState(new Date())
   const [userName, setUserName] = useState('')
@@ -63,17 +63,17 @@ export default function HomePage() {
   const [hasLoggedToday, setHasLoggedToday] = useState(false)
 
   useEffect(() => {
-    const checkOnboarding = () => {
-      const hasCompletedOnboarding = localStorage.getItem('onboarding_completed')
-      if (!hasCompletedOnboarding) {
-        router.push('/onboarding')
-        return
-      }
+    // 認証状態に基づいてリダイレクト
+    if (!loading && authState.shouldRedirect && authState.redirectTo) {
+      router.push(authState.redirectTo)
+      return
+    }
+    
+    // 認証済みでオンボーディング完了の場合、ローディングを終了
+    if (!loading && authState.isAuthenticated && authState.isOnboardingCompleted) {
       setIsLoading(false)
     }
-
-    checkOnboarding()
-  }, [router])
+  }, [authState, loading, router])
 
   useEffect(() => {
     const timer = setInterval(() => {
