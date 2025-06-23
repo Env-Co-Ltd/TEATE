@@ -32,83 +32,39 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [isConnected, setIsConnected] = useState(false)
   
-  // 環境変数の存在確認
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
   // Supabaseクライアントの初期化（lib/supabase.tsの関数を使用）
   const supabase = createSupabaseClient()
 
-  // Supabase接続テスト（より詳細なエラーハンドリング）
-  const testConnection = async () => {
-    try {
-      console.log('Testing Supabase connection...')
-      console.log('URL:', supabaseUrl)
-      console.log('Key length:', supabaseKey?.length)
-
-      // 環境変数チェック
-      if (!supabaseUrl || !supabaseKey) {
-        console.warn('Supabase environment variables not set')
+  useEffect(() => {
+    const testConnection = async () => {
+      try {
+        const { error } = await supabase.from('mood_logs').select('count').limit(0)
+        setIsConnected(!error)
+      } catch {
         setIsConnected(false)
-        return false
       }
-
-      // 軽量な接続テスト - mood_logsテーブルから0件取得
-      const { data, error } = await supabase
-        .from('mood_logs')
-        .select('count')
-        .limit(0)
-      
-      if (!error) {
-        console.log('Supabase connection successful')
-        setIsConnected(true)
-        return true
-      } else {
-        console.warn('Supabase connection failed:', error)
-        setIsConnected(false)
-        return false
-      }
-    } catch (error: any) {
-      console.error('Supabase connection test failed:', error)
-      setIsConnected(false)
-      return false
     }
-  }
+    testConnection()
+  }, [supabase])
 
   useEffect(() => {
-    const initializeAuth = async () => {
-      try {
-        // 接続テストを実行
-        const connected = await testConnection()
-
-        if (connected) {
-          // 接続が成功した場合のみ認証を試行
-          try {
-            const { data: { user }, error } = await supabase.auth.getUser()
-            if (error && !error.message.includes('Auth session missing')) {
-              console.error('Auth error:', error)
-            }
-            console.log('Initial user state:', user)
-            setUser(user)
-          } catch (authError) {
-            console.warn('Auth initialization failed:', authError)
-            setUser(null)
-          }
-        } else {
-          console.log('Running in offline mode')
-          setUser(null)
-        }
-      } catch (error) {
-        console.error('Auth initialization error:', error)
-        setUser(null)
-      } finally {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        console.log('Auth state changed:', event, session?.user?.email)
+        setUser(session?.user ?? null)
         setLoading(false)
+        
+        if (event === 'SIGNED_IN' && session?.user) {
+          syncLocalData(session.user.id);
+        }
       }
+    )
+
+    return () => {
+      subscription.unsubscribe()
     }
-
-    initializeAuth()
-  }, [])
-
+  }, [supabase])
+  
   const syncLocalData = async (userId: string) => {
     console.log('Starting data sync for user:', userId);
 
@@ -228,76 +184,6 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
 
     console.log('Data sync finished.');
   };
-
-  useEffect(() => {
-    // 接続が成功した場合のみ認証状態の監視を設定
-    if (!isConnected || !supabaseUrl || !supabaseKey) return
-
-    if (user) {
-        syncLocalData(user.id);
-    }
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        console.log('Auth state changed:', event, session?.user?.email)
-        console.log('Session details:', {
-          event,
-          hasSession: !!session,
-          hasUser: !!session?.user,
-          userEmail: session?.user?.email,
-          userId: session?.user?.id
-        })
-        
-        if (event === 'INITIAL_SESSION') {
-          // 初期セッションの処理
-          if (session?.user) {
-            console.log('Initial session found:', session.user.email)
-            setUser(session.user)
-            syncLocalData(session.user.id);
-          } else {
-            console.log('No initial session found')
-            setUser(null)
-          }
-        } else if (event === 'SIGNED_IN' && session?.user) {
-          console.log('User signed in:', session.user.email)
-          setUser(session.user)
-          syncLocalData(session.user.id);
-          
-          // ユーザー設定の初期化（認証済みユーザーのみ）
-          try {
-            const { error } = await supabase
-              .from('user_settings')
-              .upsert({
-                user_id: session.user.id,
-                settings: {
-                  language: 'ja',
-                  notifications: true,
-                  bedtime: '22:00'
-                }
-              }, {
-                onConflict: 'user_id'
-              })
-            
-            if (error) {
-              console.error('Error initializing user settings:', error)
-            }
-          } catch (error) {
-            console.error('Error initializing user settings:', error)
-          }
-        } else if (event === 'SIGNED_OUT') {
-          console.log('User signed out')
-          setUser(null)
-        } else if (event === 'TOKEN_REFRESHED') {
-          console.log('Token refreshed')
-          if (session?.user) {
-            setUser(session.user)
-          }
-        }
-      }
-    )
-
-    return () => subscription.unsubscribe()
-  }, [isConnected, supabaseUrl, supabaseKey, user])
 
   return (
     <SupabaseContext.Provider value={{ supabase, user, loading, isConnected }}>
