@@ -33,10 +33,23 @@ export function GoogleAuthButton({
 
       // モバイルブラウザの検出
       const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      const isAndroid = /Android/.test(navigator.userAgent)
+      const isChrome = /Chrome/.test(navigator.userAgent)
+      const isSafari = /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent)
+      
+      console.log('Device detection:', { 
+        isMobile, 
+        isIOS, 
+        isAndroid, 
+        isChrome, 
+        isSafari,
+        userAgent: navigator.userAgent 
+      })
       
       // Google認証の意図をセッションストレージに保存
       sessionStorage.setItem('authIntent', 'google')
-      // console.log('Setting authIntent to google in sessionStorage')
+      sessionStorage.setItem('deviceType', isMobile ? 'mobile' : 'desktop')
       
       // モバイルブラウザではクッキーをクリアしない（セッション管理の問題を回避）
       if (!isMobile) {
@@ -45,41 +58,81 @@ export function GoogleAuthButton({
           document.cookie.split(";").forEach(function(c) { 
             document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/"); 
           });
-          // console.log('Cleared Supabase cookies')
         } catch (cookieError) {
-          // console.log('Could not clear cookies:', cookieError)
+          console.log('Could not clear cookies:', cookieError)
         }
       }
       
-      // リダイレクトURLを動的に生成（モバイル対応）
-      const redirectUrl = isMobile 
-        ? `${window.location.origin}/auth/callback?mobile=true`
-        : `${window.location.origin}/auth/callback`
+      // モバイル用のリダイレクトURLを生成
+      let redirectUrl
+      if (isMobile) {
+        // モバイルではSupabaseの標準リダイレクトURLを使用（モバイル対応）
+        redirectUrl = 'https://zdiegeugkmnslojrawfe.supabase.co/auth/v1/callback'
+        
+        // モバイルブラウザの種類に応じて追加パラメータを設定
+        if (isIOS) {
+          redirectUrl += '?mobile=true&platform=ios'
+        } else if (isAndroid) {
+          redirectUrl += '?mobile=true&platform=android'
+        } else {
+          redirectUrl += '?mobile=true&platform=mobile'
+        }
+      } else {
+        // デスクトップではカスタムリダイレクトURLを使用
+        const baseUrl = window.location.origin
+        const callbackPath = '/auth/callback'
+        redirectUrl = `${baseUrl}${callbackPath}`
+      }
       
-      // Google認証を開始
-      const { data, error } = await supabase.auth.signInWithOAuth({
+      console.log('Redirect URL:', redirectUrl)
+      
+      // モバイル用の認証オプションを設定
+      const authOptions: any = {
         provider: 'google',
         options: {
           redirectTo: redirectUrl,
           queryParams: {
             // モバイルブラウザでの認証を改善
-            prompt: isMobile ? 'select_account' : 'consent'
+            prompt: isMobile ? 'select_account' : 'consent',
           }
         }
-      })
+      }
+      
+      // モバイル用の追加パラメータ
+      if (isMobile) {
+        authOptions.options.queryParams = {
+          ...authOptions.options.queryParams,
+          access_type: 'offline',
+          include_granted_scopes: 'true',
+          // モバイルでのポップアップ問題を回避
+          response_type: 'code',
+          // モバイルブラウザでの認証を強制
+          prompt: 'select_account consent'
+        }
+      }
+      
+      // Google認証を開始
+      const { data, error } = await supabase.auth.signInWithOAuth(authOptions)
       
       if (error) {
         console.error('Google authentication error:', error)
         throw error
       }
       
-      // console.log('OAuth redirect initiated, authIntent should be preserved')
+      console.log('OAuth redirect initiated successfully')
+      
+      // モバイルでの追加処理
+      if (isMobile) {
+        // モバイルではリダイレクトが自動的に行われるため、追加の処理は不要
+        console.log('Mobile authentication flow initiated')
+      }
       
     } catch (error: any) {
       console.error('Google authentication error:', error)
       
       // エラー時はauthIntentをクリア
       sessionStorage.removeItem('authIntent')
+      sessionStorage.removeItem('deviceType')
       
       // より詳細なエラーハンドリング
       if (error.message?.includes('Email not confirmed')) {
@@ -89,11 +142,21 @@ export function GoogleAuthButton({
       } else if (error.message?.includes('Too many requests')) {
         setError('リクエストが多すぎます。しばらく待ってから再試行してください。')
       } else if (error.message?.includes('redirect_uri_mismatch')) {
-        setError('認証設定に問題があります。開発者にお問い合わせください。')
+        setError('認証設定に問題があります。Google Cloud ConsoleのリダイレクトURI設定を確認してください。')
       } else if (error.message?.includes('popup_closed')) {
         setError('認証ウィンドウが閉じられました。もう一度お試しください。')
+      } else if (error.message?.includes('invalid_client')) {
+        setError('認証クライアントの設定に問題があります。Supabaseの設定を確認してください。')
+      } else if (error.message?.includes('access_denied')) {
+        setError('アクセスが拒否されました。Googleアカウントの設定を確認してください。')
       } else {
-        setError(error.message || 'ログインに失敗しました。ブラウザの設定を確認してください。')
+        // モバイル特有のエラーメッセージ
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+        if (isMobile) {
+          setError(`モバイルでのログインに失敗しました。${error.message || ''} ブラウザの設定を確認してください。`)
+        } else {
+          setError(error.message || 'ログインに失敗しました。ブラウザの設定を確認してください。')
+        }
       }
     } finally {
       setIsLoading(false)

@@ -106,12 +106,19 @@ export function NotificationManager() {
       const hour = now.getHours()
       const minute = now.getMinutes()
       
-      // 設定から通知時間を取得（デフォルト: お昼11:00、夜21:00）
+      // 設定から通知時間を取得
       const lunchTime = parseInt(localStorage.getItem('notification_lunch_time') || '11')
-      const bedtimeTime = parseInt(localStorage.getItem('notification_bedtime_time') || '21')
+      
+      // ベッドタイムの設定を正しいキーで取得
+      const bedtimeSetting = localStorage.getItem('bedtime') || '21:00'
+      const [bedtimeHour, bedtimeMinute] = bedtimeSetting.split(':').map(Number)
+      const bedtimeTime = bedtimeHour
+      
+      // 通知が有効かどうかを確認
+      const notificationsEnabled = localStorage.getItem('notifications') !== 'false'
       
       // お昼の通知（設定時間の1時間前）
-      if (hour === (lunchTime - 1) && minute === 0) {
+      if (notificationsEnabled && hour === (lunchTime - 1) && minute === 0) {
         const title = t('notification.lunch.title')
         const message = t('notification.lunch.message')
         sendNotification(title, message)
@@ -119,7 +126,7 @@ export function NotificationManager() {
       }
       
       // 寝る時間の通知（設定時間の1時間前）
-      if (hour === (bedtimeTime - 1) && minute === 0) {
+      if (notificationsEnabled && hour === (bedtimeTime - 1) && minute === 0) {
         const title = t('notification.bedtime.title')
         const message = t('notification.bedtime.message')
         sendNotification(title, message)

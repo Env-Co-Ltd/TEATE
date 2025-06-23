@@ -10,6 +10,7 @@ import { useSupabase } from '../providers/SupabaseProvider'
 import packageJson from '../../package.json'
 import { BackButton } from '../components/BackButton'
 import React from 'react'
+import ReactDOM from 'react-dom'
 
 type SettingItem = {
   label: string;
@@ -27,6 +28,124 @@ type SettingSection = {
   icon: React.ElementType;
   items: SettingItem[];
 };
+
+function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v: string) => void, label: string }) {
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [dropdownPos, setDropdownPos] = React.useState<{top: number, left: number, width: number}>({top: 200, left: 200, width: 240});
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
+
+  if (typeof value !== 'string') return null;
+
+  // 時間リスト生成
+  const timeOptions: { value: string, label: string }[] = [];
+  for (let hour = 18; hour <= 24; hour++) {
+    const h = hour === 24 ? 0 : hour;
+    const ampm = h < 12 || h === 24 ? 'AM' : 'PM';
+    let displayHour = h > 12 ? h - 12 : h;
+    if (displayHour === 0) displayHour = 12;
+    const timeString00 = `${String(h).padStart(2, '0')}:00`;
+    timeOptions.push({ value: timeString00, label: `${displayHour}:00 ${ampm}` });
+    if (hour < 24) {
+      const timeString30 = `${String(h).padStart(2, '0')}:30`;
+      timeOptions.push({ value: timeString30, label: `${displayHour}:30 ${ampm}` });
+    }
+  }
+  // AM/PMの修正
+  timeOptions.forEach(opt => {
+    const [hourStr] = opt.value.split(':');
+    const hour = parseInt(hourStr, 10);
+    if (hour >= 18 || hour === 0) {
+      if (opt.label.includes('AM') && hour !== 0) {
+        opt.label = opt.label.replace('AM', 'PM');
+      } else if (hour === 0) {
+        opt.label = opt.label.replace('PM', 'AM');
+        if (opt.label.startsWith('0:')) opt.label = '12' + opt.label.substring(1);
+      }
+    }
+  });
+  timeOptions.push({ value: '00:30', label: '12:30 AM' });
+  timeOptions.sort((a, b) => a.value.localeCompare(b.value));
+
+  const selectedOption = timeOptions.find(opt => opt.value === value);
+  const displayValue = selectedOption ? selectedOption.label : value;
+
+  React.useEffect(() => {
+    if (isOpen && buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      setDropdownPos({
+        top: rect.bottom + window.scrollY,
+        left: rect.left + window.scrollX,
+        width: rect.width
+      });
+    }
+    if (isOpen) {
+      console.log('dropdownPos', dropdownPos);
+    }
+  }, [isOpen]);
+
+  // 外部クリック判定
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        buttonRef.current && buttonRef.current.contains(target)
+      ) return;
+      if (
+        dropdownRef.current && dropdownRef.current.contains(target)
+      ) return;
+      setIsOpen(false);
+    };
+    document.addEventListener('click', handleClick);
+    return () => document.removeEventListener('click', handleClick);
+  }, [isOpen]);
+
+  const dropdown = isOpen && typeof window !== 'undefined' ? ReactDOM.createPortal(
+    <div
+      ref={dropdownRef}
+      className="fixed z-[99999] bg-white border border-gray-200 rounded-lg shadow-lg"
+      style={{
+        top: dropdownPos.top,
+        left: dropdownPos.left,
+        width: dropdownPos.width,
+        maxHeight: '160px',
+        overflowY: 'auto',
+      }}
+    >
+      <div className="py-1">
+        {timeOptions.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            className={`w-full text-left px-3 py-2 text-xs sm:text-sm ${value === option.value ? 'bg-primary/20' : 'hover:bg-gray-100'}`}
+            onClick={() => {
+              onChange(option.value);
+              setIsOpen(false);
+            }}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>,
+    document.body
+  ) : null;
+
+  return (
+    <div className="relative w-full">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm sm:text-base text-left bg-white"
+      >
+        {displayValue}
+      </button>
+      {dropdown}
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -70,6 +189,13 @@ export default function SettingsPage() {
     }
   }, [])
 
+  // 設定が読み込まれた後にベッドタイム通知をスケジュール
+  useEffect(() => {
+    if (settings.bedtime && settings.notifications) {
+      scheduleBedtimeNotification()
+    }
+  }, [settings.bedtime, settings.notifications])
+
   const handleInstallPWA = async () => {
     if (deferredPrompt) {
       deferredPrompt.prompt()
@@ -90,11 +216,21 @@ export default function SettingsPage() {
       localMode: localStorage.getItem('localMode') === 'true'
     }
     setSettings(savedSettings)
+    
+    // ベッドタイム設定が存在しない場合はデフォルト値を設定
+    if (!localStorage.getItem('bedtime')) {
+      localStorage.setItem('bedtime', '20:00')
+    }
   }
 
   const saveSettings = (key: string, value: any) => {
     localStorage.setItem(key, value.toString())
     setSettings(prev => ({ ...prev, [key]: value }))
+    
+    // ベッドタイム設定が変更された場合、通知のスケジュールを更新
+    if (key === 'bedtime' && settings.notifications) {
+      scheduleBedtimeNotification()
+    }
   }
 
   const requestNotificationPermission = async () => {
@@ -111,7 +247,9 @@ export default function SettingsPage() {
 
   const scheduleBedtimeNotification = () => {
     if ('serviceWorker' in navigator && settings.notifications) {
-      // console.log('Bedtime notification scheduled for', settings.bedtime)
+      // ベッドタイム通知をスケジュール
+      handleBedtimeNotification()
+      console.log('Bedtime notification scheduled for', settings.bedtime)
     }
   }
 
@@ -122,22 +260,29 @@ export default function SettingsPage() {
       const bedtime = new Date(now)
       bedtime.setHours(hours, minutes, 0, 0)
       
+      // 今日のベッドタイムが既に過ぎている場合は明日に設定
       if (bedtime <= now) {
         bedtime.setDate(bedtime.getDate() + 1)
       }
       
       const timeUntilBedtime = bedtime.getTime() - now.getTime()
       
-      setTimeout(() => {
-        if ('Notification' in window && Notification.permission === 'granted') {
-          new Notification(t('settings.bedtime_notification_title'), {
-            body: t('settings.bedtime_notification_body'),
-            icon: '/icon-192x192.png'
-          })
-        }
-      }, timeUntilBedtime)
+      // ベッドタイムの1時間前に通知をスケジュール
+      const notificationTime = timeUntilBedtime - (60 * 60 * 1000) // 1時間前
       
-      // console.log('Bedtime notification scheduled for', settings.bedtime)
+      if (notificationTime > 0) {
+        setTimeout(() => {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(t('notification.bedtime.title'), {
+              body: t('notification.bedtime.message'),
+              icon: '/icon-192x192.png',
+              tag: 'bedtime-notification'
+            })
+          }
+        }, notificationTime)
+        
+        console.log('Bedtime notification scheduled for', new Date(Date.now() + notificationTime))
+      }
     }
   }
 
@@ -312,72 +457,9 @@ export default function SettingsPage() {
 
       case 'time':
         if (typeof item.value !== 'string') return null;
-        {
-          const timeOptions: { value: string, label: string }[] = [];
-          for (let hour = 18; hour <= 24; hour++) {
-            const h = hour === 24 ? 0 : hour;
-            const ampm = h < 12 || h === 24 ? 'AM' : 'PM';
-            let displayHour = h > 12 ? h - 12 : h;
-            if (displayHour === 0) displayHour = 12;
-
-            const timeString00 = `${String(h).padStart(2, '0')}:00`;
-            timeOptions.push({ value: timeString00, label: `${displayHour}:00 ${ampm}` });
-
-            if (hour < 24) {
-              const timeString30 = `${String(h).padStart(2, '0')}:30`;
-              timeOptions.push({ value: timeString30, label: `${displayHour}:30 ${ampm}` });
-            }
-          }
-          // AM/PMの修正
-          timeOptions.forEach(opt => {
-            const [hourStr] = opt.value.split(':');
-            const hour = parseInt(hourStr, 10);
-            if (hour >= 18 || hour === 0) {
-              if (opt.label.includes('AM') && hour !== 0) {
-                opt.label = opt.label.replace('AM', 'PM');
-              } else if (hour === 0) {
-                opt.label = opt.label.replace('PM', 'AM');
-                if (opt.label.startsWith('0:')) opt.label = '12' + opt.label.substring(1);
-              }
-            }
-          });
-          // 12:30 AM (00:30) を追加
-          timeOptions.push({ value: '00:30', label: '12:30 AM' });
-          // 時間でソート
-          timeOptions.sort((a, b) => a.value.localeCompare(b.value));
-
-
-          const selectedOption = timeOptions.find(opt => opt.value === item.value);
-          const displayValue = selectedOption ? selectedOption.label : item.value;
-          const isOpen = openSelect === item.label;
-
-          return (
-            <div className="relative w-full">
-              {isOpen && (
-                <div
-                  className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg"
-                  style={{ maxHeight: '160px', overflowY: 'auto' }}
-                >
-                  <div className="py-1">
-                    {timeOptions.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className={`w-full text-left px-3 py-2 text-xs sm:text-sm ${item.value === option.value ? 'bg-primary/20' : 'hover:bg-gray-100'}`}
-                        onClick={() => {
-                          item.onChange(option.value);
-                          setOpenSelect(null);
-                        }}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        }
+        return (
+          <TimeDropdown value={item.value} onChange={item.onChange} label={item.label} />
+        );
 
       default:
         return null

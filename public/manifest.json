@@ -3,10 +3,12 @@
   "short_name": "TE・A・TE",
   "description": "うさぎのキャラクターと一緒に、心の健康をサポートするアプリ",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#fafbfc",
   "theme_color": "#a6daf4",
   "orientation": "portrait",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/icon-192x192.png",
@@ -21,7 +23,21 @@
       "purpose": "maskable any"
     }
   ],
-  "categories": ["health", "lifestyle", "wellness"],
+  "categories": ["health", "lifestyle", "wellness", "medical"],
   "lang": "ja",
-  "dir": "ltr"
+  "dir": "ltr",
+  "display_override": ["standalone", "minimal-ui"],
+  "edge_side_panel": {
+    "preferred_width": 400
+  },
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "handle_links": "preferred",
+  "protocol_handlers": [
+    {
+      "protocol": "web+teate",
+      "url": "/?protocol=%s"
+    }
+  ]
 }
