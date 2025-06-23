@@ -1,1177 +1,279 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Globe, User, ArrowRight, Sparkles } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useLanguage } from '../providers/LanguageProvider'
-import { useSupabase } from '../providers/SupabaseProvider'
-import { GoogleAuthButton } from '../components/GoogleAuthButton'
+import { useLanguage, Language } from '../providers/LanguageProvider'
+import { ArrowRight } from 'lucide-react'
 
-type OnboardingStep = 'language' | 'auth' | 'video-animation' | 'animation' | 'rabbit-name' | 'user-name' | 'complete'
+interface NameInputFormProps {
+  title: string;
+  description: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  buttonText: string;
+  placeholder: string;
+  maxLength: number;
+  t: (key: string) => string;
+}
+
+const NameInputForm: React.FC<NameInputFormProps> = ({ title, description, value, onChange, onSubmit, buttonText, placeholder, maxLength, t }) => (
+  <motion.div key={title} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
+    className="w-full flex justify-center items-center px-4">
+    <form onSubmit={onSubmit} className="w-full max-w-sm">
+      <div className="glass-effect p-8 rounded-2xl shadow-xl text-center">
+        <h1 className="text-2xl font-bold text-text mb-3">{title}</h1>
+        <p className="text-sm text-text/80 mb-6">{description}</p>
+      <input
+        type="text"
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          className="w-full px-4 py-3 mb-4 text-center text-text bg-white/80 rounded-xl border-none focus:ring-2 focus:ring-white/80 outline-none"
+        />
+        <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+          <button
+            type="submit"
+            disabled={!value.trim()}
+            className="w-full px-6 py-3 bg-slate-600 text-white font-semibold rounded-xl shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span>{buttonText}</span>
+            <ArrowRight size={18} />
+          </button>
+        </motion.div>
+        <p className="text-xs text-gray-500 mt-4">{t('onboarding.can_change_later')}</p>
+      </div>
+    </form>
+  </motion.div>
+);
+
+interface Subtitle {
+  id: number
+  startTime: number
+  endTime: number
+  text: string
+}
+
+type OnboardingStep = 'language' | 'video' | 'rabbit-name' | 'user-name'
 
 export default function OnboardingPage() {
   const router = useRouter()
-  const { language, setLanguage, t, getSupportedLanguages, translateText } = useLanguage()
-  const { user, loading } = useSupabase()
-
+  const { t, language, setLanguage, getSupportedLanguages, getLanguageLabel } = useLanguage()
+  
   const [step, setStep] = useState<OnboardingStep>('language')
-  const [isClient, setIsClient] = useState(false)
-  const [isInitialized, setIsInitialized] = useState(false)
-  const [authMethod, setAuthMethod] = useState<'google' | 'guest' | null>(null)
-  const [videoComplete, setVideoComplete] = useState(false)
-  const [animationComplete, setAnimationComplete] = useState(false)
+  const [subtitles, setSubtitles] = useState<Subtitle[]>([])
+  const [currentCaption, setCurrentCaption] = useState('')
+  const [videoNode, setVideoNode] = useState<HTMLVideoElement | null>(null)
   const [rabbitName, setRabbitName] = useState('')
   const [userName, setUserName] = useState('')
-  const [isMuted, setIsMuted] = useState(false)
-  const [videoLoading, setVideoLoading] = useState(true)
-  const [videoError, setVideoError] = useState(false)
-  const [translatedTexts, setTranslatedTexts] = useState<{ [key: string]: string }>({
-    'choose_language': 'Choose your language / 言語を選択してください',
-    'lets_get_started': "Let's get started with your journey!",
-    'supporting_mental_wellness': 'Supporting your mental wellness journey',
-    'continue_as_guest': 'Continue as Guest',
-    'data_secure': 'Your data is securely stored on your device',
-    'video_not_supported': 'Your browser does not support the video tag.',
-    'welcome_message': 'Welcome to your mental wellness journey!',
-    'rabbit_intro': 'Meet your friend who will guide you through this journey.',
-    'enter_rabbit_name': 'What would you like to name this friend?',
-    'rabbit_name_placeholder': 'Enter a name',
-    'next': 'Next',
-    'enter_your_name': 'What should we call you?',
-    'your_name_placeholder': 'Enter your name',
-    'complete': 'Complete',
-    'setup_complete': 'Setup Complete!',
-    'redirecting': 'Redirecting to your dashboard...',
-    'next_help': 'You can change the name later'
-  })
-  const [isTranslating, setIsTranslating] = useState(false)
-  const [translationsInitialized, setTranslationsInitialized] = useState(false)
+  const [videoSrc] = useState(`/opening.mp4?t=${new Date().getTime()}`)
+  const [isMobile, setIsMobile] = useState(false)
 
-  // クライアントサイドでの初期化
-  useEffect(() => {
-    setIsClient(true)
+  const videoRef = useCallback((node: HTMLVideoElement) => {
+    if (node !== null) {
+      setVideoNode(node)
+    }
   }, [])
 
-  // ユーザーの認証状態を監視
   useEffect(() => {
-    if (!loading && user) {
-      // ログイン済みユーザーの場合、名前設定ステップに進む
-      const hasCompletedNames = localStorage.getItem('rabbitName') && localStorage.getItem('userName')
-      if (hasCompletedNames) {
-        router.push('/')
-      } else {
-        setStep('rabbit-name')
-      }
-    }
-  }, [user, loading, router])
-
-  // 翻訳の初期化
-  useEffect(() => {
-    const initializeTranslations = async () => {
-      if (!isClient || !language || translationsInitialized) return
-
-      console.log('Initializing translations for language:', language)
-
-      const textsToTranslate: { [key: string]: string } = {
-        'choose_language': 'Choose your language / 言語を選択してください',
-        'lets_get_started': "Let's get started with your journey!",
-        'lets_get_started_ja': '自分の旅をはじめよう！',
-        'supporting_mental_wellness': 'Supporting your mental wellness journey',
-        'supporting_mental_wellness_ja': 'あなたの心の健康をサポートします',
-        'continue_as_guest': 'Continue as Guest',
-        'continue_as_guest_ja': 'ゲストで始める',
-        'data_secure': 'Your data is securely stored on your device',
-        'data_secure_ja': 'データはデバイスに安全に保存されます',
-        'video_not_supported': 'Your browser does not support the video tag.',
-        'video_not_supported_ja': 'ビデオを再生できません',
-        'welcome_message': 'Welcome to your mental wellness journey!',
-        'welcome_message_ja': '心をサポートする旅へようこそ！',
-        'welcome_sub_message': 'I hope that you will find this journey helpful.',
-        'welcome_sub_message_ja': 'この旅があなたの心をサポートすることを願っています。',
-        'rabbit_intro': 'Meet your friend who will guide you through this journey.',
-        'rabbit_intro_ja': 'この旅を導くあなたの友達に会いましょう。',
-        'enter_rabbit_name': 'What would you like to name this friend?',
-        'enter_rabbit_name_ja': 'この友達に何と名付けますか？',
-        'rabbit_name_placeholder': 'Enter a name',
-        'rabbit_name_placeholder_ja': '名前を入力してください',
-        'next': 'next',
-        'next_ja': '次へ',
-        'next_help': 'You can change the name later',
-        'next_help_ja': 'あとから変更できます',
-        'enter_your_name': 'What should we call you?',
-        'enter_your_name_ja': 'あなたの名前を教えてください',
-        'your_name_placeholder': 'Enter your name ',
-        'your_name_placeholder_ja': 'あなたの名前を入力してください',
-        'complete': 'Complete',
-        'complete_ja': '完了',
-        'setup_complete': 'Setup Complete!',
-        'setup_complete_ja': 'セットアップ完了！',
-        'redirecting': 'Redirecting to your dashboard...',
-        'redirecting_ja': 'ダッシュボードにリダイレクトしています...'
-      }
-
-      const translations: { [key: string]: string } = {}
-      const allKeys = new Set(Object.keys(textsToTranslate));
-
-      if (language === 'ja') {
-        for (const [key, text] of Object.entries(textsToTranslate)) {
-          if (key.endsWith('_ja')) {
-            const cleanKey = key.replace('_ja', '')
-            translations[cleanKey] = text
-            console.log(`Japanese text for ${cleanKey}:`, text)
-          } else {
-            const jaKey = `${key}_ja`;
-            if (!allKeys.has(jaKey)) {
-              translations[key] = text
-              console.log(`English text for ${key} (no Japanese version):`, text)
-            }
-          }
-        }
-        setTranslatedTexts(prev => ({ ...prev, ...translations }))
-      } else if (language === 'en') {
-        for (const [key, text] of Object.entries(textsToTranslate)) {
-          if (!key.endsWith('_ja')) {
-            translations[key] = text
-            console.log(`English text for ${key}:`, text)
-          }
-        }
-        setTranslatedTexts(prev => ({ ...prev, ...translations }))
-      } else {
-        setIsTranslating(true)
-
-        try {
-          for (const [key, text] of Object.entries(textsToTranslate)) {
-            if (!key.endsWith('_ja')) {
-              try {
-                const translation = await translateText(text)
-                translations[key] = translation
-                console.log(`${language} translation for ${key}:`, translation)
-              } catch (error) {
-                console.warn(`Translation failed for ${key}, using English:`, error)
-                translations[key] = text
-              }
-            }
-          }
-        } finally {
-          setIsTranslating(false)
-        }
-
-        console.log('Final translations:', translations)
-        setTranslatedTexts(prev => ({ ...prev, ...translations }))
-      }
-
-      console.log('Translation initialization completed for language:', language)
-      console.log('Updated translations:', translations)
-
-      setTranslationsInitialized(true)
-    }
-
-    if (isClient && language && !translationsInitialized) {
-      initializeTranslations()
-    }
-  }, [language, isClient, translationsInitialized])
+    const checkIsMobile = () => setIsMobile(window.innerWidth < 640)
+    checkIsMobile()
+    window.addEventListener('resize', checkIsMobile)
+    return () => window.removeEventListener('resize', checkIsMobile)
+  }, [])
 
   useEffect(() => {
-    if (isClient) {
-      console.log('Current step:', step)
+    if (localStorage.getItem('onboarding_completed')) {
+      router.push('/')
     }
-  }, [step, isClient])
+  }, [router])
+  
+  useEffect(() => {
+    if (step === 'rabbit-name') {
+      const existingRabbitName = localStorage.getItem('rabbitName')
+      if (existingRabbitName) setRabbitName(existingRabbitName)
+    } else if (step === 'user-name') {
+      const existingUserName = localStorage.getItem('userName')
+      if (existingUserName) setUserName(existingUserName)
+    }
+  }, [step])
+
+  const parseSRT = (srtContent: string): Subtitle[] => {
+    const blocks = srtContent.trim().replace(/\r/g, '').split('\n\n')
+    return blocks.map(block => {
+      const lines = block.split('\n')
+      if (lines.length < 2) return null
+      
+      const id = parseInt(lines[0], 10)
+      const timeLine = lines[1]
+      const text = lines.slice(2).join('<br/>')
+      
+      const timeMatch = timeLine.match(/(\d{2}):(\d{2}):(\d{2}),(\d{3}) --> (\d{2}):(\d{2}):(\d{2}),(\d{3})/)
+      if (!timeMatch) return null
+      
+      const timeToMs = (h:string, m:string, s:string, ms:string) => 
+          parseInt(h, 10) * 3600000 + parseInt(m, 10) * 60000 + parseInt(s, 10) * 1000 + parseInt(ms, 10)
+
+      const startTime = timeToMs(timeMatch[1], timeMatch[2], timeMatch[3], timeMatch[4])
+      const endTime = timeToMs(timeMatch[5], timeMatch[6], timeMatch[7], timeMatch[8])
+      
+      return { id, startTime, endTime, text }
+    }).filter((sub): sub is Subtitle => sub !== null)
+  }
 
   useEffect(() => {
-    if (!isClient) return
+    if (step !== 'video' || !language) return
 
-    if (!isInitialized) {
-      setIsInitialized(true)
+    const getSubtitleFile = (lang: Language): string => {
+        const subtitleMap: Record<Language, string> = {
+            'en': '/opening_en.srt', 'ja': '/opening_ja.srt', 'zh': '/opening_zh.srt',
+            'ko': '/opening_ko.srt', 'es': '/opening_es.srt', 'fr': '/opening_fr.srt',
+            'de': '/opening_de.srt', 'hi': '/opening_hi.srt', 'ar': '/opening_ar.srt',
+        };
+        return subtitleMap[lang] || '/opening_en.srt';
+    }
 
-      const hasCompletedOnboarding = localStorage.getItem('onboarding_completed')
-      const hasCompletedNames = localStorage.getItem('rabbitName') && localStorage.getItem('userName')
-
-      if (hasCompletedOnboarding && hasCompletedNames) {
-        router.push('/')
-        return
+    const loadSubtitles = async () => {
+      try {
+        const subtitleFile = getSubtitleFile(language)
+        const response = await fetch(subtitleFile)
+        if (!response.ok) throw new Error(`Subtitle file not found for language: ${language}`);
+        const srtContent = await response.text()
+        const parsed = parseSRT(srtContent)
+        setSubtitles(parsed)
+      } catch (error) {
+        console.error('Error loading subtitles:', error)
+        setSubtitles([])
       }
     }
-  }, [isInitialized, router, isClient])
+    loadSubtitles()
+  }, [step, language])
 
-  const handleLanguageSelect = (lang: 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi' | 'ar') => {
-    console.log('Language selected:', lang)
+  useEffect(() => {
+    if (!videoNode || subtitles.length === 0) return
+
+    const updateCaption = () => {
+      const currentTime = videoNode.currentTime * 1000
+      const activeSubtitle = subtitles.find(
+        (s) => currentTime >= s.startTime && currentTime <= s.endTime
+      )
+      setCurrentCaption(activeSubtitle?.text || '')
+    }
+
+    videoNode.addEventListener('timeupdate', updateCaption)
+    return () => videoNode.removeEventListener('timeupdate', updateCaption)
+  }, [subtitles, videoNode])
+
+  const handleLanguageSelect = (lang: Language) => {
     setLanguage(lang)
-    setTranslationsInitialized(false)
-    setTranslatedTexts({
-      'choose_language': 'Choose your language / 言語を選択してください',
-      'lets_get_started': "Let's get started with your journey!",
-      'supporting_mental_wellness': 'Supporting your mental wellness journey',
-      'continue_as_guest': 'Continue as Guest',
-      'data_secure': 'Your data is securely stored on your device',
-      'video_not_supported': 'Your browser does not support the video tag.',
-      'welcome_message': 'Welcome to your mental wellness journey!',
-      'rabbit_intro': 'Meet your friend who will guide you through this journey.',
-      'enter_rabbit_name': 'What would you like to name this friend?',
-      'rabbit_name_placeholder': 'Enter a name',
-      'next': 'Next',
-      'enter_your_name': 'What should we call you?',
-      'your_name_placeholder': 'Enter your name',
-      'complete': 'Complete',
-      'setup_complete': 'Setup Complete!',
-      'redirecting': 'Redirecting to your dashboard...',
-      'next_help': 'You can change the name later'
-    })
-    setStep('auth')
+    setStep('video')
   }
-
-  const handleAuthSelect = async (method: 'google' | 'guest') => {
-    setAuthMethod(method)
-
-    if (method === 'guest') {
-      localStorage.setItem('auth_method', 'guest')
-      localStorage.setItem('user_id', `guest_${Date.now()}`)
-
-      const hasCompletedNames = localStorage.getItem('rabbitName') && localStorage.getItem('userName')
-      console.log('hasCompletedNames:', hasCompletedNames)
-
-      if (hasCompletedNames) {
-        console.log('Names completed, going to animation step')
-        setStep('animation')
-      } else {
-        console.log('Names not completed, showing video animation step')
-        setVideoLoading(true)
-        setVideoError(false)
-        setStep('video-animation')
-      }
-    }
-    // Google認証の場合は、GoogleAuthButtonコンポーネントが処理する
-  }
-
-  const handleVideoComplete = () => {
-    setVideoComplete(true)
-    setTimeout(() => {
-      setStep('animation')
-    }, 1000)
-  }
-
-  const toggleMute = () => {
-    setIsMuted(!isMuted)
-  }
-
-  const handleAnimationComplete = () => {
-    setAnimationComplete(true)
-    setTimeout(() => {
+  
+  const handleVideoEnd = () => {
       setStep('rabbit-name')
-    }, 1000)
   }
 
-  const handleRabbitNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    if (value.length <= 20) {
-      setRabbitName(value);
-    }
-  };
-
-  const handleUserNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    if (value.length <= 30) {
-      setUserName(value);
-    }
-  };
-
-  const handleRabbitNameSubmit = () => {
+  const handleRabbitNameSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
     if (rabbitName.trim()) {
       localStorage.setItem('rabbitName', rabbitName.trim())
       setStep('user-name')
     }
   }
 
-  const handleUserNameSubmit = () => {
+  const handleUserNameSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
     if (userName.trim()) {
       localStorage.setItem('userName', userName.trim())
-      localStorage.setItem('has_seen_intro_video', 'true')
       localStorage.setItem('onboarding_completed', 'true')
-      setStep('complete')
-
-      setTimeout(() => {
         router.push('/')
-      }, 2000)
     }
   }
 
-  if (!isClient) {
-    return (
-      <div style={{
-        minHeight: '100vh',
-        width: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: '2rem',
-        position: 'relative',
-        backgroundImage: "url('/opening.png')",
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-        backgroundColor: 'transparent'
-      }}>
-        <div className="glass-effect max-w-md w-full flex flex-col items-center" style={{
-          background: 'rgba(255, 255, 255, 0.8)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          padding: '2rem 1.5rem',
-          gap: '2rem',
-          borderRadius: '24px'
-        }}>
-          <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-            <Globe size={48} />
-            <p style={{
-              fontSize: '14px',
-              color: '#3a4664',
-              opacity: 0.8,
-              lineHeight: '1.6',
-              whiteSpace: 'pre-line'
-            }}>
-              Choose your language / 言語を選択してください
-            </p>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  const renderLanguageStep = () => {
-    const languageLabels: { [key: string]: { label: string, nativeLabel: string } } = {
-      'ja': { label: 'Japanese', nativeLabel: '日本語' },
-      'en': { label: 'English', nativeLabel: 'English' },
-      'zh': { label: 'Chinese', nativeLabel: '中文' },
-      'ko': { label: 'Korean', nativeLabel: '한국어' },
-      'es': { label: 'Spanish', nativeLabel: 'Español' },
-      'fr': { label: 'French', nativeLabel: 'Français' },
-      'de': { label: 'German', nativeLabel: 'Deutsch' },
-      'hi': { label: 'Hindi', nativeLabel: 'हिन्दी' },
-      'ar': { label: 'Arabic', nativeLabel: 'العربية' }
-    }
-
-    return (
-      <div style={{
-        width: 'auto',
-        maxWidth: '100vw',
-        zIndex: 10000,
-        textAlign: 'center',
-        padding: '1rem'
-      }}>
-        <div className="glass-effect max-w-md w-full flex flex-col items-center" style={{
-          background: 'rgba(255, 255, 255, 0.8)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          padding: '2rem 1.5rem',
-          gap: '2rem',
-          borderRadius: '24px'
-        }}>
-          <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-            <Globe size={48} />
-            <p style={{
-              fontSize: '14px',
-              color: '#3a4664',
-              opacity: 0.8,
-              lineHeight: '1.6',
-              whiteSpace: 'pre-line'
-            }}>
-              {translatedTexts['choose_language'] || 'Choose your language / 言語を選択してください'}
-            </p>
-          </div>
-
-          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+  const renderLanguageSelection = () => (
+    <motion.div key="language-select" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="flex flex-col items-center justify-center min-h-screen p-4">
+      <div className="w-full max-w-sm">
+        <div className="glass-effect p-8 rounded-2xl shadow-xl text-center">
+          <h1 className="text-2xl font-bold mb-6 text-gray-700">{t('onboarding.select_language')}</h1>
+          <div className="flex flex-col space-y-3">
             {getSupportedLanguages().map((lang) => (
-              <button
-                key={lang}
-                onClick={() => handleLanguageSelect(lang)}
-                style={{
-                  width: '100%',
-                  height: '44px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '0 16px',
-                  background: language === lang ? 'rgba(58, 70, 100, 0.1)' : 'transparent',
-                  border: '1px solid rgba(58, 70, 100, 0.2)',
-                  borderRadius: '12px',
-                  color: '#3a4664',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  fontSize: '16px'
-                }}
-              >
-                <span style={{ fontWeight: language === lang ? '600' : '400' }}>
-                  {languageLabels[lang].nativeLabel}
-                </span>
-                <span style={{
-                  fontSize: '14px',
-                  opacity: 0.6,
-                  fontWeight: language === lang ? '500' : '400'
-                }}>
-                  {languageLabels[lang].label}
-                </span>
-              </button>
+              <motion.button key={lang} onClick={() => handleLanguageSelect(lang as Language)}
+                className="w-full px-4 py-3 bg-white/50 text-gray-800 font-semibold rounded-xl shadow-sm hover:bg-white/80 focus:outline-none focus:ring-2 focus:ring-white/50 transition-all duration-200 ease-in-out transform hover:scale-105"
+                whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                {getLanguageLabel(lang as Language)}
+              </motion.button>
             ))}
           </div>
         </div>
       </div>
-    )
-  }
-
-  const renderAuthStep = () => {
-    console.log('Rendering auth step with language:', language)
-    console.log('Translated texts:', translatedTexts)
-    console.log('Is translating:', isTranslating)
-
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-transparent">
-        <div className="w-full flex justify-center items-center">
-          <div className="glass-effect max-w-md w-full flex flex-col items-center" style={{
-            background: 'rgba(255, 255, 255, 0.8)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            padding: '2rem 1.5rem',
-            gap: '2rem',
-            borderRadius: '24px'
-          }}>
-            <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-              <h1 style={{
-                fontSize: '24px',
-                fontWeight: '700',
-                color: '#3a4664',
-                marginBottom: '12px',
-                lineHeight: '1.4',
-                whiteSpace: 'pre-line'
-              }}>
-                {isTranslating ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                    <div style={{
-                      width: '16px',
-                      height: '16px',
-                      border: '2px solid rgba(58, 70, 100, 0.3)',
-                      borderTop: '2px solid #3a4664',
-                      borderRadius: '50%',
-                      animation: 'spin 1s linear infinite'
-                    }} />
-                    <span>Translating...</span>
-                  </div>
-                ) : (
-                  translatedTexts['lets_get_started'] || "Let's get started with your journey!"
-                )}
-              </h1>
-              <p style={{
-                fontSize: '14px',
-                color: '#3a4664',
-                opacity: 0.8,
-                lineHeight: '1.6',
-                whiteSpace: 'pre-line'
-              }}>
-                {isTranslating ? 'Please wait while we translate the content...' : (
-                  translatedTexts['supporting_mental_wellness'] || 'Supporting your mental wellness journey'
-                )}
-              </p>
-            </div>
-
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <GoogleAuthButton
-                mode="signin"
-                redirectTo="/"
-                className="w-full"
-              />
-
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-300" />
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="px-2 bg-white text-gray-500">または</span>
-                </div>
-              </div>
-
-              <button
-                onClick={() => handleAuthSelect('guest')}
-                disabled={isTranslating}
-                style={{
-                  width: '100%',
-                  height: '44px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  background: 'white',
-                  color: '#3a4664',
-                  border: 'none',
-                  borderRadius: '12px',
-                  cursor: isTranslating ? 'not-allowed' : 'pointer',
-                  fontSize: '16px',
-                  fontWeight: '500',
-                  padding: '0 16px',
-                  opacity: isTranslating ? 0.6 : 1
-                }}
-              >
-                <User size={18} />
-                <span>{isTranslating ? 'Translating...' : (translatedTexts['continue_as_guest'] || 'Continue as Guest')}</span>
-              </button>
-            </div>
-
-            <p style={{
-              fontSize: '12px',
-              color: '#3a4664',
-              opacity: 0.5,
-              textAlign: 'center',
-              marginTop: '1rem'
-            }}>
-              {isTranslating ? 'Please wait...' : (translatedTexts['data_secure'] || 'Your data is securely stored on your device')}
-            </p>
+    </motion.div>
+  )
+  
+  const renderVideo = () => (
+    <motion.div key="video" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
+      className="w-full h-full flex items-center justify-center">
+      <div className="relative w-full h-full sm:h-auto sm:aspect-video max-w-5xl">
+        <video ref={videoRef} src={videoSrc} autoPlay playsInline onEnded={handleVideoEnd}
+          className="w-full h-full object-contain sm:rounded-lg sm:shadow-2xl" />
+        {currentCaption && (
+          <div className="absolute bottom-4 left-0 right-0 px-2 sm:px-4 pointer-events-none text-center">
+            <div className="bg-black/70 text-white text-center text-xs sm:text-sm md:text-base p-2 sm:p-3 rounded-lg inline-block"
+                 dangerouslySetInnerHTML={{ __html: currentCaption }} />
           </div>
-        </div>
-
-        <style jsx>{`
-          @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
-        `}</style>
+        )}
       </div>
-    )
-  }
-
-  const renderVideoAnimationStep = () => {
-    console.log('Rendering video animation step')
-    return (
-      <div
-        className="min-h-screen flex items-center justify-center"
-        style={{
-          position: 'relative',
-          backgroundImage: "url('/opening.png')",
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundRepeat: 'no-repeat'
-        }}
-      >
-        <div className="relative w-full h-full flex items-center justify-center p-4">
-          {videoLoading && (
-            <div style={{
-              position: 'absolute',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              color: 'white',
-              fontSize: '18px',
-              zIndex: 150
-            }}>
-              Loading video...
-            </div>
-          )}
-
-          {videoError && (
-            <div style={{
-              position: 'absolute',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              color: 'white',
-              fontSize: '18px',
-              textAlign: 'center',
-              zIndex: 150
-            }}>
-              <p>Video could not be loaded.</p>
-              <button
-                onClick={() => {
-                  setVideoError(false)
-                  setVideoLoading(true)
-                  const video = document.querySelector('video') as HTMLVideoElement
-                  if (video) {
-                    video.load()
-                  }
-                }}
-                style={{
-                  marginTop: '10px',
-                  padding: '8px 16px',
-                  background: 'rgba(255, 255, 255, 0.2)',
-                  border: 'none',
-                  borderRadius: '8px',
-                  color: 'white',
-                  cursor: 'pointer'
-                }}
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          <video
-            autoPlay
-            muted={isMuted}
-            playsInline
-            onEnded={handleVideoComplete}
-            onLoadStart={() => {
-              console.log('Video loading started')
-              setVideoLoading(true)
-              setVideoError(false)
-            }}
-            onCanPlay={() => {
-              console.log('Video can play')
-              setVideoLoading(false)
-            }}
-            onError={(e) => {
-              console.error('Video error:', e)
-              setVideoError(true)
-              setVideoLoading(false)
-            }}
-            onLoadedData={() => {
-              console.log('Video data loaded')
-              setVideoLoading(false)
-            }}
-            onPlay={() => {
-              console.log('Video started playing')
-              setVideoLoading(false)
-            }}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'contain',
-              maxWidth: '70vw',
-              maxHeight: '70vh',
-              borderRadius: '20px',
-              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.3)',
-              backgroundColor: 'white',
-              zIndex: 100,
-              display: 'block',
-              minHeight: '200px',
-              opacity: videoLoading ? 0.5 : 1
-            }}
-          >
-            <source src="/opening.mp4" type="video/mp4" />
-            <p style={{ color: 'white', textAlign: 'center', padding: '20px' }}>
-              {translatedTexts['video_not_supported'] || 'Your browser does not support the video tag.'}
-            </p>
-          </video>
-
-          <button
-            onClick={toggleMute}
-            style={{
-              position: 'absolute',
-              top: '20px',
-              right: '20px',
-              background: 'rgba(0, 0, 0, 0.5)',
-              color: 'white',
-              border: 'none',
-              borderRadius: '50%',
-              width: '40px',
-              height: '40px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              zIndex: 200
-            }}
-          >
-            {isMuted ? '🔇' : '🔊'}
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  const renderAnimationStep = () => (
-    <div className="w-full flex justify-center items-center px-4">
-      <div className="w-full max-w-[400px]">
-        <div className="glass-effect" style={{
-          background: 'rgba(255, 255, 255, 0.85)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          borderRadius: '24px',
-          padding: '2rem 1.5rem',
-          textAlign: 'center'
-        }}>
-          <motion.div
-            initial={{ scale: 0, rotate: -180 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ duration: 1, ease: "easeOut" }}
-            className="relative"
-            style={{ marginBottom: '2rem' }}
-          >
-            <div className="w-32 h-32 mx-auto relative">
-              <motion.div
-                className="absolute inset-0 bg-gradient-to-br from-primary/30 to-secondary/30 rounded-full"
-                animate={{
-                  scale: [1, 1.2, 1],
-                  opacity: [0.5, 0.8, 0.5]
-                }}
-                transition={{
-                  duration: 2,
-                  repeat: Infinity,
-                  ease: "easeInOut"
-                }}
-              />
-              <img
-                src="/rabbit-stay.png"
-                alt="Rabbit"
-                className="relative z-10 w-20 h-20"
-              />
-            </div>
-
-            {[...Array(8)].map((_, i) => (
-              <motion.div
-                key={i}
-                className="absolute w-2 h-2 bg-yellow-400 rounded-full"
-                style={{
-                  left: '50%',
-                  top: '50%',
-                  transformOrigin: `0 ${60 + i * 10}px`,
-                  transform: `rotate(${i * 45}deg) translateY(-${60 + i * 10}px)`
-                }}
-                animate={{
-                  opacity: [0, 1, 0],
-                  scale: [0, 1, 0]
-                }}
-                transition={{
-                  duration: 2,
-                  repeat: Infinity,
-                  delay: i * 0.2
-                }}
-              />
-            ))}
-          </motion.div>
-
-          <div className="space-y-4 text-center">
-            <h1 style={{
-              fontSize: '24px',
-              fontWeight: '700',
-              color: '#3a4664',
-              marginBottom: '12px',
-              lineHeight: '1.4',
-              whiteSpace: 'pre-line'
-            }}>
-              {translatedTexts['welcome_message'] || 'Welcome to your mental wellness journey!'}
-            </h1>
-            <p style={{
-              fontSize: '14px',
-              color: '#3a4664',
-              opacity: 0.8,
-              lineHeight: '1.6',
-              whiteSpace: 'pre-line'
-            }}>
-              {translatedTexts['welcome_sub_message'] || 'I hope that you will find this journey helpful.'}
-            </p>
-          </div>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 2 }}
-            className="space-y-2 mt-6"
-          >
-            <div className="flex justify-center space-x-1">
-              {[...Array(3)].map((_, i) => (
-                <motion.div
-                  key={i}
-                  className="w-2 h-2 bg-primary rounded-full"
-                  animate={{
-                    opacity: [0.3, 1, 0.3],
-                    scale: [1, 1.2, 1]
-                  }}
-                  transition={{
-                    duration: 1.5,
-                    repeat: Infinity,
-                    delay: i * 0.3
-                  }}
-                />
-              ))}
-            </div>
-            <p style={{
-              fontSize: '14px',
-              color: '#3a4664',
-              opacity: 0.8
-            }}>
-              {translatedTexts['setup_complete'] || 'Setup Complete!'}
-            </p>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 4 }}
-            onAnimationComplete={handleAnimationComplete}
-          />
-        </div>
-      </div>
-    </div>
+    </motion.div>
   )
 
   const renderRabbitNameStep = () => (
-    <div className="w-full flex justify-center items-center px-4">
-      <div className="w-full max-w-[400px]">
-        <div className="glass-effect" style={{
-          background: 'rgba(255, 255, 255, 0.85)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          borderRadius: '24px',
-          padding: '2rem 1.5rem',
-          textAlign: 'center'
-        }}>
-          <h1 style={{
-            fontSize: '24px',
-            fontWeight: '700',
-            color: '#3a4664',
-            marginBottom: '12px',
-            lineHeight: '1.4',
-            whiteSpace: 'pre-line'
-          }}>
-            {translatedTexts['enter_rabbit_name'] || 'What would you like to name this friend?'}
-          </h1>
-
-          <p style={{
-            fontSize: '14px',
-            color: '#3a4664',
-            opacity: 0.8,
-            marginBottom: '24px',
-            whiteSpace: 'pre-line',
-            lineHeight: '1.6'
-          }}>
-            {translatedTexts['rabbit_intro'] || 'Meet your friend who will guide you through this journey.'}
-          </p>
-
-          <div className="mb-3">
-            <input
-              type="text"
-              value={rabbitName}
-              onChange={handleRabbitNameChange}
-              placeholder={translatedTexts['rabbit_name_placeholder'] || 'Enter a name'}
-              style={{
-                width: '100%',
-                height: '44px',
-                padding: '0 16px',
-                fontSize: '16px',
-                textAlign: 'center',
-                color: '#3a4664',
-                background: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                outline: 'none'
-              }}
-            />
-          </div>
-
-          <div style={{ width: '100%', marginBottom: '8px' }}>
-            <button
-              onClick={handleRabbitNameSubmit}
-              disabled={!rabbitName.trim()}
-              style={{
-                width: '100%',
-                height: '44px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                background: 'transparent',
-                color: '#3a4664',
-                border: 'none',
-                cursor: 'pointer',
-                opacity: !rabbitName.trim() ? '0.5' : '1',
-                fontSize: '16px',
-                fontWeight: '500'
-              }}
-            >
-              <span>{translatedTexts['next'] || 'Next'}</span>
-              <div style={{
-                width: '32px',
-                height: '32px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: '#3a4664',
-                borderRadius: '50%'
-              }}>
-                <ArrowRight size={18} />
-              </div>
-            </button>
-          </div>
-
-          <p style={{
-            fontSize: '12px',
-            color: '#3a4664',
-            opacity: '0.5',
-            marginTop: '16px'
-          }}>
-            {translatedTexts['next_help'] || 'あとから変更できます'}
-          </p>
-        </div>
-      </div>
-    </div>
-  )
+    <NameInputForm
+      title={t('onboarding.rabbit_name_title')}
+      description={t('onboarding.rabbit_intro')}
+      value={rabbitName}
+      onChange={(e) => setRabbitName(e.target.value)}
+      onSubmit={handleRabbitNameSubmit}
+      buttonText={t('next')}
+      placeholder={t('onboarding.name_placeholder')}
+      maxLength={20}
+      t={t}
+    />
+  );
 
   const renderUserNameStep = () => (
-    <div className="w-full flex justify-center items-center px-4">
-      <div className="w-full max-w-[400px]">
-        <div className="glass-effect" style={{
-          background: 'rgba(255, 255, 255, 0.85)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          borderRadius: '24px',
-          padding: '2rem 1.5rem',
-          textAlign: 'center'
-        }}>
-          <h1 style={{
-            fontSize: '24px',
-            fontWeight: '700',
-            color: '#3a4664',
-            marginBottom: '12px',
-            lineHeight: '1.4',
-            whiteSpace: 'pre-line'
-          }}>
-            {translatedTexts['enter_your_name'] || 'What should we call you?'}
-          </h1>
+    <NameInputForm
+      title={t('onboarding.user_name_title')}
+      description={t('onboarding.user_intro')}
+          value={userName}
+      onChange={(e) => setUserName(e.target.value)}
+      onSubmit={handleUserNameSubmit}
+      buttonText={t('complete')}
+      placeholder={t('onboarding.name_placeholder')}
+      maxLength={30}
+      t={t}
+    />
+  );
 
-          <p style={{
-            fontSize: '14px',
-            color: '#3a4664',
-            opacity: 0.8,
-            marginBottom: '24px',
-            whiteSpace: 'pre-line',
-            lineHeight: '1.6'
-          }}>
-            {translatedTexts['rabbit_intro'] || 'Meet your companion who will guide you through this journey.'}
-          </p>
+  const renderStep = () => {
+    switch (step) {
+      case 'language': return renderLanguageSelection()
+      case 'video': return renderVideo()
+      case 'rabbit-name': return renderRabbitNameStep()
+      case 'user-name': return renderUserNameStep()
+      default: return null
+    }
+  }
 
-          <div className="mb-3">
-            <input
-              type="text"
-              value={userName}
-              onChange={handleUserNameChange}
-              placeholder={translatedTexts['your_name_placeholder'] || 'Enter your name (max 30 characters)'}
-              style={{
-                width: '100%',
-                height: '44px',
-                padding: '0 16px',
-                fontSize: '16px',
-                textAlign: 'center',
-                color: '#3a4664',
-                background: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                outline: 'none'
-              }}
-            />
-          </div>
-
-          <div style={{ width: '100%', marginBottom: '8px' }}>
-            <button
-              onClick={handleUserNameSubmit}
-              disabled={!userName.trim()}
-              style={{
-                width: '100%',
-                height: '44px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                background: 'transparent',
-                color: '#3a4664',
-                border: 'none',
-                cursor: 'pointer',
-                opacity: !userName.trim() ? '0.5' : '1',
-                fontSize: '16px',
-                fontWeight: '500'
-              }}
-            >
-              <span>{translatedTexts['next'] || 'Next'}</span>
-              <div style={{
-                width: '32px',
-                height: '32px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: '#3a4664',
-                borderRadius: '50%'
-              }}>
-                <ArrowRight size={18} />
-              </div>
-            </button>
-          </div>
-
-          <p style={{
-            fontSize: '12px',
-            color: '#3a4664',
-            opacity: '0.5',
-            marginTop: '16px'
-          }}>
-            {translatedTexts['next_help'] || 'あとから変更できます'}
-          </p>
-        </div>
-      </div>
-    </div>
-  )
-
-  const renderCompleteStep = () => (
-    <div className="w-full flex justify-center items-center px-4">
-      <div className="w-full max-w-[400px]">
-        <div className="glass-effect" style={{
-          background: 'rgba(255, 255, 255, 0.85)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          borderRadius: '24px',
-          padding: '2rem 1.5rem',
-          textAlign: 'center'
-        }}>
-          <motion.div
-            animate={{
-              rotate: [0, 5, -5, 0],
-              scale: [1, 1.1, 1]
-            }}
-            transition={{
-              duration: 2,
-              repeat: Infinity,
-              ease: "easeInOut"
-            }}
-            className="relative"
-            style={{ marginBottom: '2rem' }}
-          >
-            <div className="w-32 h-32 mx-auto relative">
-              <motion.div
-                className="absolute inset-0 bg-gradient-to-br from-primary/30 to-secondary/30 rounded-full"
-                animate={{
-                  scale: [1, 1.2, 1],
-                  opacity: [0.5, 0.8, 0.5]
-                }}
-                transition={{
-                  duration: 2,
-                  repeat: Infinity,
-                  ease: "easeInOut"
-                }}
-              />
-              <img
-                src="/rabbit-stay.png"
-                alt="Rabbit"
-                className="relative z-10 w-20 h-20"
-              />
-            </div>
-
-            {[...Array(8)].map((_, i) => (
-              <motion.div
-                key={i}
-                className="absolute w-2 h-2 bg-yellow-400 rounded-full"
-                style={{
-                  left: '50%',
-                  top: '50%',
-                  transformOrigin: `0 ${60 + i * 10}px`,
-                  transform: `rotate(${i * 45}deg) translateY(-${60 + i * 10}px)`
-                }}
-                animate={{
-                  opacity: [0, 1, 0],
-                  scale: [0, 1, 0]
-                }}
-                transition={{
-                  duration: 2,
-                  repeat: Infinity,
-                  delay: i * 0.2
-                }}
-              />
-            ))}
-          </motion.div>
-
-          <div className="space-y-4 text-center">
-            <h1 style={{
-              fontSize: '24px',
-              fontWeight: '700',
-              color: '#3a4664',
-              marginBottom: '12px',
-              lineHeight: '1.4',
-              whiteSpace: 'pre-line'
-            }}>
-              {translatedTexts['setup_complete'] || 'Setup Complete!'}
-            </h1>
-            <p style={{
-              fontSize: '14px',
-              color: '#3a4664',
-              opacity: 0.8,
-              lineHeight: '1.6',
-              whiteSpace: 'pre-line'
-            }}>
-              {translatedTexts['redirecting'] || 'Redirecting to your dashboard...'}
-            </p>
-          </div>
-
-          <motion.div
-            animate={{ opacity: [0.5, 1, 0.5] }}
-            transition={{ duration: 2, repeat: Infinity }}
-            className="flex justify-center mt-6"
-          >
-            <Sparkles size={32} />
-          </motion.div>
-        </div>
-      </div>
-    </div>
-  )
+  const backgroundUrl = step === 'video' 
+    ? (isMobile ? "url('/mobile-bg.png')" : "url('/bg.png')") 
+    : "url('/opening.png')";
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      width: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: '2rem',
-      position: 'relative',
-      backgroundImage: "url('/opening.png')",
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-      backgroundRepeat: 'no-repeat',
-      backgroundColor: 'transparent'
-    }}>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={step}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          className="w-full"
-        >
-          {step === 'language' && (
-            <div className="min-h-screen flex flex-col justify-center items-center">
-              {renderLanguageStep()}
-            </div>
-          )}
-
-          {step === 'auth' && (
-            <div className="min-h-screen flex items-center justify-center">
-              {renderAuthStep()}
-            </div>
-          )}
-
-          {step === 'video-animation' && (
-            <div className="w-full h-full">
-              {renderVideoAnimationStep()}
-            </div>
-          )}
-
-          {step === 'animation' && (
-            <div className="h-full w-full">
-              {renderAnimationStep()}
-            </div>
-          )}
-
-          {step === 'rabbit-name' && (
-            <div className="min-h-screen flex items-center justify-center">
-              {renderRabbitNameStep()}
-            </div>
-          )}
-
-          {step === 'user-name' && (
-            <div className="min-h-screen flex items-center justify-center">
-              {renderUserNameStep()}
-            </div>
-          )}
-
-          {step === 'complete' && (
-            <div className="min-h-screen flex items-center justify-center">
-              {renderCompleteStep()}
-            </div>
-          )}
-        </motion.div>
+    <div className="min-h-screen w-full flex items-center justify-center bg-cover bg-center transition-all duration-500" style={{ backgroundImage: backgroundUrl }}>
+      <AnimatePresence mode="wait">
+        {renderStep()}
       </AnimatePresence>
     </div>
   )

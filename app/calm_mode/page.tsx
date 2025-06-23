@@ -62,7 +62,21 @@ export default function CalmModePage() {
 
   // カウント音レベルを切り替え
   const toggleCountSoundLevel = () => {
-    setCountSoundLevel((prev) => (prev + 1) % 4)
+    // 現在の音声の再生位置を保存
+    const currentBeepTime = audioBeepRef.current?.currentTime || 0;
+    const currentSwitchTime = audioSwitchRef.current?.currentTime || 0;
+    
+    setCountSoundLevel((prev) => (prev + 1) % 4);
+    
+    // 音声の再生位置を復元（次のフレームで実行）
+    setTimeout(() => {
+      if (audioBeepRef.current) {
+        audioBeepRef.current.currentTime = currentBeepTime;
+      }
+      if (audioSwitchRef.current) {
+        audioSwitchRef.current.currentTime = currentSwitchTime;
+      }
+    }, 0);
   }
 
   // 音声再生のヘルパー関数
@@ -70,7 +84,12 @@ export default function CalmModePage() {
     if (!audioRef.current) return;
     
     try {
-      // 音声を最初から再生するためにcurrentTimeをリセット
+      // 音声が既に再生中の場合は、現在の位置から再生を継続
+      if (!audioRef.current.paused) {
+        return;
+      }
+      
+      // 新しい音声の場合は最初から再生
       audioRef.current.currentTime = 0;
       await audioRef.current.play();
     } catch (error) {
@@ -214,7 +233,7 @@ export default function CalmModePage() {
     return () => {
       if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
     }
-  }, [isActive, countSoundLevel]);
+  }, [isActive]);
 
   const startBreathingSession = () => {
     const startTime = Date.now() - (totalTime * 1000)

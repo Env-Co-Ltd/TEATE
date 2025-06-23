@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { useLanguage } from '../providers/LanguageProvider'
 import { useSupabase } from '../providers/SupabaseProvider'
@@ -9,6 +10,7 @@ import { Heart, TrendingUp, Calendar } from 'lucide-react'
 export function MoodSlider() {
   const { t, language } = useLanguage()
   const { supabase } = useSupabase()
+  const pathname = usePathname()
   const [mood, setMood] = useState(5)
   const [hasLoggedToday, setHasLoggedToday] = useState(false)
   const [isConnected, setIsConnected] = useState(false)
@@ -21,7 +23,7 @@ export function MoodSlider() {
     checkSupabaseConnection()
     checkTodaysMoodLog()
     calculateWeeklyStats()
-  }, [])
+  }, [pathname])
 
   const checkSupabaseConnection = async () => {
     try {
@@ -36,23 +38,63 @@ export function MoodSlider() {
     const today = new Date().toISOString().split('T')[0]
     const userId = localStorage.getItem('userId') || 'anonymous'
     
+    console.log('=== MoodSlider checkTodaysMoodLog ===')
+    console.log('Today:', today)
+    console.log('UserId:', userId)
+    console.log('IsConnected:', isConnected)
+    
+    let latestTime: string | null = null
+    let logged = false
+
     if (isConnected) {
       try {
-        const { data } = await supabase.from('mood_logs').select('*').eq('user_id', userId).eq('date', today).single()
-        if (data) {
-          setMood(data.score)
-          setHasLoggedToday(true)
-          setTodayLogTime(data.created_at)
+        const { data } = await supabase.from('mood_logs').select('score, created_at').eq('user_id', userId).eq('date', today).order('created_at', { ascending: false }).limit(1)
+        console.log('Supabase data:', data)
+        if (data && data.length > 0) {
+          setMood(data[0].score)
+          latestTime = data[0].created_at
+          logged = true
+          console.log('Using Supabase data:', { score: data[0].score, time: data[0].created_at })
         }
-      } catch (error) {}
-    } else {
-      const savedMood = localStorage.getItem(`mood_${today}`)
-      if (savedMood) {
-        setMood(parseInt(savedMood))
-        setHasLoggedToday(true)
-        setTodayLogTime(localStorage.getItem(`mood_time_${today}`))
+      } catch (error) {
+        console.error('Supabase error:', error)
       }
     }
+    
+    // LocalStorageもチェックして、より新しい記録があれば更新する
+    const homeMoodTime = localStorage.getItem(`mood_time_${today}`)
+    console.log('Home mood time from localStorage:', homeMoodTime)
+    if (homeMoodTime && (!latestTime || new Date(homeMoodTime) > new Date(latestTime))) {
+        const savedMood = localStorage.getItem(`mood_${today}`);
+        console.log('Home mood from localStorage:', savedMood)
+        if(savedMood) {
+            setMood(parseInt(savedMood));
+            latestTime = homeMoodTime;
+            logged = true;
+            console.log('Using home mood from localStorage:', { score: savedMood, time: homeMoodTime })
+        }
+    }
+
+    const trainingMoodsRaw = localStorage.getItem(`training_mood_${today}`);
+    console.log('Training moods raw from localStorage:', trainingMoodsRaw)
+    if (trainingMoodsRaw) {
+        const trainingMoods = JSON.parse(trainingMoodsRaw);
+        console.log('Parsed training moods:', trainingMoods)
+        if (trainingMoods.length > 0) {
+            const latestTrainingMood = trainingMoods[trainingMoods.length - 1];
+            console.log('Latest training mood:', latestTrainingMood)
+            if (!latestTime || new Date(latestTrainingMood.created_at) > new Date(latestTime)) {
+                setMood(latestTrainingMood.score);
+                latestTime = latestTrainingMood.created_at;
+                logged = true;
+                console.log('Using training mood from localStorage:', { score: latestTrainingMood.score, time: latestTrainingMood.created_at })
+            }
+        }
+    }
+
+    console.log('Final result:', { logged, latestTime, mood })
+    setHasLoggedToday(logged);
+    setTodayLogTime(latestTime);
   }
 
   const calculateWeeklyStats = async () => {

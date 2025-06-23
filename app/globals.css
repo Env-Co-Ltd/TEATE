@@ -2,6 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .glass-effect {
+    background: rgba(255, 255, 255, 0.5); /* 透明度を0.5に調整 */
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+  }
+}
+
 /* スライダーのスタイル */
 .mood-slider {
   -webkit-appearance: none;

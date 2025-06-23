@@ -10,7 +10,12 @@ import { useLanguage } from '../providers/LanguageProvider'
 
 interface LogData {
   date: string
-  mood: number | null
+  moods: {
+    score: number
+    time: string
+    source: 'home' | 'training'
+  }[]
+  latestMood: number | null
   gratitude: boolean
   hasPanicAttack: boolean
   time?: string
@@ -64,13 +69,11 @@ export default function LogPage() {
   }, [timeRange])
 
   // localStorageからデータを取得するヘルパー関数
-  const getLocalStorageData = async (trainingCountsRef: {[date: string]: number}) => {
+  const getLocalStorageData = () => {
     const days = timeRange === '30d' ? 30 : (timeRange === '90d' ? 90 : 365)
     const today = new Date()
     const localMoodLogs: any[] = []
     const localGratitudeLogs: any[] = []
-    
-    console.log('Checking localStorage for', days, 'days')
     
     for (let i = 0; i < days; i++) {
       const date = new Date(today)
@@ -80,32 +83,31 @@ export default function LogPage() {
       // ホーム画面の気分データを取得
       const homeMoodValue = localStorage.getItem(`mood_${dateStr}`)
       const homeMoodTime = localStorage.getItem(`mood_time_${dateStr}`)
-      
-      // トレーニング画面の気分データを取得
-      const trainingMoodValue = localStorage.getItem(`training_mood_${dateStr}`)
-      const trainingMoodTime = localStorage.getItem(`training_mood_time_${dateStr}`)
-      
-      if (homeMoodValue || trainingMoodValue) {
-        console.log(`Found mood data for ${dateStr}:`, { homeMoodValue, trainingMoodValue })
-      }
-      
-      // ホーム画面のデータを優先、なければトレーニング画面のデータを使用
-      let moodValue = homeMoodValue || trainingMoodValue
-      let moodTime = homeMoodTime || trainingMoodTime
-      let source: 'home' | 'training' = homeMoodValue ? 'home' : 'training'
-      
-      if (moodValue) {
+      if (homeMoodValue && homeMoodTime) {
         localMoodLogs.push({
           date: dateStr,
-          score: parseInt(moodValue),
-          user_id: 'local',
-          created_at: moodTime || new Date(dateStr).toISOString(),
-          source: source
+          score: parseInt(homeMoodValue, 10),
+          user_id: localStorage.getItem('userId') || 'local',
+          created_at: homeMoodTime,
+          source: 'home'
         })
-        
-        // トレーニング回数をカウント
-        if (source === 'training') {
-          trainingCountsRef[dateStr] = (trainingCountsRef[dateStr] || 0) + 1
+      }
+      
+      // トレーニング画面の気分データを取得（配列として保存されている）
+      const trainingMoodsRaw = localStorage.getItem(`training_mood_${dateStr}`)
+      if (trainingMoodsRaw) {
+        try {
+          const trainingMoods = JSON.parse(trainingMoodsRaw)
+          if (Array.isArray(trainingMoods)) {
+            trainingMoods.forEach(log => {
+              if (!log.date) {
+                log.date = dateStr;
+              }
+              localMoodLogs.push(log)
+            })
+          }
+        } catch (e) {
+          console.error('Failed to parse training moods for', dateStr, e)
         }
       }
       
@@ -113,7 +115,6 @@ export default function LogPage() {
       const gratitudeKey = `gratitude_${dateStr}`
       const gratitudeValue = localStorage.getItem(gratitudeKey)
       if (gratitudeValue) {
-        console.log(`Found gratitude data for ${dateStr}:`, gratitudeValue)
         localGratitudeLogs.push({
           date: dateStr,
           text: gratitudeValue,
@@ -121,9 +122,6 @@ export default function LogPage() {
         })
       }
     }
-    
-    console.log('Local moodLogs:', localMoodLogs)
-    console.log('Local gratitudeLogs:', localGratitudeLogs)
     
     return { moodLogs: localMoodLogs, gratitudeLogs: localGratitudeLogs }
   }
@@ -170,17 +168,11 @@ export default function LogPage() {
       let supabasePanicLogs: PanicLog[] = []
       let moodLogs: any[] = []
       let gratitudeLogs: any[] = []
-      let trainingCounts: {[date: string]: number} = {} // トレーニング回数をカウント
+      let trainingCounts: {[date: string]: number} = {}
 
-      // ユーザーIDを取得（ログインしていない場合はlocalStorageから）
-      const userId = user ? user.id : localStorage.getItem('user_id') || localStorage.getItem('userId') || 'anonymous'
-
-      console.log('Final userId:', userId)
-      console.log('Log page - timeRange:', timeRange)
-      console.log('Log page - fromDate:', fromDate)
+      const userId = user ? user.id : localStorage.getItem('userId') || 'anonymous'
 
       if (userId && userId !== 'anonymous') {
-        console.log('Using Supabase data for user:', userId)
         const createQuery = (table: string) => {
           let query = supabase.from(table).select('*').eq('user_id', userId)
           const dateColumn = table === 'panic_attack_logs' ? 'created_at' : 'date';
@@ -194,44 +186,40 @@ export default function LogPage() {
         const { data: gratitudeData } = await createQuery('gratitude_logs')
         const { data: panicData } = await createQuery('panic_attack_logs')
         
-        console.log('Supabase moodData:', moodData)
-        console.log('Supabase gratitudeData:', gratitudeData)
-        console.log('Supabase panicData:', panicData)
-        
         moodLogs = moodData || []
         gratitudeLogs = gratitudeData || []
         supabasePanicLogs = (panicData as PanicLog[]) || []
       }
 
       // ローカルストレージからのデータを取得してマージ
-      const localData = await getLocalStorageData(trainingCounts)
+      const { moodLogs: localMoodLogs, gratitudeLogs: localGratitudeLogs } = getLocalStorageData();
 
+      // --- 気分ログのマージ ---
+      // Supabaseのログを基準に、ローカルにしかないログを追加する
+      // created_atをキーにして重複を避ける
+      const moodLogMap = new Map(moodLogs.map(log => [log.created_at, log]));
+      localMoodLogs.forEach(localLog => {
+          if (!moodLogMap.has(localLog.created_at)) {
+              moodLogMap.set(localLog.created_at, localLog);
+          }
+      });
+      moodLogs = Array.from(moodLogMap.values());
+
+      // --- 感謝ログのマージ ---
       const gratitudeMap = new Map(gratitudeLogs.map(log => [log.date, log]))
-      localData.gratitudeLogs.forEach(localLog => {
+      localGratitudeLogs.forEach(localLog => {
         if (gratitudeMap.has(localLog.date)) {
-          // SupabaseとLocalに同じ日付のログがある場合、テキストをマージする
           const supabaseLog = gratitudeMap.get(localLog.date)!
           const supabaseText = supabaseLog.text || ''
           const localText = localLog.text || ''
-
-          // ローカルのテキストがSupabaseのテキストに含まれていない場合のみ追記
           if (localText && !supabaseText.includes(localText)) {
             supabaseLog.text = supabaseText ? `${supabaseText}\n\n${localText}` : localText
           }
         } else {
-          // Localにしかログがない場合は追加
           gratitudeMap.set(localLog.date, localLog)
         }
       })
       gratitudeLogs = Array.from(gratitudeMap.values())
-
-      const moodMap = new Map(moodLogs.map(log => [log.date, log]))
-      localData.moodLogs.forEach(localLog => {
-        if (!moodMap.has(localLog.date)) {
-          moodMap.set(localLog.date, localLog)
-        }
-      })
-      moodLogs = Array.from(moodMap.values())
 
       const panicMap = new Map(supabasePanicLogs.map(log => [log.id, log]))
       try {
@@ -309,60 +297,41 @@ export default function LogPage() {
         
         const latestMoodLog = dailyMoodLogs[0]
 
-        // 気分データを5段階に変換、データがない場合はnull
-        let convertedMood: number | null = null
-        let time: string | undefined = undefined
-        let source: 'home' | 'training' | undefined = undefined
+        let latestMood: number | null = null
         let moodText: string | undefined = undefined
-        let diaryText: string | undefined = undefined
-        
-        if (latestMoodLog?.score) {
-          // トレーニング画面では1-5のスケールで保存されているので、そのまま使用
-          if (latestMoodLog.score <= 5) {
-            convertedMood = latestMoodLog.score
-          } else {
-            // 1-10のスケールの場合は変換（後方互換性のため）
-            if (latestMoodLog.score <= 2) convertedMood = 1
-            else if (latestMoodLog.score <= 4) convertedMood = 2
-            else if (latestMoodLog.score <= 6) convertedMood = 3
-            else if (latestMoodLog.score <= 8) convertedMood = 4
-            else convertedMood = 5
-          }
-          
-          // 時間情報を取得
-          if (latestMoodLog.created_at) {
-            time = new Date(latestMoodLog.created_at).toLocaleTimeString('ja-JP', { 
-              hour: '2-digit', 
-              minute: '2-digit' 
-            })
-          }
-          
-          // ソース情報を取得
-          source = latestMoodLog.source
-          
-          // 気分テキストを生成
-          if (convertedMood === 1) moodText = 'とても悪い'
-          else if (convertedMood === 2) moodText = '悪い'
-          else if (convertedMood === 3) moodText = '普通'
-          else if (convertedMood === 4) moodText = '良い'
-          else if (convertedMood === 5) moodText = 'とても良い'
-        }
 
-        // 日記テキストを取得
-        if (gratitudeLog?.text) {
-          diaryText = gratitudeLog.text
+        if (latestMoodLog?.score) {
+          latestMood = latestMoodLog.score
+          if (latestMood === 1) moodText = 'とても悪い'
+          else if (latestMood === 2) moodText = '悪い'
+          else if (latestMood === 3) moodText = '普通'
+          else if (latestMood === 4) moodText = '良い'
+          else if (latestMood === 5) moodText = 'とても良い'
         }
 
         return {
           date,
-          mood: convertedMood,
+          moods: dailyMoodLogs.map(log => {
+            const score = log.score <= 5 ? log.score : (
+              log.score <= 2 ? 1 :
+              log.score <= 4 ? 2 :
+              log.score <= 6 ? 3 :
+              log.score <= 8 ? 4 : 5
+            );
+            return {
+              score,
+              time: log.created_at ? new Date(log.created_at).toLocaleTimeString(getLocaleString(language), { 
+                hour: '2-digit', minute: '2-digit' 
+              }) : '',
+              source: log.source || 'home'
+            }
+          }).sort((a,b) => b.time.localeCompare(a.time)),
+          latestMood,
           gratitude: !!gratitudeLog,
           hasPanicAttack,
-          time,
-          source,
           moodText,
+          diaryText: gratitudeLog?.text,
           trainingCount: dailyMoodLogs.filter(l => l.source === 'training').length || 0,
-          diaryText
         }
       })
 
@@ -395,7 +364,7 @@ export default function LogPage() {
       let streakDays = 0;
       if (combinedData.length > 0) {
         // moodまたはgratitudeのどちらかがある日だけ抽出
-        const activityDays = combinedData.filter(d => d.mood || d.gratitude);
+        const activityDays = combinedData.filter(d => d.latestMood || d.gratitude);
         if (activityDays.length > 0) {
           // 新しい順に並べ替え
           const sorted = activityDays.slice().sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -454,7 +423,7 @@ export default function LogPage() {
     const { cx, cy, payload, stroke } = props;
 
     // 気分データがない場合はドットを描画しない
-    if (payload.mood === null) {
+    if (payload.latestMood === null) {
       return <g key={`dot-empty-${payload.date}`} />;
     }
 
@@ -561,7 +530,7 @@ export default function LogPage() {
                     </text>
                     {entry?.hasPanicAttack && (
                         <text x={0} y={0} dy={48} textAnchor="middle" fontSize={16}>
-                          💔
+                          ⚡️
                         </text>
                     )}
                     {entry?.diaryText && (
@@ -581,12 +550,12 @@ export default function LogPage() {
               formatter={(value, name, props: any) => {
                 const entry = logData.find(d => d.date === props.payload.date);
                 const timeInfo = entry?.time ? ` (${entry.time})` : '';
-                return props.payload.mood === null ? ['記録なし', '気分'] : [`${value}${timeInfo}`, '気分'];
+                return props.payload.latestMood === null ? ['記録なし', '気分'] : [`${value}${timeInfo}`, '気分'];
               }}
             />
             <Line 
               type="monotone" 
-              dataKey="mood" 
+              dataKey="latestMood" 
               dot={CustomDot}
               connectNulls
             />
@@ -610,155 +579,72 @@ export default function LogPage() {
   }
 
   const renderList = () => (
-    <div className="space-y-4">
-      {logData.slice().reverse().map((log, index) => {
-        const hasActivity = log.mood !== null || log.gratitude || log.hasPanicAttack
-        if (!hasActivity) return null
-        
-        const dailyPanicLogs = panicLogs.filter(pLog => new Date(pLog.created_at).toISOString().split('T')[0] === log.date && pLog.had_attack);
-
-        return (
-          <motion.div
-            key={log.date}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-            className="glass-effect rounded-2xl p-4"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <h4 className="font-medium text-text">
-                {new Date(log.date + 'T00:00:00').toLocaleDateString(getLocaleString(language), {
-                  month: 'long',
-                  day: 'numeric',
-                  weekday: 'short'
-                })}
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="p-4 sm:p-6">
+      <div className="space-y-4">
+        {logData.slice().reverse().map((log, index) => {
+          const hasActivity = log.moods.length > 0 || log.gratitude || log.hasPanicAttack
+          if (!hasActivity) return null
+          
+          return (
+            <div key={index} className="p-4 rounded-lg bg-background-light border border-border-color">
+              <h4 className="font-semibold mb-2 flex justify-between items-center">
+                <span>{formatDate(log.date)}</span>
+                <div className="flex items-center space-x-3">
+                  {log.latestMood !== null && (
+                    <div className="flex items-center space-x-1">
+                      <div 
+                        className="w-3 h-3 rounded-full"
+                        style={{ 
+                          backgroundColor: getMoodColor(
+                            // 平均気分を計算
+                            Math.round(log.moods.reduce((a, b) => a + b.score, 0) / log.moods.length)
+                          ) 
+                        }}
+                      />
+                      <span className="text-sm text-text/70">
+                        {Math.round(log.moods.reduce((a, b) => a + b.score, 0) / log.moods.length)}
+                      </span>
+                    </div>
+                  )}
+                  {log.gratitude && <span>📝</span>}
+                  {log.hasPanicAttack && <span>⚡️</span>}
+                </div>
               </h4>
-              <div className="flex items-center space-x-3">
-                {log.mood !== null && (
-                  <div className="flex items-center space-x-1">
-                    <div 
-                      className="w-3 h-3 rounded-full"
-                      style={{ backgroundColor: getMoodColor(log.mood) }}
+              
+              <div className="space-y-3 text-sm text-text/80">
+                {log.moods.map((moodEntry, moodIndex) => (
+                  <div key={moodIndex} className="flex items-center gap-3">
+                     <div 
+                      className="w-4 h-4 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: getMoodColor(moodEntry.score) }}
                     />
-                    <span className="text-sm text-text/70">{log.mood}</span>
+                    <span>
+                      {t('log.list.mood_at', { time: moodEntry.time })}
+                      ({t(moodEntry.source === 'training' ? 'log.list.source_training' : 'log.list.source_home')})
+                    </span>
+                  </div>
+                ))}
+                {log.diaryText && (
+                  <div 
+                    onClick={() => setSelectedDiary({ date: formatDate(log.date), text: log.diaryText! })}
+                    className="cursor-pointer flex items-center gap-2 pt-2"
+                  >
+                    <span>{t('log.list.diary_entry')}</span>
+                    <div className="w-4 h-4 text-green-500"><MessageCircle /></div>
                   </div>
                 )}
                 {log.hasPanicAttack && (
-                    <span className="text-xl">💔</span>
-                )}
-                {log.diaryText && (
-                  <button
-                    onClick={() => setSelectedDiary({ date: log.date, text: log.diaryText! })}
-                    className="text-xl hover:scale-110 transition-transform cursor-pointer"
-                    title="日記を見る"
-                  >
-                    📝
-                  </button>
+                  <div className="flex items-center gap-2 text-red-500 pt-2">
+                    <span>{t('log.list.panic_attack_logged')}</span>
+                    <div className="w-4 h-4"><AlertTriangle /></div>
+                  </div>
                 )}
               </div>
             </div>
-            
-            <div className="space-y-2 text-sm text-text/80">
-              {log.mood !== null && (
-                <div className="flex items-center gap-4">
-                  <span>{t('log.list.mood')}: {log.moodText} ({log.mood}/5)</span>
-                  {log.source === 'training' && (
-                    <span className="text-xs text-blue-500">
-                      🧘 トレーニング{log.diaryText && log.diaryText.split('\n\n').length > 1 ? ` (${log.diaryText.split('\n\n').length}回目)` : ''}
-                    </span>
-                  )}
-                  {log.time && (
-                    <span className="text-xs text-text/60">
-                      {t('log.today_recording_time')}: {new Date(`1970-01-01T${log.time}Z`).toLocaleTimeString(getLocaleString(language), { hour: 'numeric', minute: 'numeric', hour12: true })}
-                    </span>
-                  )}
-                  {log.gratitude && (
-                    <div className="flex items-center space-x-1 text-xs text-blue-500">
-                      <MessageCircle size={16} />
-                      <span>{t('log.training')}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-              {dailyPanicLogs.length > 0 && (
-                <div className="pt-2">
-                  {dailyPanicLogs.map(pLog => (
-                    <div key={pLog.id} className="text-xs flex items-center gap-3 pl-2 py-1 border-l-2 border-red-400/50">
-                      <div className="flex items-center space-x-4 text-xs text-text/80 mt-1 pl-5">
-                        <div className="flex items-center">
-                          <span className="font-semibold mr-1">{t('log.panic.force')}:</span>
-                          <span>{pLog.attack_strength || '-'}</span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-semibold mr-1">{t('log.panic.medication')}:</span>
-                          <span>{pLog.took_medication ? '💊' : '—'}</span>
-                        </div>
-                        <div className="flex items-center">
-                          <span className="font-semibold mr-1">{t('log.panic.recovery_time')}:</span>
-                          <span>{formatRecoveryTime(pLog.recovery_time)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </motion.div>
-        )
-      })}
-      
-      {/* 日記モーダル */}
-      {selectedDiary && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-white rounded-2xl p-6 max-w-md w-full max-h-96 overflow-y-auto"
-          >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-medium text-text">
-                {new Date(selectedDiary.date + 'T00:00:00').toLocaleDateString(getLocaleString(language), {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                  weekday: 'long'
-                })}
-              </h3>
-              <button
-                onClick={() => setSelectedDiary(null)}
-                className="text-text/60 hover:text-text transition-colors"
-              >
-                <X size={24} />
-              </button>
-            </div>
-            <div className="text-text/80">
-              {selectedDiary.text.split('\n\n').map((entry, index) => {
-                const isTimeEntry = entry.match(/^\[(\d{2}:\d{2})\] (.+)$/)
-                if (isTimeEntry) {
-                  const [, time, content] = isTimeEntry
-                  return (
-                    <div key={index} className="mb-4 p-3 bg-gray-50 rounded-lg">
-                      <div className="text-sm font-medium text-primary mb-2">
-                        {time}
-                      </div>
-                      <div className="whitespace-pre-wrap">
-                        {content}
-                      </div>
-                    </div>
-                  )
-                } else {
-                  return (
-                    <div key={index} className="whitespace-pre-wrap">
-                      {entry}
-                    </div>
-                  )
-                }
-              })}
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </div>
+          )
+        })}
+      </div>
+    </motion.div>
   )
 
   if (loading) {
@@ -860,6 +746,53 @@ export default function LogPage() {
         </motion.div>
       </div>
       </div>
+      
+      {/* 日記モーダル */}
+      {selectedDiary && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-2xl p-6 max-w-md w-full max-h-96 overflow-y-auto"
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-medium text-text">
+                {selectedDiary.date}
+              </h3>
+              <button
+                onClick={() => setSelectedDiary(null)}
+                className="text-text/60 hover:text-text transition-colors"
+              >
+                <X size={24} />
+              </button>
+            </div>
+            <div className="text-text/80">
+              {selectedDiary.text.split('\n\n').map((entry, index) => {
+                const isTimeEntry = entry.match(/^\[(\d{2}:\d{2})\] (.+)$/)
+                if (isTimeEntry) {
+                  const [, time, content] = isTimeEntry
+                  return (
+                    <div key={index} className="mb-4 p-3 bg-gray-50 rounded-lg">
+                      <div className="text-sm font-medium text-primary mb-2">
+                        {time}
+                      </div>
+                      <div className="whitespace-pre-wrap">
+                        {content}
+                      </div>
+                    </div>
+                  )
+                } else {
+                  return (
+                    <div key={index} className="whitespace-pre-wrap">
+                      {entry}
+                    </div>
+                  )
+                }
+              })}
+            </div>
+          </motion.div>
+        </div>
+      )}
     </div>
   )
 }

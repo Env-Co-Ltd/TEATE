@@ -31,6 +31,10 @@ export function GoogleAuthButton({
       setIsLoading(true)
       setError(null)
 
+      // デバッグ: authIntentを設定
+      console.log('Setting authIntent to google in sessionStorage')
+      sessionStorage.setItem('authIntent', 'google')
+
       // Supabase関連のCookieをクリア（PKCEエラー対策）
       try {
         const cookies = document.cookie.split(';')
@@ -49,7 +53,7 @@ export function GoogleAuthButton({
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${window.location.origin}/auth/callback?authIntent=google`,
         },
       })
 
@@ -57,9 +61,13 @@ export function GoogleAuthButton({
         throw error
       }
 
+      console.log('OAuth redirect initiated, authIntent should be preserved')
       // OAuth リダイレクトが発生するため、ここには到達しない
     } catch (error: any) {
       console.error('Google authentication error:', error)
+      
+      // エラー時はauthIntentをクリア
+      sessionStorage.removeItem('authIntent')
       
       // より詳細なエラーハンドリング
       if (error.message?.includes('Email not confirmed')) {

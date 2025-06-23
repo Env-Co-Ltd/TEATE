@@ -1,0 +1,27 @@
+1
+00:00:03,300 --> 00:00:08,100
+Je suis le gardien de la lumière.
+
+2
+00:00:08,100 --> 00:00:11,170
+Je vous attendais.
+
+3
+00:00:11,170 --> 00:00:13,300
+Cet enfant a perdu tout le monde.
+
+4
+00:00:13,300 --> 00:00:18,500
+Oh, vous devez être si seul...
+
+5
+00:00:20,000 --> 00:00:24,000
+Ah, oui, seriez-vous prêt à passer du temps avec cet enfant chez vous ?
+
+6
+00:00:25,000 --> 00:00:29,000
+Cet enfant n'a pas encore de nom.
+
+7
+00:00:31,000 --> 00:00:34,600
+Alors, voulez-vous d'abord donner un nom à cet enfant ? 
