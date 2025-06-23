@@ -31,31 +31,46 @@ export function GoogleAuthButton({
       setIsLoading(true)
       setError(null)
 
+      // モバイルブラウザの検出
+      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+      
       // Google認証の意図をセッションストレージに保存
       sessionStorage.setItem('authIntent', 'google')
       // console.log('Setting authIntent to google in sessionStorage')
       
-      // Supabaseのクッキーをクリア
-      try {
-        document.cookie.split(";").forEach(function(c) { 
-          document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/"); 
-        });
-        // console.log('Cleared Supabase cookies')
-      } catch (cookieError) {
-        // console.log('Could not clear cookies:', cookieError)
+      // モバイルブラウザではクッキーをクリアしない（セッション管理の問題を回避）
+      if (!isMobile) {
+        // Supabaseのクッキーをクリア（デスクトップのみ）
+        try {
+          document.cookie.split(";").forEach(function(c) { 
+            document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/"); 
+          });
+          // console.log('Cleared Supabase cookies')
+        } catch (cookieError) {
+          // console.log('Could not clear cookies:', cookieError)
+        }
       }
+      
+      // リダイレクトURLを動的に生成（モバイル対応）
+      const redirectUrl = isMobile 
+        ? `${window.location.origin}/auth/callback?mobile=true`
+        : `${window.location.origin}/auth/callback`
       
       // Google認証を開始
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`
+          redirectTo: redirectUrl,
+          queryParams: {
+            // モバイルブラウザでの認証を改善
+            prompt: isMobile ? 'select_account' : 'consent'
+          }
         }
       })
       
       if (error) {
         console.error('Google authentication error:', error)
-        return
+        throw error
       }
       
       // console.log('OAuth redirect initiated, authIntent should be preserved')
@@ -73,8 +88,12 @@ export function GoogleAuthButton({
         setError('ログイン情報が正しくありません。')
       } else if (error.message?.includes('Too many requests')) {
         setError('リクエストが多すぎます。しばらく待ってから再試行してください。')
+      } else if (error.message?.includes('redirect_uri_mismatch')) {
+        setError('認証設定に問題があります。開発者にお問い合わせください。')
+      } else if (error.message?.includes('popup_closed')) {
+        setError('認証ウィンドウが閉じられました。もう一度お試しください。')
       } else {
-        setError(error.message || 'ログインに失敗しました')
+        setError(error.message || 'ログインに失敗しました。ブラウザの設定を確認してください。')
       }
     } finally {
       setIsLoading(false)

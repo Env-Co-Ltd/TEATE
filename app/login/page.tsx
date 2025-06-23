@@ -121,6 +121,28 @@ export default function LoginPage() {
                         このエラーは通常、ブラウザのCookie設定やセッションの問題が原因です。
                       </p>
                     )}
+                    {error.includes('redirect_uri_mismatch') && (
+                      <p className="text-xs text-red-600 mb-2">
+                        認証設定の問題です。開発者にお問い合わせください。
+                      </p>
+                    )}
+                    {error.includes('popup_closed') && (
+                      <p className="text-xs text-red-600 mb-2">
+                        認証ウィンドウが閉じられました。ポップアップブロッカーを無効にしてから再試行してください。
+                      </p>
+                    )}
+                    {/* モバイル向けのトラブルシューティング */}
+                    {/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) && (
+                      <div className="text-xs text-red-600 mb-2">
+                        <p className="font-medium mb-1">モバイルでのトラブルシューティング:</p>
+                        <ul className="list-disc list-inside space-y-1">
+                          <li>ブラウザの設定でCookieを有効にしてください</li>
+                          <li>プライベートブラウジングモードを無効にしてください</li>
+                          <li>ブラウザを最新版に更新してください</li>
+                          <li>別のブラウザで試してみてください</li>
+                        </ul>
+                      </div>
+                    )}
                     <button
                       onClick={clearError}
                       className="text-xs text-red-600 hover:text-red-800 underline"
