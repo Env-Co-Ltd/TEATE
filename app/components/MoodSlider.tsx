@@ -112,6 +112,10 @@ export function MoodSlider({
     if (logged && todaysMood !== null) {
       setMood(todaysMood)
       setTodayLogTime(logTime)
+      // 親コンポーネントに記録された気分を通知
+      if (onMoodChange) {
+        onMoodChange(todaysMood)
+      }
     } else {
       // ログがない場合は状態をリセット
       setMood(3); // 中立な気分にリセット

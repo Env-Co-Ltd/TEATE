@@ -59,6 +59,7 @@ export default function HomePage() {
   const [showSecurityPanel, setShowSecurityPanel] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [currentMood, setCurrentMood] = useState(3) // 現在の気分レベル
+  const [loggedMood, setLoggedMood] = useState<number | null>(null) // 記録された気分レベル
   const [hasLoggedToday, setHasLoggedToday] = useState(false)
 
   useEffect(() => {
@@ -88,6 +89,15 @@ export default function HomePage() {
       const savedRabbitName = localStorage.getItem('rabbitName') || 'ぴょん'
       setUserName(savedUserName)
       setRabbitName(savedRabbitName)
+
+      // 今日の記録された気分をチェック
+      const today = new Date().toDateString()
+      const savedMood = localStorage.getItem(`mood_${today}`)
+      if (savedMood) {
+        const moodLevel = parseInt(savedMood, 10)
+        setLoggedMood(moodLevel)
+        setCurrentMood(moodLevel)
+      }
 
       // 認証状態のデバッグ情報をログ出力 - コメントアウト
       // console.log('Home page auth state:', {
@@ -128,6 +138,19 @@ export default function HomePage() {
     const idx = (seed % 5) + 1;
     return `mood.message.${moodLevel}.${idx}`;
   };
+
+  const handleMoodChange = (mood: number) => {
+    setCurrentMood(mood)
+  }
+
+  const handleLogStatusChange = (hasLogged: boolean) => {
+    setHasLoggedToday(hasLogged)
+    if (hasLogged) {
+      setLoggedMood(currentMood) // 記録時に現在の気分を保存
+    } else {
+      setLoggedMood(null) // 記録がリセットされたらnullに
+    }
+  }
 
   if (isLoading) {
     return (
@@ -252,8 +275,8 @@ export default function HomePage() {
             >
               <h2 className="text-lg text-center font-semibold text-text">{t('mood.question')}</h2>
               <MoodSlider
-                onMoodChange={setCurrentMood}
-                onLogStatusChange={setHasLoggedToday}
+                onMoodChange={handleMoodChange}
+                onLogStatusChange={handleLogStatusChange}
               />
             </motion.div>
 
@@ -270,9 +293,16 @@ export default function HomePage() {
                     {!hasLoggedToday
                       ? t('default.mood.message')
                       : (() => {
-                          const msgs = moodMessages[language]?.[currentMood] || moodMessages['ja'][currentMood];
+                          // 記録された気分レベルを使用（スライダーの現在位置ではなく）
+                          const moodLevel = loggedMood || currentMood
+                          const msgs = moodMessages[language]?.[moodLevel] || moodMessages['ja'][moodLevel];
                           if (!msgs) return t('default.mood.message');
-                          return msgs[Math.floor(Math.random() * msgs.length)];
+                          
+                          // 日付に基づいてランダムなメッセージを選択（同じ日は同じメッセージ）
+                          const today = new Date().toDateString();
+                          const seed = today.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) + moodLevel;
+                          const randomIndex = seed % msgs.length;
+                          return msgs[randomIndex];
                         })()}
                   </p>
                   <div className="flex flex-row items-center justify-center mt-4 gap-2">
