@@ -61,6 +61,71 @@ export default function LogPage() {
     fetchLogData()
   }, [timeRange])
 
+  // localStorageからデータを取得するヘルパー関数
+  const getLocalStorageData = async (trainingCountsRef: {[date: string]: number}) => {
+    const days = timeRange === '30d' ? 30 : (timeRange === '90d' ? 90 : 365)
+    const today = new Date()
+    const localMoodLogs: any[] = []
+    const localGratitudeLogs: any[] = []
+    
+    console.log('Checking localStorage for', days, 'days')
+    
+    for (let i = 0; i < days; i++) {
+      const date = new Date(today)
+      date.setDate(today.getDate() - i)
+      const dateStr = date.toISOString().split('T')[0]
+      
+      // ホーム画面の気分データを取得
+      const homeMoodValue = localStorage.getItem(`mood_${dateStr}`)
+      const homeMoodTime = localStorage.getItem(`mood_time_${dateStr}`)
+      
+      // トレーニング画面の気分データを取得
+      const trainingMoodValue = localStorage.getItem(`training_mood_${dateStr}`)
+      const trainingMoodTime = localStorage.getItem(`training_mood_time_${dateStr}`)
+      
+      if (homeMoodValue || trainingMoodValue) {
+        console.log(`Found mood data for ${dateStr}:`, { homeMoodValue, trainingMoodValue })
+      }
+      
+      // ホーム画面のデータを優先、なければトレーニング画面のデータを使用
+      let moodValue = homeMoodValue || trainingMoodValue
+      let moodTime = homeMoodTime || trainingMoodTime
+      let source: 'home' | 'training' = homeMoodValue ? 'home' : 'training'
+      
+      if (moodValue) {
+        localMoodLogs.push({
+          date: dateStr,
+          score: parseInt(moodValue),
+          user_id: 'local',
+          created_at: moodTime || new Date(dateStr).toISOString(),
+          source: source
+        })
+        
+        // トレーニング回数をカウント
+        if (source === 'training') {
+          trainingCountsRef[dateStr] = (trainingCountsRef[dateStr] || 0) + 1
+        }
+      }
+      
+      // 感謝データを取得
+      const gratitudeKey = `gratitude_${dateStr}`
+      const gratitudeValue = localStorage.getItem(gratitudeKey)
+      if (gratitudeValue) {
+        console.log(`Found gratitude data for ${dateStr}:`, gratitudeValue)
+        localGratitudeLogs.push({
+          date: dateStr,
+          text: gratitudeValue,
+          user_id: 'local'
+        })
+      }
+    }
+    
+    console.log('Local moodLogs:', localMoodLogs)
+    console.log('Local gratitudeLogs:', localGratitudeLogs)
+    
+    return { moodLogs: localMoodLogs, gratitudeLogs: localGratitudeLogs }
+  }
+
   const fetchLogData = async () => {
     setLoading(true)
     
@@ -141,67 +206,19 @@ export default function LogPage() {
             trainingCounts[log.date] = (trainingCounts[log.date] || 0) + 1
           }
         })
+        
+        // Supabaseにデータがない場合はlocalStorageからも取得
+        if (moodLogs.length === 0) {
+          console.log('No Supabase data found, checking localStorage as fallback')
+          const fallbackData = await getLocalStorageData(trainingCounts)
+          moodLogs = [...moodLogs, ...fallbackData.moodLogs]
+          gratitudeLogs = [...gratitudeLogs, ...fallbackData.gratitudeLogs]
+        }
       } else {
         console.log('Using localStorage data (guest mode)')
-        // ローカルモード：localStorageからデータを取得
-        const days = timeRange === '30d' ? 30 : (timeRange === '90d' ? 90 : 365) // 初回記録の場合は365日分取得
-        const today = new Date()
-        
-        console.log('Checking localStorage for', days, 'days')
-        
-        // 過去の日付からlocalStorageのデータを取得
-        for (let i = 0; i < days; i++) {
-          const date = new Date(today)
-          date.setDate(today.getDate() - i)
-          const dateStr = date.toISOString().split('T')[0]
-          
-          // ホーム画面の気分データを取得
-          const homeMoodValue = localStorage.getItem(`mood_${dateStr}`)
-          const homeMoodTime = localStorage.getItem(`mood_time_${dateStr}`)
-          
-          // トレーニング画面の気分データを取得（別のキーで保存されている場合）
-          const trainingMoodValue = localStorage.getItem(`training_mood_${dateStr}`)
-          const trainingMoodTime = localStorage.getItem(`training_mood_time_${dateStr}`)
-          
-          if (homeMoodValue || trainingMoodValue) {
-            console.log(`Found mood data for ${dateStr}:`, { homeMoodValue, trainingMoodValue })
-          }
-          
-          // ホーム画面のデータを優先、なければトレーニング画面のデータを使用
-          let moodValue = homeMoodValue || trainingMoodValue
-          let moodTime = homeMoodTime || trainingMoodTime
-          let source: 'home' | 'training' = homeMoodValue ? 'home' : 'training'
-          
-          if (moodValue) {
-            moodLogs.push({
-              date: dateStr,
-              score: parseInt(moodValue),
-              user_id: 'local',
-              created_at: moodTime || new Date(dateStr).toISOString(),
-              source: source
-            })
-            
-            // トレーニング回数をカウント
-            if (source === 'training') {
-              trainingCounts[dateStr] = (trainingCounts[dateStr] || 0) + 1
-            }
-          }
-          
-          // 感謝データを取得（トレーニング画面で保存されたもの）
-          const gratitudeKey = `gratitude_${dateStr}`
-          const gratitudeValue = localStorage.getItem(gratitudeKey)
-          if (gratitudeValue) {
-            console.log(`Found gratitude data for ${dateStr}:`, gratitudeValue)
-            gratitudeLogs.push({
-              date: dateStr,
-              text: gratitudeValue,
-              user_id: 'local'
-            })
-          }
-        }
-        
-        console.log('Local moodLogs:', moodLogs)
-        console.log('Local gratitudeLogs:', gratitudeLogs)
+        const localData = await getLocalStorageData(trainingCounts)
+        moodLogs = localData.moodLogs
+        gratitudeLogs = localData.gratitudeLogs
       }
       
       const allPanicLogs = [...supabasePanicLogs, ...localPanicLogs];
@@ -467,17 +484,15 @@ export default function LogPage() {
       {/* Mood Chart */}
       <div className="glass-effect rounded-2xl p-6">
         <h3 className="text-lg font-medium text-text mb-4">{t('log.mood_chart_title')}</h3>
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={300} {...({} as any)}>
           <LineChart 
             data={logData}
             margin={{ top: 5, right: 20, left: 0, bottom: 45 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e0e0e0" />
+            <CartesianGrid />
             <XAxis 
               dataKey="date" 
               tickFormatter={formatDate}
-              stroke="#567194"
-              fontSize={12}
               interval="preserveStartEnd"
               height={60}
               tick={({ x, y, payload }: any) => {
@@ -501,8 +516,6 @@ export default function LogPage() {
             />
             <YAxis 
               domain={[1, 5]}
-              stroke="#567194"
-              fontSize={12}
             />
             <Tooltip 
               labelFormatter={(value) => `日付: ${formatDate(value as string)}`}
@@ -515,8 +528,6 @@ export default function LogPage() {
             <Line 
               type="monotone" 
               dataKey="mood" 
-              stroke="#a6daf4" 
-              strokeWidth={3}
               dot={CustomDot}
               connectNulls
             />

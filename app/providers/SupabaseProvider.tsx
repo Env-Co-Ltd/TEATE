@@ -78,7 +78,6 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
               score: parseInt(score),
               created_at: time || new Date(date).toISOString(),
               source: source || 'home',
-              is_synced: true,
             };
           }
           return null;
