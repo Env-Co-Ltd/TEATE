@@ -46,6 +46,10 @@ export default function CalmModePage() {
   const audioBeepRef = useRef<HTMLAudioElement | null>(null);
   const audioSwitchRef = useRef<HTMLAudioElement | null>(null);
   const bgmRef = useRef<HTMLAudioElement | null>(null);
+  
+  // 音声再生の状態管理
+  const [isAudioInitialized, setIsAudioInitialized] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
 
   // カウント音の音量を設定
   const getCountVolume = () => {
@@ -71,70 +75,134 @@ export default function CalmModePage() {
 
   // カウント音レベルを切り替え
   const toggleCountSoundLevel = () => {
-    // 現在の音声の再生位置を保存
-    const currentBeepTime = audioBeepRef.current?.currentTime || 0;
-    const currentSwitchTime = audioSwitchRef.current?.currentTime || 0;
-    
     setCountSoundLevel((prev) => (prev + 1) % 4);
-    
-    // 音声の再生位置を復元（次のフレームで実行）
-    setTimeout(() => {
-      if (audioBeepRef.current) {
-        audioBeepRef.current.currentTime = currentBeepTime;
-      }
-      if (audioSwitchRef.current) {
-        audioSwitchRef.current.currentTime = currentSwitchTime;
-      }
-    }, 0);
   }
 
-  // 音声再生のヘルパー関数
-  const playSound = async (audioRef: React.MutableRefObject<HTMLAudioElement | null>) => {
-    if (!audioRef.current) return;
+  // 音声を安全に再生する関数
+  const playSoundSafely = async (audioRef: React.MutableRefObject<HTMLAudioElement | null>, soundType: 'beep' | 'switch') => {
+    if (!audioRef.current || getCountVolume() === 0) return;
     
     try {
-      // 音声が既に再生中の場合は、現在の位置から再生を継続
+      // 既に再生中の場合は停止してから再生
       if (!audioRef.current.paused) {
-        return;
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
       }
       
-      // 新しい音声の場合は最初から再生
-      audioRef.current.currentTime = 0;
-      await audioRef.current.play();
+      // 音量を設定
+      audioRef.current.volume = getCountVolume();
+      
+      // 音声の準備状態を確認
+      if (audioRef.current.readyState >= 2) { // HAVE_CURRENT_DATA以上
+        await audioRef.current.play();
+      } else {
+        // 音声が準備できていない場合は少し待ってから再生
+        await new Promise(resolve => {
+          const checkReady = () => {
+            if (audioRef.current && audioRef.current.readyState >= 2) {
+              audioRef.current.play().then(resolve).catch(resolve);
+            } else {
+              setTimeout(checkReady, 10);
+            }
+          };
+          checkReady();
+        });
+      }
     } catch (error) {
-      console.error('Audio play error:', error);
+      console.error(`Failed to play ${soundType} sound:`, error);
+      setAudioError(`音声の再生に失敗しました: ${error}`);
+    }
+  };
+
+  // 音声ファイルを初期化する関数
+  const initializeAudio = async () => {
+    try {
+      // 既存の音声をクリーンアップ
+      if (audioBeepRef.current) {
+        audioBeepRef.current.pause();
+        audioBeepRef.current = null;
+      }
+      if (audioSwitchRef.current) {
+        audioSwitchRef.current.pause();
+        audioSwitchRef.current = null;
+      }
+      if (bgmRef.current) {
+        bgmRef.current.pause();
+        bgmRef.current = null;
+      }
+
+      // 新しい音声要素を作成
+      audioBeepRef.current = new Audio('/beep-313342.mp3');
+      audioSwitchRef.current = new Audio('/beep-329314.mp3');
+      bgmRef.current = new Audio(`/${selectedBgm}.mp3`);
+      
+      // 音声のプリロード設定
+      if (audioBeepRef.current) {
+        audioBeepRef.current.preload = 'auto';
+        audioBeepRef.current.volume = getCountVolume();
+      }
+      if (audioSwitchRef.current) {
+        audioSwitchRef.current.preload = 'auto';
+        audioSwitchRef.current.volume = getCountVolume();
+      }
+      
+      // BGMの設定
+      if (bgmRef.current) {
+        bgmRef.current.loop = true;
+        bgmRef.current.volume = bgmVolume;
+        bgmRef.current.preload = 'auto';
+      }
+      
+      // 音声の読み込みを待つ
+      await Promise.all([
+        new Promise((resolve, reject) => {
+          if (audioBeepRef.current) {
+            audioBeepRef.current.addEventListener('canplaythrough', resolve);
+            audioBeepRef.current.addEventListener('error', reject);
+            // 読み込みを開始
+            audioBeepRef.current.load();
+          }
+        }),
+        new Promise((resolve, reject) => {
+          if (audioSwitchRef.current) {
+            audioSwitchRef.current.addEventListener('canplaythrough', resolve);
+            audioSwitchRef.current.addEventListener('error', reject);
+            // 読み込みを開始
+            audioSwitchRef.current.load();
+          }
+        })
+      ]);
+      
+      setIsAudioInitialized(true);
+      setAudioError(null);
+    } catch (error) {
+      console.error('Failed to initialize audio:', error);
+      setAudioError('音声ファイルの初期化に失敗しました');
+      setIsAudioInitialized(false);
     }
   };
 
   useEffect(() => {
-    // 音声ファイルの初期化を遅延させる
-    const initializeAudio = () => {
-      if (!audioBeepRef.current) {
-        audioBeepRef.current = new Audio('/beep-313342.mp3');
-      }
-      if (!audioSwitchRef.current) {
-        audioSwitchRef.current = new Audio('/beep-329314.mp3');
-      }
-      if (!bgmRef.current) {
-        bgmRef.current = new Audio(`/${selectedBgm}.mp3`);
-        bgmRef.current.loop = true;
-      }
-      
-      // 音量を設定
-      if (audioSwitchRef.current) {
-        audioSwitchRef.current.volume = getCountVolume();
-      }
-      if (bgmRef.current) {
-        bgmRef.current.volume = bgmVolume;
-      }
-    };
-
     // コンポーネントマウント時に音声を初期化
     initializeAudio();
 
     return () => {
-        if (totalTimeIntervalRef.current) clearInterval(totalTimeIntervalRef.current);
-        if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
+      // クリーンアップ
+      if (totalTimeIntervalRef.current) clearInterval(totalTimeIntervalRef.current);
+      if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
+      
+      if (audioBeepRef.current) {
+        audioBeepRef.current.pause();
+        audioBeepRef.current = null;
+      }
+      if (audioSwitchRef.current) {
+        audioSwitchRef.current.pause();
+        audioSwitchRef.current = null;
+      }
+      if (bgmRef.current) {
+        bgmRef.current.pause();
+        bgmRef.current = null;
+      }
     }
   }, []);
 
@@ -150,7 +218,7 @@ export default function CalmModePage() {
 
   // BGM選択が変更された時の処理
   useEffect(() => {
-    if (bgmRef.current) {
+    if (bgmRef.current && isAudioInitialized) {
       const wasPlaying = !bgmRef.current.paused;
       bgmRef.current.src = `/${selectedBgm}.mp3`;
       bgmRef.current.volume = bgmVolume;
@@ -162,7 +230,7 @@ export default function CalmModePage() {
         });
       }
     }
-  }, [selectedBgm]);
+  }, [selectedBgm, isAudioInitialized]);
 
   // BGM音量が変更された時の処理
   useEffect(() => {
@@ -173,25 +241,23 @@ export default function CalmModePage() {
 
   // BGM再生/停止の処理
   useEffect(() => {
-    if (bgmRef.current) {
+    if (bgmRef.current && isAudioInitialized) {
       if (bgmEnabled) {
         bgmRef.current.play().catch(e => {
           console.error('BGM play error:', e);
-          // 自動再生が拒否された場合、ユーザーに通知
           if (e.name === 'NotAllowedError') {
-            // console.log('BGM autoplay was blocked. User interaction required.');
+            setAudioError('BGMの自動再生がブロックされました。ユーザーの操作が必要です。');
           }
         });
       } else {
         bgmRef.current.pause();
       }
     }
-  }, [bgmEnabled]);
+  }, [bgmEnabled, isAudioInitialized]);
 
   useEffect(() => {
     if (!isActive) {
       if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
-      // 停止時のみinitialに設定
       setBreathingPhase('initial');
       return;
     }
@@ -203,12 +269,11 @@ export default function CalmModePage() {
     let countdown = DURATION[PHASE_SEQUENCE[phaseIndex]];
     
     const newPhase = PHASE_SEQUENCE[phaseIndex];
-    // console.log('Setting breathing phase:', newPhase); // デバッグログ
     setBreathingPhase(newPhase);
     
     // フェーズ開始時に音を再生（pauseフェーズでは音を鳴らさない）
-    if (getCountVolume() > 0 && newPhase !== 'pause') {
-      playSound(audioBeepRef);
+    if (getCountVolume() > 0 && newPhase !== 'pause' && isAudioInitialized) {
+      playSoundSafely(audioBeepRef, 'beep');
     }
 
     cycleIntervalRef.current = setInterval(() => {
@@ -216,8 +281,8 @@ export default function CalmModePage() {
 
         if (countdown >= 1) {
             // カウントダウン中は通常のビープ音（pauseフェーズでは音を鳴らさない）
-            if (getCountVolume() > 0 && PHASE_SEQUENCE[phaseIndex] !== 'pause') {
-              playSound(audioBeepRef);
+            if (getCountVolume() > 0 && PHASE_SEQUENCE[phaseIndex] !== 'pause' && isAudioInitialized) {
+              playSoundSafely(audioBeepRef, 'beep');
             }
         } else {
             // フェーズ終了時
@@ -228,13 +293,12 @@ export default function CalmModePage() {
                 setCycle(c => c + 1);
             }
 
-            // console.log('Changing breathing phase to:', newPhase); // デバッグログ
             setBreathingPhase(newPhase);
             countdown = DURATION[newPhase];
             
             // フェーズ切り替え時に切り替え音を再生（pauseフェーズでは音を鳴らさない）
-            if (getCountVolume() > 0 && newPhase !== 'pause') {
-              playSound(audioSwitchRef);
+            if (getCountVolume() > 0 && newPhase !== 'pause' && isAudioInitialized) {
+              playSoundSafely(audioSwitchRef, 'switch');
             }
         }
     }, 1000);
@@ -242,7 +306,7 @@ export default function CalmModePage() {
     return () => {
       if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
     }
-  }, [isActive]);
+  }, [isActive, isAudioInitialized]);
 
   const startBreathingSession = () => {
     const startTime = Date.now() - (totalTime * 1000)
@@ -258,14 +322,12 @@ export default function CalmModePage() {
   }
 
   const handleStart = async () => {
-    // console.log('handleStart called'); // デバッグログ
     setIsActive(true)
     startBreathingSession()
     await saveBreathingSession()
   }
 
   const handleStop = async () => {
-    // console.log('handleStop called'); // デバッグログ
     setIsActive(false)
     stopBreathingSession()
     await saveBreathingSession()
@@ -275,8 +337,6 @@ export default function CalmModePage() {
     if (totalTime === 0) return
 
     if (!user) {
-      // console.log('User not logged in. Skipping save to Supabase.');
-      // ここにローカルストレージに保存するロジックなどを追加できます
       return;
     }
 
@@ -298,8 +358,6 @@ export default function CalmModePage() {
         throw error;
       }
 
-      // console.log('Breathing session saved successfully:', data);
-
     } catch (error: any) {
       console.error('Error saving breathing session:', error.message || error);
     }
@@ -317,7 +375,6 @@ export default function CalmModePage() {
       };
       existingLogs.push(newLog);
       localStorage.setItem('panic_attack_logs', JSON.stringify(existingLogs));
-      // console.log('Saved to localStorage:', newLog);
       return true;
     } catch (error) {
       console.error('Error saving to localStorage:', error);
@@ -335,8 +392,6 @@ export default function CalmModePage() {
 
       if (unsyncedLogs.length === 0) return;
 
-      // console.log('Syncing local data to Supabase:', unsyncedLogs);
-
       for (const log of unsyncedLogs) {
         const { error } = await supabase.from('panic_attack_logs').insert({
           user_id: user.id,
@@ -350,7 +405,6 @@ export default function CalmModePage() {
           // 同期成功したログをローカルストレージから削除
           const updatedLogs = localLogs.filter((l: any) => l.id !== log.id);
           localStorage.setItem('panic_attack_logs', JSON.stringify(updatedLogs));
-          // console.log('Synced log:', log.id);
         } else {
           console.error('Error syncing log:', log.id, error);
         }
@@ -369,9 +423,6 @@ export default function CalmModePage() {
 
   // 発作記録を保存する関数
   const handleSavePanicLog = async () => {
-    // console.log('handleSavePanicLog called'); // デバッグログ
-    // console.log('user:', user); // デバッグログ
-    
     // 保存するデータを準備
     const logData = {
       had_attack: hadAttack,
@@ -380,11 +431,8 @@ export default function CalmModePage() {
       recovery_time: hadAttack ? recoveryTime : null,
     };
 
-    // console.log('logData to save:', logData); // デバッグログ
-
     // ユーザーがログインしていない場合、またはSupabaseの環境変数が設定されていない場合はローカルストレージに保存
     if (!user || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-      // console.log('No user or Supabase config, saving to localStorage'); // デバッグログ
       const success = saveToLocalStorage(logData);
       
       if (success) {
@@ -402,28 +450,14 @@ export default function CalmModePage() {
     
     // ログインしている場合はSupabaseに保存を試行
     try {
-      // console.log('Attempting to save to Supabase with data:', {
-      //   user_id: user.id,
-      //   ...logData
-      // });
-      
       const { error } = await supabase.from('panic_attack_logs').insert({
         user_id: user.id,
         ...logData
       });
 
-      // console.log('Supabase response error:', error);
-      // console.log('Supabase error details:', {
-      //   message: error?.message,
-      //   details: error?.details,
-      //   hint: error?.hint,
-      //   code: error?.code
-      // });
-
       if (error) {
         console.error('Error saving panic attack log:', error);
         // Supabaseでの保存に失敗した場合、ローカルストレージに保存
-        // console.log('Supabase save failed, falling back to localStorage');
         const success = saveToLocalStorage(logData);
         
         if (success) {
@@ -437,7 +471,6 @@ export default function CalmModePage() {
         alert(t('error.save_failed'));
         }
       } else {
-        // console.log('Successfully saved panic attack log');
         alert(t('log.save_success'));
         // 状態をリセット
         setHadAttack(false);
@@ -451,7 +484,6 @@ export default function CalmModePage() {
       console.error('Error stringified:', JSON.stringify(error, null, 2));
       
       // 例外が発生した場合もローカルストレージに保存
-      // console.log('Exception occurred, falling back to localStorage');
       const success = saveToLocalStorage(logData);
       
       if (success) {
@@ -468,7 +500,6 @@ export default function CalmModePage() {
   };
 
   const handleReset = () => {
-    // console.log('handleReset called'); // デバッグログ
     setIsActive(false)
     stopBreathingSession()
     setCycle(0)
@@ -479,12 +510,10 @@ export default function CalmModePage() {
 
   // isActiveの状態変化を追跡
   useEffect(() => {
-    // console.log('isActive changed to:', isActive);
   }, [isActive]);
 
   // breathingPhaseの状態変化を追跡
   useEffect(() => {
-    // console.log('breathingPhase changed to:', breathingPhase);
   }, [breathingPhase]);
 
   return (
@@ -497,6 +526,28 @@ export default function CalmModePage() {
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             className="min-h-screen flex flex-col items-center justify-center p-4 pb-10">
+            
+            {/* 音声エラー通知 */}
+            {audioError && (
+              <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded shadow-lg max-w-md">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm">{audioError}</span>
+                  <button 
+                    onClick={() => setAudioError(null)}
+                    className="ml-2 text-red-500 hover:text-red-700"
+                  >
+                    ×
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 音声初期化状態のインジケーター */}
+            {!isAudioInitialized && (
+              <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-40 bg-blue-100 border border-blue-400 text-blue-700 px-4 py-2 rounded shadow-lg">
+                <span className="text-sm">音声を初期化中...</span>
+              </div>
+            )}
             
             {/* モバイル用の戻るボタン */}
             <div className="md:hidden absolute top-20 left-4 z-20">
@@ -752,6 +803,32 @@ export default function CalmModePage() {
                   }}
                 />
                     </div>
+              </div>
+              
+              {/* 音声リセットボタン */}
+              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.75rem' }}>
+                <button
+                  onClick={async () => {
+                    setAudioError(null);
+                    setIsAudioInitialized(false);
+                    await initializeAudio();
+                  }}
+                  style={{
+                    padding: '0.5rem 1rem',
+                    borderRadius: '0.375rem',
+                    backgroundColor: '#6B7280',
+                    color: 'white',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: '0.75rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.25rem'
+                  }}
+                >
+                  <RotateCcw size={12} />
+                  音声をリセット
+                </button>
               </div>
             </div>
           </div>
