@@ -801,10 +801,10 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
+      <div className="fixed top-28 left-4 z-40">
+        <BackButton />
+      </div>
       <div className="p-4 sm:p-6 pb-20">
-        <div className="absolute top-16 left-4 md:hidden z-20">
-          <BackButton />
-        </div>
         <div className="relative max-w-2xl mx-auto pt-12">
           <div className="absolute top-12 -left-16 hidden md:block">
             <BackButton />

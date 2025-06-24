@@ -390,22 +390,19 @@ export default function TrainingPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#a6daf4]/20 via-background to-[#f1bfff]/20">
       <Header />
+      <div className="fixed top-28 left-4 z-40">
+        <BackButton />
+      </div>
       <main className="container mx-auto px-4 py-8">
-        <div className="absolute top-16 left-4 md:hidden">
-            <BackButton />
-        </div>
         <div className="relative max-w-md mx-auto pt-8">
-          <div className="absolute top-8 -left-16 hidden md:block">
-            <BackButton />
-          </div>
-        <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait">
             {currentStep === 'breathing' && renderBreathingStep()}
             {currentStep === 'reflection' && renderReflectionStep()}
             {currentStep === 'mood' && renderMoodStep()}
             {currentStep === 'complete' && renderCompleteStep()}
-        </AnimatePresence>
-      </div>
-        </main>
+          </AnimatePresence>
+        </div>
+      </main>
     </div>
   )
 }

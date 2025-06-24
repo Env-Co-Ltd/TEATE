@@ -58,6 +58,17 @@ export default function CalmModePage() {
   const switchPoolIndex = useRef(0);
   const lastPlayTime = useRef(0);
 
+  // 追加: useRefで経過秒数・前回の秒数を管理
+  const animationStartTime = useRef<number | null>(null);
+  const prevElapsedSeconds = useRef<number>(0);
+  const animationFrameRef = useRef<number | null>(null);
+
+  const PHASE_SEQUENCE = ['inhale', 'hold', 'exhale', 'pause'] as const;
+  const DURATION = { inhale: 5, hold: 5, exhale: 6, pause: 1 };
+  const PHASE_TOTAL = PHASE_SEQUENCE.map(phase => DURATION[phase]);
+  const CYCLE_LENGTH = PHASE_TOTAL.reduce((a, b) => a + b, 0);
+  const phaseCount = PHASE_SEQUENCE.length;
+
   // カウント音の音量を設定
   const getCountVolume = () => {
     switch (countSoundLevel) {
@@ -324,58 +335,67 @@ export default function CalmModePage() {
     }
   }, [bgmEnabled, isAudioInitialized]);
 
-  useEffect(() => {
-    if (!isActive) {
-      if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
-      setBreathingPhase('initial');
-      return;
-    }
+  // 追加: 正確な1秒単位アニメーション進行
+  const runAccurateAnimation = () => {
+    if (!isActive) return;
+    if (animationStartTime.current === null) animationStartTime.current = Date.now() - totalTime * 1000;
+    const now = Date.now();
+    const elapsed = Math.floor((now - animationStartTime.current) / 1000);
+    setTotalTime(elapsed);
 
-    const DURATION = { inhale: 5, hold: 5, exhale: 6, pause: 1 };
-    const PHASE_SEQUENCE: ('inhale' | 'hold' | 'exhale' | 'pause')[] = ['inhale', 'hold', 'exhale', 'pause'];
-    
+    // 呼吸サイクル進行
+    const cycleElapsed = elapsed % CYCLE_LENGTH;
+    let acc = 0;
     let phaseIndex = 0;
-    let countdown = DURATION[PHASE_SEQUENCE[phaseIndex]];
-    
-    const newPhase = PHASE_SEQUENCE[phaseIndex];
-    setBreathingPhase(newPhase);
-    
-    // フェーズ開始時に音を再生（pauseフェーズでは音を鳴らさない）
-    if (getCountVolume() > 0 && newPhase !== 'pause' && isAudioInitialized) {
-      playSoundSafely(null, 'beep');
+    for (; phaseIndex < phaseCount; phaseIndex++) {
+      if (cycleElapsed < acc + PHASE_TOTAL[phaseIndex]) break;
+      acc += PHASE_TOTAL[phaseIndex];
     }
+    const currentPhase = PHASE_SEQUENCE[phaseIndex];
+    const phaseElapsed = cycleElapsed - acc;
+    const phaseRemaining = PHASE_TOTAL[phaseIndex] - phaseElapsed;
 
-    cycleIntervalRef.current = setInterval(() => {
-        countdown--;
+    // フェーズ切り替え時の音
+    if (prevElapsedSeconds.current !== elapsed) {
+      // フェーズが変わった瞬間
+      const prevCycleElapsed = prevElapsedSeconds.current % CYCLE_LENGTH;
+      let prevAcc = 0, prevPhaseIndex = 0;
+      for (; prevPhaseIndex < phaseCount; prevPhaseIndex++) {
+        if (prevCycleElapsed < prevAcc + PHASE_TOTAL[prevPhaseIndex]) break;
+        prevAcc += PHASE_TOTAL[prevPhaseIndex];
+      }
+      if (phaseIndex !== prevPhaseIndex && getCountVolume() > 0 && isAudioInitialized && currentPhase !== 'pause') {
+        playSoundSafely(null, 'switch');
+      }
+      // beep音はpause以外のフェーズで毎秒
+      if (getCountVolume() > 0 && isAudioInitialized && currentPhase !== 'pause') {
+        playSoundSafely(null, 'beep');
+      }
+      // サイクル数更新
+      if (currentPhase === 'inhale' && prevPhaseIndex === phaseCount - 1) {
+        setCycle(c => c + 1);
+      }
+      setBreathingPhase(currentPhase);
+    }
+    prevElapsedSeconds.current = elapsed;
+    animationFrameRef.current = requestAnimationFrame(runAccurateAnimation);
+  };
 
-        if (countdown >= 1) {
-            // カウントダウン中は通常のビープ音（pauseフェーズでは音を鳴らさない）
-            if (getCountVolume() > 0 && PHASE_SEQUENCE[phaseIndex] !== 'pause' && isAudioInitialized) {
-              playSoundSafely(null, 'beep');
-            }
-        } else {
-            // フェーズ終了時
-            phaseIndex = (phaseIndex + 1) % PHASE_SEQUENCE.length;
-            const newPhase = PHASE_SEQUENCE[phaseIndex];
-            
-            if (newPhase === 'inhale') {
-                setCycle(c => c + 1);
-            }
-
-            setBreathingPhase(newPhase);
-            countdown = DURATION[newPhase];
-            
-            // フェーズ切り替え時に切り替え音を再生（pauseフェーズでは音を鳴らさない）
-            if (getCountVolume() > 0 && newPhase !== 'pause' && isAudioInitialized) {
-              playSoundSafely(null, 'switch');
-            }
-        }
-    }, 1000);
-
+  // useEffectでアニメーション開始・停止を管理
+  useEffect(() => {
+    if (isActive) {
+      animationStartTime.current = Date.now() - totalTime * 1000;
+      prevElapsedSeconds.current = totalTime;
+      animationFrameRef.current = requestAnimationFrame(runAccurateAnimation);
+    } else {
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+      animationStartTime.current = null;
+    }
     return () => {
-      if (cycleIntervalRef.current) clearInterval(cycleIntervalRef.current);
-    }
-  }, [isActive, isAudioInitialized]);
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive]);
 
   const startBreathingSession = () => {
     const startTime = Date.now() - (totalTime * 1000)
@@ -590,6 +610,9 @@ export default function CalmModePage() {
       <motion.div className="fixed top-0 left-0 right-0 h-1 bg-primary z-50" style={{ scaleX }} />
       <div className="bg-gradient-to-br from-[#dce6f2] via-[#f9eef2] to-[#e8f3f8] text-text min-h-screen">
       <Header />
+      <div className="fixed top-28 left-4 z-40">
+        <BackButton />
+      </div>
         <main>
           <motion.div
             initial={{ opacity: 0, y: -20 }}
@@ -618,17 +641,8 @@ export default function CalmModePage() {
               </div>
             )}
             
-            {/* モバイル用の戻るボタン */}
-            <div className="md:hidden absolute top-20 left-4 z-20">
-              <BackButton />
-            </div>
-
-            <div className="relative w-full max-w-4xl mx-auto flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16">
-              {/* PC用の戻るボタン */}
-              <div className="absolute top-1/2 -translate-y-1/2 -left-16 hidden md:block z-50">
-                <BackButton />
-              </div>
-              {/* 左側: 呼吸サークル */}
+            <div className="relative w-full max-w-4xl mx-auto flex flex-col md:flex-row items-start justify-center gap-8 md:gap-16">
+              {/* 左：アニメーション */}
               <div className="w-full md:w-1/2 flex flex-col items-center">
                 <div className="w-full flex justify-center items-center mb-4" style={{ minHeight: '96px', paddingLeft: '4rem' }}>
                   <div className="flex items-center">
@@ -661,400 +675,352 @@ export default function CalmModePage() {
                       </div>
                   </div>
                 </div>
-          
-          {/* アニメーションと再生ボタンのコンテナ */}
                 <div style={{ position: 'relative', display: 'inline-block', marginBottom: '0' }}>
-            <BreathingCircle breathingState={breathingPhase} />
-            
-            {/* 再生ボタン */}
-            <div style={{ 
-              position: 'absolute', 
-              bottom: '1rem', 
-              left: '50%', 
-              transform: 'translateX(-50%)',
-              zIndex: 50,
-              pointerEvents: 'auto',
-              width: '4rem',
-              height: '3rem'
-            }}>
-              {!isActive ? (
-                <button
-                  onClick={() => {
-                    console.log('Play button clicked'); // デバッグログ
-                    handleStart();
-                  }}
-                  style={{ 
-                    width: '4rem', height: '3rem', 
-                    backgroundColor: 'rgb(136, 166, 218)', 
-                    color: 'white', 
-                    borderRadius: '10px', 
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    boxShadow: '0 0 15px rgba(90, 105, 130, 0.5)',
-                    border: 'none',
-                    cursor: 'pointer',
-                    zIndex: 51,
-                    position: 'relative',
-                    transition: 'all 0.2s ease'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgb(120, 150, 200)';
-                    e.currentTarget.style.transform = 'scale(1.05)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgb(136, 166, 218)';
-                    e.currentTarget.style.transform = 'scale(1)';
-                  }}
-                  aria-label="開始"
-                >
-                        <Play size={28} />
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    console.log('Pause button clicked'); // デバッグログ
-                    handleStop();
-                  }}
-                  style={{ 
-                    width: '4rem', height: '3rem', 
-                    backgroundColor: 'rgba(90, 105, 130, 0.9)', 
-                    color: 'white', 
-                    borderRadius: '10px', 
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    boxShadow: '0 0 15px rgba(90, 105, 130, 0.5)',
-                    border: 'none',
-                    cursor: 'pointer',
-                    zIndex: 51,
-                    position: 'relative',
-                    transition: 'all 0.2s ease'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgba(70, 85, 110, 0.9)';
-                    e.currentTarget.style.transform = 'scale(1.05)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'rgba(90, 105, 130, 0.9)';
-                    e.currentTarget.style.transform = 'scale(1)';
-                  }}
-                  aria-label="停止"
-                >
-                  <Pause size={28} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* リセット、クール数、タイマー */}
+                  <BreathingCircle breathingState={breathingPhase} />
+                  <div style={{ 
+                    position: 'absolute', 
+                    bottom: '1rem', 
+                    left: '50%', 
+                    transform: 'translateX(-50%)',
+                    zIndex: 50,
+                    pointerEvents: 'auto',
+                    width: '4rem',
+                    height: '3rem'
+                  }}>
+                    {!isActive ? (
+                      <button
+                        onClick={() => {
+                          console.log('Play button clicked'); // デバッグログ
+                          handleStart();
+                        }}
+                        style={{ 
+                          width: '4rem', height: '3rem', 
+                          backgroundColor: 'rgb(136, 166, 218)', 
+                          color: 'white', 
+                          borderRadius: '10px', 
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          boxShadow: '0 0 15px rgba(90, 105, 130, 0.5)',
+                          border: 'none',
+                          cursor: 'pointer',
+                          zIndex: 51,
+                          position: 'relative',
+                          transition: 'all 0.2s ease'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = 'rgb(120, 150, 200)';
+                          e.currentTarget.style.transform = 'scale(1.05)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = 'rgb(136, 166, 218)';
+                          e.currentTarget.style.transform = 'scale(1)';
+                        }}
+                        aria-label="開始"
+                      >
+                          <Play size={28} />
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => {
+                          console.log('Pause button clicked'); // デバッグログ
+                          handleStop();
+                        }}
+                        style={{ 
+                          width: '4rem', height: '3rem', 
+                          backgroundColor: 'rgba(90, 105, 130, 0.9)', 
+                          color: 'white', 
+                          borderRadius: '10px', 
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          boxShadow: '0 0 15px rgba(90, 105, 130, 0.5)',
+                          border: 'none',
+                          cursor: 'pointer',
+                          zIndex: 51,
+                          position: 'relative',
+                          transition: 'all 0.2s ease'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.backgroundColor = 'rgba(70, 85, 110, 0.9)';
+                          e.currentTarget.style.transform = 'scale(1.05)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.backgroundColor = 'rgba(90, 105, 130, 0.9)';
+                          e.currentTarget.style.transform = 'scale(1)';
+                        }}
+                        aria-label="停止"
+                      >
+                        <Pause size={28} />
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <div className="flex justify-around items-center w-full max-w-xs mx-auto my-2 p-2 bg-white/50 rounded-full shadow-inner">
-            {/* リセットボタン */}
-            <button
-              onClick={handleReset}
+                  <button
+                    onClick={handleReset}
                     className="p-2 rounded-full text-gray-600 hover:bg-white/80 disabled:opacity-50 transition"
-              aria-label="リセット"
-              disabled={!isActive && totalTime === 0}
-            >
+                    aria-label="リセット"
+                    disabled={!isActive && totalTime === 0}
+                  >
                     <RotateCcw size={20} />
-            </button>
-
-            {/* クール数表示 */}
+                  </button>
                   <div className="text-center">
                     <span className="text-xl text-gray-800 font-bold">
-                {cycle}
-              </span>
+                      {cycle}
+                    </span>
                     <p className="text-[10px] text-gray-600 mt-0.5">
-                {t('breathing.cycles')}
-              </p>
-            </div>
-
-            {/* タイマー */}
+                      {t('breathing.cycles')}
+                    </p>
+                  </div>
                   <div className="text-center">
                     <p className="text-xl font-bold tabular-nums text-gray-800">
-                {String(Math.floor(totalTime / 60)).padStart(2, '0')}:
-                {String(totalTime % 60).padStart(2, '0')}
-              </p>
+                      {String(Math.floor(totalTime / 60)).padStart(2, '0')}:
+                      {String(totalTime % 60).padStart(2, '0')}
+                    </p>
                     <p className="text-[10px] text-gray-600 mt-0.5">{t('breathing.total_time')}</p>
-            </div>
-          </div>
-
-          {/* 音楽コントロール */}
-          <div style={{ 
-                  marginBottom: '0', 
-            padding: '1rem', 
-            backgroundColor: 'white', 
-            borderRadius: '0.75rem', 
-            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-                  border: '1px solid #E5E7EB',
-                  width: '100%',
-                  maxWidth: '320px',
-          }}>
-                  <h3 style={{ fontSize: '0.875rem', fontWeight: '600', marginBottom: '0.75rem', color: '#3a4664', textAlign: 'center' }}>
-              {t('music.settings')}
-            </h3>
-            
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              {/* カウント音のレベル */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.75rem', color: '#3a4664' }}>{t('music.count_sound')}</span>
-                <button
-                  onClick={toggleCountSoundLevel}
-                  style={{
-                    padding: '0.375rem',
-                    borderRadius: '0.375rem',
-                    backgroundColor: getCountVolume() > 0 ? 'rgb(136, 166, 218)' : '#E5E7EB',
-                    color: getCountVolume() > 0 ? 'white' : '#3a4664',
-                    border: 'none',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {(() => {
-                    const IconComponent = getCountIcon();
-                    return <IconComponent size={14} />;
-                  })()}
-                </button>
-              </div>
-
-              {/* BGM選択 */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.75rem', color: '#3a4664' }}>{t('music.bgm')}</span>
-                <select
-                  value={selectedBgm}
-                  onChange={(e) => setSelectedBgm(e.target.value)}
-                  style={{
-                    padding: '0.375rem',
-                    borderRadius: '0.375rem',
-                    border: '1px solid #D1D5DB',
-                    backgroundColor: 'white',
-                    fontSize: '0.75rem',
-                    width: '4rem',
-                    color: '#3a4664'
-                  }}
-                >
-                  <option value="1">1</option>
-                  <option value="2">2</option>
-                </select>
-              </div>
-
-              {/* BGM再生/停止 */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.75rem', color: '#3a4664' }}>{t('music.play')}</span>
-                <button
-                  onClick={() => setBgmEnabled(!bgmEnabled)}
-                  style={{
-                    padding: '0.375rem',
-                    borderRadius: '0.375rem',
-                    backgroundColor: bgmEnabled ? '#E5E7EB' : 'rgb(136, 166, 218)',
-                    color: bgmEnabled ? '#3a4664' : 'white',
-                    border: 'none',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {bgmEnabled ? <Pause size={14} /> : <Play size={14} />}
-                </button>
-              </div>
-
-              {/* BGM音量 */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: '120px' }}>
-                      <Music size={14} />
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.1"
-                  value={bgmVolume}
-                  onChange={(e) => setBgmVolume(parseFloat(e.target.value))}
-                  style={{
-                    flex: 1,
-                    height: '0.375rem',
-                    borderRadius: '0.25rem',
-                    background: '#E5E7EB',
-                    outline: 'none',
-                    cursor: 'pointer',
-                    accentColor: 'rgb(136, 166, 218)'
-                  }}
-                />
-                    </div>
-              </div>
-              
-              {/* 音声リセットボタン */}
-              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.75rem' }}>
-                <button
-                  onClick={async () => {
-                    setAudioError(null);
-                    setIsAudioInitialized(false);
-                    await initializeAudio();
-                  }}
-                  style={{
-                    padding: '0.5rem 1rem',
-                    borderRadius: '0.375rem',
-                    backgroundColor: '#6B7280',
-                    color: 'white',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: '0.75rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.25rem'
-                  }}
-                >
-                  <RotateCcw size={12} />
-                  音声をリセット
-                </button>
-              </div>
-            </div>
-          </div>
-
-              {/* 右側：発作記録 */}
-              <div className="w-full md:w-1/2 flex flex-col items-center justify-center">
-          <div style={{ 
-                  width: '100%',
-                  maxWidth: '320px',
-                  padding: '1.5rem', 
-            backgroundColor: 'white', 
-            borderRadius: '0.75rem', 
-            boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)',
-            border: '1px solid #E5E7EB'
-          }}>
-            <h3 style={{ fontSize: '0.875rem', fontWeight: '600', marginBottom: '1rem', color: '#3a4664' }}>
-              {t('panic.record_title')}
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              {/* 発作の有無 */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.had_attack')}</span>
-                <button
-                  onClick={() => setHadAttack(!hadAttack)}
-                  style={{
-                    position: 'relative',
-                    display: 'inline-flex',
-                    height: '1.5rem',
-                    width: '2.75rem',
-                    alignItems: 'center',
-                    borderRadius: '9999px',
-                    transition: 'background-color 0.2s',
-                    backgroundColor: hadAttack ? 'rgb(236, 72, 153)' : '#D1D5DB',
-                    border: 'none',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      height: '1rem',
-                      width: '1rem',
-                      transform: `translateX(${hadAttack ? '1.5rem' : '0.25rem'})`,
-                      borderRadius: '9999px',
-                      backgroundColor: 'white',
-                      transition: 'transform 0.2s'
-                    }}
-                  />
-                </button>
-              </div>
-
-              {hadAttack && (
-                <>
-                  {/* 発作の強さ */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <label style={{ fontSize: '0.875rem', color: '#3a4664' }}>
-                      {t('panic.strength')}: {attackStrength}
-                    </label>
-                    <input
-                      type="range"
-                      min="1"
-                      max="5"
-                      value={attackStrength}
-                      onChange={(e) => setAttackStrength(parseInt(e.target.value))}
-                      style={{
-                        width: '100%',
-                        height: '0.5rem',
-                        backgroundColor: '#E5E7EB',
-                        borderRadius: '0.5rem',
-                        outline: 'none',
-                        cursor: 'pointer',
-                        accentColor: 'rgb(136, 166, 218)'
-                      }}
-                    />
                   </div>
-
-                  {/* 服薬の有無 */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.took_medication')}</span>
-                    <button
-                      onClick={() => setTookMedication(!tookMedication)}
-                      style={{
-                        position: 'relative',
-                        display: 'inline-flex',
-                        height: '1.5rem',
-                        width: '2.75rem',
-                        alignItems: 'center',
-                        borderRadius: '9999px',
-                        transition: 'background-color 0.2s',
-                        backgroundColor: tookMedication ? 'rgb(236, 72, 153)' : '#D1D5DB',
-                        border: 'none',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <span
+                </div>
+              </div>
+              {/* 右：サウンド設定＋発作記録 */}
+              <div className="w-full md:w-1/2 flex flex-col items-center gap-6 md:mt-24">
+                {/* サウンド設定 */}
+                <div style={{ width: '100%', maxWidth: '320px', padding: '1.5rem', backgroundColor: 'white', borderRadius: '0.75rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #E5E7EB' }}>
+                  <h3 style={{ fontSize: '0.875rem', fontWeight: '600', marginBottom: '0.75rem', color: '#3a4664', textAlign: 'center' }}>
+                    {t('music.settings')}
+                  </h3>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '0.75rem', color: '#3a4664' }}>{t('music.count_sound')}</span>
+                      <button
+                        onClick={toggleCountSoundLevel}
                         style={{
-                          display: 'inline-block',
-                          height: '1rem',
-                          width: '1rem',
-                          transform: `translateX(${tookMedication ? '1.5rem' : '0.25rem'})`,
-                          borderRadius: '9999px',
+                          padding: '0.375rem',
+                          borderRadius: '0.375rem',
+                          backgroundColor: getCountVolume() > 0 ? 'rgb(136, 166, 218)' : '#E5E7EB',
+                          color: getCountVolume() > 0 ? 'white' : '#3a4664',
+                          border: 'none',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {(() => {
+                          const IconComponent = getCountIcon();
+                          return <IconComponent size={14} />;
+                        })()}
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '0.75rem', color: '#3a4664' }}>{t('music.bgm')}</span>
+                      <select
+                        value={selectedBgm}
+                        onChange={(e) => setSelectedBgm(e.target.value)}
+                        style={{
+                          padding: '0.375rem',
+                          borderRadius: '0.375rem',
+                          border: '1px solid #D1D5DB',
                           backgroundColor: 'white',
-                          transition: 'transform 0.2s'
+                          fontSize: '0.75rem',
+                          width: '4rem',
+                          color: '#3a4664'
+                        }}
+                      >
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                      </select>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '0.75rem', color: '#3a4664' }}>{t('music.play')}</span>
+                      <button
+                        onClick={() => setBgmEnabled(!bgmEnabled)}
+                        style={{
+                          padding: '0.375rem',
+                          borderRadius: '0.375rem',
+                          backgroundColor: bgmEnabled ? '#E5E7EB' : 'rgb(136, 166, 218)',
+                          color: bgmEnabled ? '#3a4664' : 'white',
+                          border: 'none',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {bgmEnabled ? <Pause size={14} /> : <Play size={14} />}
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: '120px' }}>
+                      <Music size={14} />
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.1"
+                        value={bgmVolume}
+                        onChange={(e) => setBgmVolume(parseFloat(e.target.value))}
+                        style={{
+                          flex: 1,
+                          height: '0.375rem',
+                          borderRadius: '0.25rem',
+                          background: '#E5E7EB',
+                          outline: 'none',
+                          cursor: 'pointer',
+                          accentColor: 'rgb(136, 166, 218)'
                         }}
                       />
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'center', marginTop: '0.75rem' }}>
+                    <button
+                      onClick={async () => {
+                        setAudioError(null);
+                        setIsAudioInitialized(false);
+                        await initializeAudio();
+                      }}
+                      style={{
+                        padding: '0.5rem 1rem',
+                        borderRadius: '0.375rem',
+                        backgroundColor: '#6B7280',
+                        color: 'white',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontSize: '0.75rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.25rem'
+                      }}
+                    >
+                      <RotateCcw size={12} />
+                      音声をリセット
                     </button>
                   </div>
-
-                  {/* 回復時間 */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <label style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.recovery_time')}</label>
+                </div>
+                {/* 発作記録 */}
+                <div style={{ width: '100%', maxWidth: '320px', padding: '1.5rem', backgroundColor: 'white', borderRadius: '0.75rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #E5E7EB' }}>
+                  <h3 style={{ fontSize: '0.875rem', fontWeight: '600', marginBottom: '1rem', color: '#3a4664' }}>
+                    {t('panic.record_title')}
+                  </h3>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.had_attack')}</span>
+                      <button
+                        onClick={() => setHadAttack(!hadAttack)}
+                        style={{
+                          position: 'relative',
+                          display: 'inline-flex',
+                          height: '1.5rem',
+                          width: '2.75rem',
+                          alignItems: 'center',
+                          borderRadius: '9999px',
+                          transition: 'background-color 0.2s',
+                          backgroundColor: hadAttack ? 'rgb(236, 72, 153)' : '#D1D5DB',
+                          border: 'none',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            height: '1rem',
+                            width: '1rem',
+                            transform: `translateX(${hadAttack ? '1.5rem' : '0.25rem'})`,
+                            borderRadius: '9999px',
+                            backgroundColor: 'white',
+                            transition: 'transform 0.2s'
+                          }}
+                        />
+                      </button>
+                    </div>
+                    {hadAttack && (
+                      <>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                          <label style={{ fontSize: '0.875rem', color: '#3a4664' }}>
+                            {t('panic.strength')}: {attackStrength}
+                          </label>
+                          <input
+                            type="range"
+                            min="1"
+                            max="5"
+                            value={attackStrength}
+                            onChange={(e) => setAttackStrength(parseInt(e.target.value))}
+                            style={{
+                              width: '100%',
+                              height: '0.5rem',
+                              backgroundColor: '#E5E7EB',
+                              borderRadius: '0.5rem',
+                              outline: 'none',
+                              cursor: 'pointer',
+                              accentColor: 'rgb(136, 166, 218)'
+                            }}
+                          />
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <span style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.took_medication')}</span>
+                          <button
+                            onClick={() => setTookMedication(!tookMedication)}
+                            style={{
+                              position: 'relative',
+                              display: 'inline-flex',
+                              height: '1.5rem',
+                              width: '2.75rem',
+                              alignItems: 'center',
+                              borderRadius: '9999px',
+                              transition: 'background-color 0.2s',
+                              backgroundColor: tookMedication ? 'rgb(236, 72, 153)' : '#D1D5DB',
+                              border: 'none',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                height: '1rem',
+                                width: '1rem',
+                                transform: `translateX(${tookMedication ? '1.5rem' : '0.25rem'})`,
+                                borderRadius: '9999px',
+                                backgroundColor: 'white',
+                                transition: 'transform 0.2s'
+                              }}
+                            />
+                          </button>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                          <label style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.recovery_time')}</label>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <input
                               type="number"
-                      value={recoveryTime}
-                      onChange={(e) => setRecoveryTime(parseInt(e.target.value))}
-                      style={{
-                        padding: '0.5rem',
-                        borderRadius: '0.5rem',
-                        border: '1px solid #D1D5DB',
-                        backgroundColor: 'white',
-                        fontSize: '0.875rem',
+                              value={recoveryTime}
+                              onChange={(e) => setRecoveryTime(parseInt(e.target.value))}
+                              style={{
+                                padding: '0.5rem',
+                                borderRadius: '0.5rem',
+                                border: '1px solid #D1D5DB',
+                                backgroundColor: 'white',
+                                fontSize: '0.875rem',
                                 width: '5rem'
-                      }}
+                              }}
                             />
                             <span style={{ fontSize: '0.875rem', color: '#3a4664' }}>{t('panic.minutes')}</span>
                           </div>
-                  </div>
-                </>
-              )}
-              
-              {/* 記録ボタン */}
-              <button
-                onClick={handleSavePanicLog}
-                style={{
-                  width: '100%',
-                  marginTop: '1rem',
-                  padding: '0.75rem 1rem',
-                  backgroundColor: 'rgb(136, 166, 218)',
-                  color: 'white',
-                  fontWeight: '600',
-                  borderRadius: '0.5rem',
-                  border: 'none',
-                  cursor: 'pointer',
+                        </div>
+                      </>
+                    )}
+                    <button
+                      onClick={handleSavePanicLog}
+                      style={{
+                        width: '100%',
+                        marginTop: '1rem',
+                        padding: '0.75rem 1rem',
+                        backgroundColor: 'rgb(136, 166, 218)',
+                        color: 'white',
+                        fontWeight: '600',
+                        borderRadius: '0.5rem',
+                        border: 'none',
+                        cursor: 'pointer',
                         transition: 'background-color 0.2s'
-                }}
+                      }}
                       onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgb(120, 150, 200)'; }}
                       onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgb(136, 166, 218)'; }}
-              >
-                {t('log.save')}
-              </button>
-            </div>
-          </div>
-        </div>
+                    >
+                      {t('log.save')}
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </motion.div>
-      </main>
+        </main>
       </div>
     </>
   )

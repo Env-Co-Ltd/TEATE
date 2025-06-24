@@ -39,11 +39,9 @@ interface PanicLog {
 export default function LogPage() {
   const { supabase, user } = useSupabase()
   const { t, language } = useLanguage()
-  const [activeTab, setActiveTab] = useState<'chart' | 'list' | 'chat'>('chart')
+  const [activeTab, setActiveTab] = useState<'chart' | 'list'>('chart')
   const [logData, setLogData] = useState<LogData[]>([])
   const [panicLogs, setPanicLogs] = useState<PanicLog[]>([])
-  const [chatSessions, setChatSessions] = useState<any[]>([])
-  const [selectedChatSession, setSelectedChatSession] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [timeRange, setTimeRange] = useState<'30d' | '90d' | 'all'>('all')
   const [selectedDiary, setSelectedDiary] = useState<{ date: string; text: string } | null>(null)
@@ -189,76 +187,9 @@ export default function LogPage() {
         const { data: gratitudeData } = await createQuery('gratitude_logs')
         const { data: panicData } = await createQuery('panic_attack_logs')
         
-        // チャットセッションを取得
-        const { data: chatData } = await supabase
-          .from('chat_logs')
-          .select('*')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: false })
-        
         moodLogs = moodData || []
         gratitudeLogs = gratitudeData || []
         supabasePanicLogs = (panicData as PanicLog[]) || []
-
-        // チャットセッションを整理
-        if (chatData) {
-          const sessionMap = new Map()
-          chatData.forEach(log => {
-            if (!sessionMap.has(log.session_id)) {
-              sessionMap.set(log.session_id, {
-                session_id: log.session_id,
-                first_message: log.created_at,
-                last_message: log.created_at,
-                message_count: 0,
-                messages: []
-              })
-            }
-            const session = sessionMap.get(log.session_id)
-            session.message_count++
-            session.messages.push(log)
-            if (new Date(log.created_at) < new Date(session.first_message)) {
-              session.first_message = log.created_at
-            }
-            if (new Date(log.created_at) > new Date(session.last_message)) {
-              session.last_message = log.created_at
-            }
-          })
-          setChatSessions(Array.from(sessionMap.values()))
-        }
-      }
-
-      // ローカルストレージからのチャットログも取得
-      try {
-        const localChatData = localStorage.getItem('chat_logs')
-        if (localChatData) {
-          const localChatLogs = JSON.parse(localChatData)
-          const localSessionMap = new Map()
-          localChatLogs.forEach((log: any) => {
-            if (!localSessionMap.has(log.session_id)) {
-              localSessionMap.set(log.session_id, {
-                session_id: log.session_id,
-                first_message: log.created_at,
-                last_message: log.created_at,
-                message_count: 0,
-                messages: [],
-                is_local: true
-              })
-            }
-            const session = localSessionMap.get(log.session_id)
-            session.message_count++
-            session.messages.push(log)
-            if (new Date(log.created_at) < new Date(session.first_message)) {
-              session.first_message = log.created_at
-            }
-            if (new Date(log.created_at) > new Date(session.last_message)) {
-              session.last_message = log.created_at
-            }
-          })
-          const localSessions = Array.from(localSessionMap.values())
-          setChatSessions(prev => [...prev, ...localSessions])
-        }
-      } catch (error) {
-        console.error("Failed to parse local chat logs:", error);
       }
 
       // ローカルストレージからデータを取得
@@ -645,75 +576,12 @@ export default function LogPage() {
       </motion.div>
     )
 
-  // チャットセッションを選択した時の処理
-  const selectChatSession = (session: any) => {
-    const sortedMessages = session.messages.sort((a: any, b: any) => 
-      new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-    )
-    setSelectedChatSession(sortedMessages)
-  }
-
-  const renderChatHistory = () => (
-    <div className="space-y-4">
-      {chatSessions.length > 0 ? (
-        chatSessions.map((session, index) => (
-          <div key={index} className="p-4 rounded-lg bg-background-light border border-border-color">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm text-text/70">
-                {new Date(session.first_message).toLocaleDateString(getLocaleString(language))}
-              </span>
-              <span className="text-xs text-text/50">
-                {session.message_count} {t('chat.messages')}
-              </span>
-            </div>
-            <button
-              onClick={() => selectChatSession(session)}
-              className="w-full text-left p-2 rounded bg-white/50 hover:bg-white/70 transition-colors"
-            >
-              <div className="text-sm text-text/80 line-clamp-2">
-                {session.messages[0]?.content || t('chat.no_content')}
-              </div>
-            </button>
-          </div>
-        ))
-      ) : (
-        <p className="text-text/70 text-center py-8">{t('chat.no_sessions')}</p>
-      )}
-      
-      {selectedChatSession.length > 0 && (
-        <div className="mt-6 p-4 rounded-lg bg-background-light border border-border-color">
-          <div className="flex justify-between items-center mb-4">
-            <h4 className="font-semibold">{t('chat.session_details')}</h4>
-            <button
-              onClick={() => setSelectedChatSession([])}
-              className="p-1 rounded hover:bg-white/20"
-            >
-              <X size={16} />
-            </button>
-          </div>
-          <div className="space-y-3 max-h-60 overflow-y-auto">
-            {selectedChatSession.map((message, index) => (
-              <div key={index} className={`p-3 rounded-lg ${
-                message.role === 'user' ? 'bg-blue-100 ml-4' : 'bg-gray-100 mr-4'
-              }`}>
-                <div className="text-xs text-text/50 mb-1">
-                  {message.role === 'user' ? t('chat.user') : t('chat.assistant')}
-                </div>
-                <div className="text-sm text-text/80">
-                  {message.content}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      </div>
-    )
-
   return (
     <div className="bg-background text-text min-h-screen">
       <Header />
-      <BackButton />
+      <div className="fixed top-28 left-4 z-40">
+        <BackButton />
+      </div>
       <div className="container mx-auto px-4 py-8">
         <div className="text-center mb-6">
           <h1 className="text-2xl font-light text-text mb-6 -mt-4">{t('log.title')}</h1>
@@ -739,16 +607,6 @@ export default function LogPage() {
               }`}
             >
               {t('log.list_tab')}
-            </button>
-            <button
-              onClick={() => setActiveTab('chat')}
-              className={`flex-1 py-2 px-4 rounded-full text-sm font-medium transition-all ${
-                activeTab === 'chat'
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-text/60'
-              }`}
-            >
-              {t('chat.sessions.title')}
             </button>
         </div>
 
@@ -799,7 +657,6 @@ export default function LogPage() {
         >
           {activeTab === 'chart' && renderChart()}
           {activeTab === 'list' && renderList()}
-          {activeTab === 'chat' && renderChatHistory()}
         </motion.div>
       </div>
       

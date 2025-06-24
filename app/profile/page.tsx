@@ -7,6 +7,7 @@ import { useSupabase } from '../providers/SupabaseProvider'
 import { useLanguage } from '../providers/LanguageProvider'
 import { Header } from '../components/Header'
 import { ArrowLeft, User, Mail, Calendar, Shield, LogOut, Trash2, Download } from 'lucide-react'
+import { BackButton } from '../components/BackButton'
 
 export default function ProfilePage() {
   const { user, supabase, loading } = useSupabase()
@@ -187,18 +188,13 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20">
       <Header />
-      
-      <div className="max-w-4xl mx-auto p-4 pt-8">
-        {/* Back Button */}
-        <motion.button
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          onClick={() => router.back()}
-          className="flex items-center space-x-2 text-text/70 hover:text-text mb-6 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span className="text-sm">戻る</span>
-        </motion.button>
+      <div className="fixed top-28 left-4 z-40">
+        <BackButton />
+      </div>
+      <div className="relative max-w-4xl mx-auto p-4 pt-8">
+        <div className="absolute top-12 -left-16 hidden md:block">
+          <BackButton />
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Profile Info */}

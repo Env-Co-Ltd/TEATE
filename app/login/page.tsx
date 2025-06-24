@@ -8,6 +8,7 @@ import { useLanguage } from '../providers/LanguageProvider'
 import { GoogleAuthButton } from '../components/GoogleAuthButton'
 import { Header } from '../components/Header'
 import { ArrowLeft, Shield, Globe, Heart, AlertCircle } from 'lucide-react'
+import { BackButton } from '../components/BackButton'
 
 export default function LoginPage() {
   const { user, loading, isConnected, authState } = useSupabase()
@@ -74,21 +75,12 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20">
       <Header />
+      <div className="fixed top-28 left-4 z-40">
+        <BackButton />
+      </div>
       
       <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)] p-4">
-        <div className="w-full max-w-md">
-          {/* Back Button */}
-          <motion.button
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            onClick={() => router.back()}
-            className="flex items-center space-x-2 text-text/70 hover:text-text mb-6 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="text-sm">戻る</span>
-          </motion.button>
-
-          {/* Main Card */}
+        <div className="relative w-full max-w-md">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
