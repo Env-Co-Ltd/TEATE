@@ -2187,15 +2187,15 @@ ar: 'أدخل الاسم'
     ar: 'كيف تشعر وقت الغداء؟ هل تريد تسجيل مزاجك؟'
   },
   'notification.bedtime.title': {
-    ja: '寝る前の振り返り',
-    en: 'Bedtime Reflection',
-    zh: '睡前回顾',
-    ko: '취침 전 회고',
-    es: 'Reflexión Antes de Dormir',
-    fr: 'Réflexion Avant le Coucher',
-    de: 'Bettzeit-Reflexion',
-    hi: 'सोने से पहले विचार',
-    ar: 'التأمل قبل النوم'
+    ja: '今日の振り返り',
+    en: 'Daily Reflection',
+    zh: '今日回顾',
+    ko: '오늘의 회고',
+    es: 'Reflexión Diaria',
+    fr: 'Réflexion Quotidienne',
+    de: 'Tägliche Reflexion',
+    hi: 'दैनिक विचार',
+    ar: 'التأمل اليومي'
   },
   'notification.bedtime.message': {
     ja: '今日一日を振り返って、感謝したことを思い出してみませんか？',

@@ -409,7 +409,11 @@ export function MoodSlider({
           <p className="text-sm text-text/70">{t('home.logged_time')}</p>
           <div className="flex items-center justify-center gap-2">
             <p className="text-lg font-bold" style={{ color: 'rgb(58, 70, 100)' }}>
-              {todayLogTime ? new Date(todayLogTime).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' }) : ''}
+              {todayLogTime ? new Date(todayLogTime).toLocaleTimeString(language, { 
+                hour: 'numeric', 
+                minute: '2-digit',
+                hour12: true
+              }) : ''}
             </p>
             <button onClick={handleResetMood} className="text-red-500 hover:text-red-700 p-1">
               <Trash2 size={16} />

@@ -288,7 +288,7 @@ export default function LogPage() {
         const dayData = dataMap.get(date)!
         dayData.moods.push({
           score: log.score,
-          time: log.created_at ? new Date(log.created_at).toLocaleTimeString(getLocaleString(language), { hour: '2-digit', minute: '2-digit' }) : '',
+          time: log.created_at ? new Date(log.created_at).toLocaleTimeString(getLocaleString(language), { hour: 'numeric', minute: '2-digit', hour12: true }) : '',
           source: log.source || 'home'
         })
       })

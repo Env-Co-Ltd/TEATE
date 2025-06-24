@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Bell, User, ArrowLeft, LogOut, Download, Database, Wifi, WifiOff, AlertTriangle } from 'lucide-react'
+import { Bell, User, ArrowLeft, LogOut, Download, Database, Wifi, WifiOff, AlertTriangle, Trash2, Settings } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useLanguage } from '../providers/LanguageProvider'
 import { Header } from '../components/Header'
@@ -12,9 +12,16 @@ import { BackButton } from '../components/BackButton'
 import React from 'react'
 import ReactDOM from 'react-dom'
 
+// TypeScriptの型定義を拡張
+declare global {
+  interface Window {
+    bedtimeNotificationTimer?: NodeJS.Timeout;
+  }
+}
+
 type SettingItem = {
   label: string | React.ReactNode;
-  type: 'input' | 'toggle' | 'select' | 'time';
+  type: 'input' | 'toggle' | 'select' | 'time' | 'button';
   value: string | boolean;
   onChange: (value: any) => void;
   placeholder?: string;
@@ -31,7 +38,7 @@ type SettingSection = {
 
 function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v: string) => void, label: string }) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const [dropdownPos, setDropdownPos] = React.useState<{top: number, left: number, width: number}>({top: 0, left: 0, width: 0});
+  const [dropdownPos, setDropdownPos] = React.useState<{top: number, left: number, width: number}>({top: 0, left: 0, width: 240});
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
 
@@ -83,14 +90,35 @@ function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v:
     return () => document.removeEventListener('click', handleClick);
   }, [isOpen]);
 
+  const openDropdown = () => {
+    if (buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      let top = rect.bottom + window.scrollY;
+      let left = rect.left + window.scrollX;
+      let width = rect.width;
+      // 画面右端にはみ出す場合は左に寄せる
+      const dropdownWidth = 240;
+      if (left + dropdownWidth > window.innerWidth) {
+        left = window.innerWidth - dropdownWidth - 8; // 8px余白
+      }
+      // 画面下端にはみ出す場合は上に表示
+      const dropdownHeight = 160;
+      if (top + dropdownHeight > window.innerHeight + window.scrollY) {
+        top = rect.top + window.scrollY - dropdownHeight;
+      }
+      setDropdownPos({ top, left, width: dropdownWidth });
+      setIsOpen(true);
+    }
+  };
+
   const dropdown = isOpen && typeof window !== 'undefined' ? ReactDOM.createPortal(
     <div
       ref={dropdownRef}
-      className="fixed z-[99999] bg-red-500 border border-gray-200 rounded-lg shadow-lg"
+      className="fixed z-[999999] bg-white border border-gray-200 rounded-lg shadow-lg"
       style={{
         top: dropdownPos.top,
         left: dropdownPos.left,
-        width: 240,
+        width: dropdownPos.width,
         maxHeight: '160px',
         overflowY: 'auto',
       }}
@@ -119,24 +147,12 @@ function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v:
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => {
-          console.log('TimeDropdown clicked');
-          if (buttonRef.current) {
-            const rect = buttonRef.current.getBoundingClientRect();
-            console.log('dropdownPos to set', rect);
-            setDropdownPos({
-              top: rect.bottom + window.scrollY,
-              left: rect.left + window.scrollX,
-              width: rect.width
-            });
-            setIsOpen(true);
-          }
-        }}
+        onClick={openDropdown}
         className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm sm:text-base text-left bg-white"
       >
         {timeOptions.find(opt => opt.value === value)?.label || value}
       </button>
-      {(() => { if (isOpen && typeof window !== 'undefined') { console.log('dropdownPos actual', dropdownPos); } return dropdown })()}
+      {dropdown}
     </div>
   );
 }
@@ -370,7 +386,12 @@ export default function SettingsPage() {
   }
 
   const scheduleBedtimeNotification = () => {
-    if ('serviceWorker' in navigator && settings.notifications) {
+    if (settings.notifications && 'Notification' in window && Notification.permission === 'granted') {
+      // 既存のタイマーをクリア
+      if (window.bedtimeNotificationTimer) {
+        clearTimeout(window.bedtimeNotificationTimer)
+      }
+      
       // ベッドタイム通知をスケジュール
       handleBedtimeNotification()
       console.log('Bedtime notification scheduled for', settings.bedtime)
@@ -389,23 +410,31 @@ export default function SettingsPage() {
         bedtime.setDate(bedtime.getDate() + 1)
       }
       
-      const timeUntilBedtime = bedtime.getTime() - now.getTime()
+      // ベッドタイムの1時間前の時刻を計算
+      const notificationTime = new Date(bedtime.getTime() - (60 * 60 * 1000))
       
-      // ベッドタイムの1時間前に通知をスケジュール
-      const notificationTime = timeUntilBedtime - (60 * 60 * 1000) // 1時間前
+      // 通知時刻が過去の場合は明日に設定
+      if (notificationTime <= now) {
+        notificationTime.setDate(notificationTime.getDate() + 1)
+      }
       
-      if (notificationTime > 0) {
-        setTimeout(() => {
+      const timeUntilNotification = notificationTime.getTime() - now.getTime()
+      
+      if (timeUntilNotification > 0) {
+        window.bedtimeNotificationTimer = setTimeout(() => {
           if ('Notification' in window && Notification.permission === 'granted') {
             new Notification(t('notification.bedtime.title'), {
               body: t('notification.bedtime.message'),
               icon: '/icon-192x192.png',
               tag: 'bedtime-notification'
             })
+            
+            // 次の日の通知もスケジュール
+            scheduleBedtimeNotification()
           }
-        }, notificationTime)
+        }, timeUntilNotification)
         
-        console.log('Bedtime notification scheduled for', new Date(Date.now() + notificationTime))
+        console.log('ベッドタイム通知をスケジュール:', notificationTime.toLocaleString())
       }
     }
   }
@@ -614,6 +643,23 @@ export default function SettingsPage() {
               scheduleBedtimeNotification()
             }
           }
+        },
+        {
+          label: 'テスト通知',
+          type: 'button',
+          value: '',
+          onChange: () => {
+            if ('Notification' in window && Notification.permission === 'granted') {
+              new Notification(t('notification.bedtime.title'), {
+                body: t('notification.bedtime.message'),
+                icon: '/icon-192x192.png',
+                tag: 'test-notification'
+              })
+            } else {
+              alert('通知が許可されていません。')
+            }
+          },
+          description: 'ベッドタイム通知をテスト送信します'
         }
       ]
     }
@@ -694,13 +740,54 @@ export default function SettingsPage() {
 
       case 'time':
         if (typeof item.value !== 'string') return null;
+        // 18:00（6:00 PM）〜5:30 AMまでの選択肢を生成
+        const options = [
+          { value: '18:00', label: '6:00 PM' },
+          { value: '18:30', label: '6:30 PM' },
+          { value: '19:00', label: '7:00 PM' },
+          { value: '19:30', label: '7:30 PM' },
+          { value: '20:00', label: '8:00 PM' },
+          { value: '20:30', label: '8:30 PM' },
+          { value: '21:00', label: '9:00 PM' },
+          { value: '21:30', label: '9:30 PM' },
+          { value: '22:00', label: '10:00 PM' },
+          { value: '22:30', label: '10:30 PM' },
+          { value: '23:00', label: '11:00 PM' },
+          { value: '23:30', label: '11:30 PM' },
+          { value: '00:00', label: '12:00 AM' },
+          { value: '00:30', label: '12:30 AM' },
+          { value: '01:00', label: '1:00 AM' },
+          { value: '01:30', label: '1:30 AM' },
+          { value: '02:00', label: '2:00 AM' },
+          { value: '02:30', label: '2:30 AM' },
+          { value: '03:00', label: '3:00 AM' },
+          { value: '03:30', label: '3:30 AM' },
+          { value: '04:00', label: '4:00 AM' },
+          { value: '04:30', label: '4:30 AM' },
+          { value: '05:00', label: '5:00 AM' },
+          { value: '05:30', label: '5:30 AM' },
+        ];
         return (
-          <input
-            type="time"
+          <select
             value={item.value}
-            onChange={(e) => item.onChange(e.target.value)}
+            onChange={e => item.onChange(e.target.value)}
             className="w-full p-2 sm:p-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm sm:text-base"
-          />
+          >
+            {options.map(opt => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        )
+
+      case 'button':
+        if (typeof item.value !== 'string') return null;
+        return (
+          <button
+            onClick={item.onChange}
+            className="w-full p-3 bg-primary text-white rounded-lg hover:bg-primary/80 transition-colors font-medium text-sm sm:text-base"
+          >
+            {item.label}
+          </button>
         )
 
       default:

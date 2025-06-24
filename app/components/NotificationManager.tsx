@@ -4,6 +4,13 @@ import { useEffect, useState } from 'react'
 import { useLanguage } from '../providers/LanguageProvider'
 import { Bell, X } from 'lucide-react'
 
+// TypeScriptの型定義を拡張
+declare global {
+  interface Window {
+    bedtimeNotificationTimer?: NodeJS.Timeout;
+  }
+}
+
 interface Notification {
   id: string
   title: string
@@ -59,6 +66,14 @@ export function NotificationManager() {
   // 通知を送信する関数
   const sendNotification = (title: string, message: string) => {
     if (permission === 'granted' && 'Notification' in window) {
+      // 重複通知を防ぐため、同じタグの通知を閉じる
+      const existingNotifications = document.querySelectorAll('[data-notification-tag="teate-notification"]')
+      existingNotifications.forEach(notification => {
+        if (notification instanceof HTMLElement) {
+          notification.remove()
+        }
+      })
+      
       new Notification(title, {
         body: message,
         icon: '/icon-192x192.png',
@@ -66,6 +81,14 @@ export function NotificationManager() {
         tag: 'teate-notification'
       })
     }
+  }
+
+  // テスト用の通知送信関数
+  const sendTestNotification = () => {
+    const title = t('notification.bedtime.title')
+    const message = t('notification.bedtime.message')
+    sendNotification(title, message)
+    addLocalNotification(title, message, 'gratitude')
   }
 
   // ローカル通知を追加
@@ -82,9 +105,28 @@ export function NotificationManager() {
     setNotifications(prev => [newNotification, ...prev])
     
     // ローカルストレージに保存
-    const storedNotifications = JSON.parse(localStorage.getItem('notifications') || '[]')
-    storedNotifications.unshift(newNotification)
-    localStorage.setItem('notifications', JSON.stringify(storedNotifications.slice(0, 50))) // 最新50件まで
+    try {
+      const storedData = localStorage.getItem('notifications')
+      let storedNotifications: Notification[] = []
+      
+      if (storedData) {
+        const parsed = JSON.parse(storedData)
+        // 配列であることを確認
+        if (Array.isArray(parsed)) {
+          storedNotifications = parsed
+        } else {
+          console.warn('Stored notifications is not an array, resetting to empty array')
+          storedNotifications = []
+        }
+      }
+      
+      storedNotifications.unshift(newNotification)
+      localStorage.setItem('notifications', JSON.stringify(storedNotifications.slice(0, 50))) // 最新50件まで
+    } catch (error) {
+      console.error('Error saving notification to localStorage:', error)
+      // エラーが発生した場合は新しい配列で保存
+      localStorage.setItem('notifications', JSON.stringify([newNotification]))
+    }
   }
 
   // 通知を既読にする
@@ -98,13 +140,22 @@ export function NotificationManager() {
     )
     
     // ローカルストレージも更新
-    const storedNotifications = JSON.parse(localStorage.getItem('notifications') || '[]')
-    const updatedNotifications = storedNotifications.map((notification: Notification) =>
-      notification.id === id 
-        ? { ...notification, isRead: true }
-        : notification
-    )
-    localStorage.setItem('notifications', JSON.stringify(updatedNotifications))
+    try {
+      const storedData = localStorage.getItem('notifications')
+      if (storedData) {
+        const parsed = JSON.parse(storedData)
+        if (Array.isArray(parsed)) {
+          const updatedNotifications = parsed.map((notification: Notification) =>
+            notification.id === id 
+              ? { ...notification, isRead: true }
+              : notification
+          )
+          localStorage.setItem('notifications', JSON.stringify(updatedNotifications))
+        }
+      }
+    } catch (error) {
+      console.error('Error updating notification in localStorage:', error)
+    }
   }
 
   // 通知を削除
@@ -112,24 +163,41 @@ export function NotificationManager() {
     setNotifications(prev => prev.filter(notification => notification.id !== id))
     
     // ローカルストレージからも削除
-    const storedNotifications = JSON.parse(localStorage.getItem('notifications') || '[]')
-    const filteredNotifications = storedNotifications.filter((notification: Notification) => notification.id !== id)
-    localStorage.setItem('notifications', JSON.stringify(filteredNotifications))
+    try {
+      const storedData = localStorage.getItem('notifications')
+      if (storedData) {
+        const parsed = JSON.parse(storedData)
+        if (Array.isArray(parsed)) {
+          const filteredNotifications = parsed.filter((notification: Notification) => notification.id !== id)
+          localStorage.setItem('notifications', JSON.stringify(filteredNotifications))
+        }
+      }
+    } catch (error) {
+      console.error('Error removing notification from localStorage:', error)
+    }
   }
 
   // 通知を読み込み
   useEffect(() => {
     try {
-      const storedNotifications = JSON.parse(localStorage.getItem('notifications') || '[]')
+      const storedData = localStorage.getItem('notifications')
+      let validNotifications: Notification[] = []
       
-      // 配列であることを確認し、timestampをDateオブジェクトに変換
-      const validNotifications = Array.isArray(storedNotifications) 
-        ? storedNotifications.map((notification: any) => ({
+      if (storedData) {
+        const parsed = JSON.parse(storedData)
+        
+        // 配列であることを確認し、timestampをDateオブジェクトに変換
+        if (Array.isArray(parsed)) {
+          validNotifications = parsed.map((notification: any) => ({
             ...notification,
             timestamp: new Date(notification.timestamp),
             isRead: Boolean(notification.isRead)
           }))
-        : []
+        } else {
+          console.warn('Stored notifications is not an array, resetting to empty array')
+          localStorage.removeItem('notifications')
+        }
+      }
       
       setNotifications(validNotifications)
     } catch (error) {
@@ -182,6 +250,73 @@ export function NotificationManager() {
     const interval = setInterval(checkNotifications, 60000)
     
     return () => clearInterval(interval)
+  }, [t])
+
+  // ベッドタイム通知のスケジュール機能
+  useEffect(() => {
+    const scheduleBedtimeNotification = () => {
+      const bedtimeSetting = localStorage.getItem('bedtime') || '21:00'
+      const notificationsEnabled = localStorage.getItem('notifications') !== 'false'
+      
+      if (!notificationsEnabled) return
+      
+      const [bedtimeHour, bedtimeMinute] = bedtimeSetting.split(':').map(Number)
+      const now = new Date()
+      const today = new Date(now)
+      today.setHours(bedtimeHour, bedtimeMinute, 0, 0)
+      
+      // 今日のベッドタイムが既に過ぎている場合は明日に設定
+      if (today <= now) {
+        today.setDate(today.getDate() + 1)
+      }
+      
+      // ベッドタイムの1時間前の時刻を計算
+      const notificationTime = new Date(today.getTime() - (60 * 60 * 1000))
+      
+      // 通知時刻が過去の場合は明日に設定
+      if (notificationTime <= now) {
+        notificationTime.setDate(notificationTime.getDate() + 1)
+      }
+      
+      const timeUntilNotification = notificationTime.getTime() - now.getTime()
+      
+      // 通知をスケジュール
+      if (timeUntilNotification > 0) {
+        const timeoutId = setTimeout(() => {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            const title = t('notification.bedtime.title')
+            const message = t('notification.bedtime.message')
+            sendNotification(title, message)
+            addLocalNotification(title, message, 'gratitude')
+            
+            // 次の日の通知もスケジュール
+            scheduleBedtimeNotification()
+          }
+        }, timeUntilNotification)
+        
+        console.log('ベッドタイム通知をスケジュール:', notificationTime.toLocaleString())
+        
+        // クリーンアップ関数を返す
+        return () => clearTimeout(timeoutId)
+      }
+    }
+    
+    // 初回スケジュール
+    const cleanup = scheduleBedtimeNotification()
+    
+    // 設定変更時のリスナー
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'bedtime' || e.key === 'notifications') {
+        scheduleBedtimeNotification()
+      }
+    }
+    
+    window.addEventListener('storage', handleStorageChange)
+    
+    return () => {
+      if (cleanup) cleanup()
+      window.removeEventListener('storage', handleStorageChange)
+    }
   }, [t])
 
   // 未読通知数
@@ -289,8 +424,9 @@ export function NotificationManager() {
                         </p>
                         <p className="text-xs text-gray-400 mt-2">
                           {notification.timestamp.toLocaleTimeString([], { 
-                            hour: '2-digit', 
-                            minute: '2-digit' 
+                            hour: 'numeric', 
+                            minute: '2-digit',
+                            hour12: true
                           })}
                         </p>
                       </div>
@@ -307,10 +443,22 @@ export function NotificationManager() {
                   </div>
                 ))
               )}
+              
+              {/* テスト用の通知ボタン */}
+              {permission === 'granted' && (
+                <div className="mt-4 pt-4 border-t">
+                  <button
+                    onClick={sendTestNotification}
+                    className="w-full p-2 bg-blue-500 text-white rounded-lg text-sm hover:bg-blue-600 transition-colors"
+                  >
+                    テスト通知を送信
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
       </div>
     </>
   )
-} 
+}
