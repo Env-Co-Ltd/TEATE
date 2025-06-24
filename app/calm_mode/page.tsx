@@ -9,6 +9,13 @@ import BreathingCircle from '../components/BreathingCircle'
 import { BackButton } from '../components/BackButton'
 import { motion, useScroll, useSpring } from "framer-motion"
 
+// Web Audio API用の変数
+let audioCtx: AudioContext | null = null;
+let beepBuffer: AudioBuffer | null = null;
+let switchBuffer: AudioBuffer | null = null;
+let beepGain: GainNode | null = null;
+let switchGain: GainNode | null = null;
+
 export default function CalmModePage() {
   const { t, language } = useLanguage()
   const { supabase, user } = useSupabase()
@@ -96,56 +103,58 @@ export default function CalmModePage() {
     setCountSoundLevel((prev) => (prev + 1) % 4);
   }
 
-  // 音声を安全に再生する関数（モバイル対応版）
-  const playSoundSafely = async (audioRef: React.MutableRefObject<HTMLAudioElement | null>, soundType: 'beep' | 'switch') => {
-    if (getCountVolume() === 0) return;
-    
-    // 連続再生を防ぐ（最小間隔: 50ms）
-    const now = Date.now();
-    if (now - lastPlayTime.current < 50) return;
-    lastPlayTime.current = now;
-    
-    try {
-      // 音声プールから音声を取得
-      const pool = soundType === 'beep' ? audioPool.current : switchAudioPool.current;
-      const index = soundType === 'beep' ? poolIndex.current : switchPoolIndex.current;
-      const audio = pool[index];
-      
-      if (!audio) return;
-      
-      // 次の音声に移動
-      if (soundType === 'beep') {
-        poolIndex.current = (poolIndex.current + 1) % pool.length;
-      } else {
-        switchPoolIndex.current = (switchPoolIndex.current + 1) % pool.length;
-      }
-      
-      // 音量を設定
-      audio.volume = getCountVolume();
-      
-      // 音声を最初から再生
-      audio.currentTime = 0;
-      
-      // モバイル対応：ユーザーインタラクションが必要な場合の処理
-      if (audio.paused) {
-        try {
-          await audio.play();
-        } catch (error) {
-          // モバイルでの自動再生制限を回避
-          if (error instanceof Error && error.name === 'NotAllowedError') {
-            // ユーザーインタラクションが必要な場合は音を鳴らさない
-            return;
-          }
-          throw error;
-        }
-      }
-    } catch (error) {
-      // AbortErrorは無視（音声の競合による中断）
-      if (error instanceof Error && error.name !== 'AbortError') {
-        console.error(`Failed to play ${soundType} sound:`, error);
-        setAudioError(`音声の再生に失敗しました: ${error}`);
-      }
+  // Web Audio APIの初期化
+  const initWebAudio = async () => {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
     }
+    if (!beepBuffer) {
+      const res = await fetch('/beep-313342.mp3');
+      const buf = await res.arrayBuffer();
+      beepBuffer = await audioCtx.decodeAudioData(buf);
+    }
+    if (!switchBuffer) {
+      const res = await fetch('/beep-329314.mp3');
+      const buf = await res.arrayBuffer();
+      switchBuffer = await audioCtx.decodeAudioData(buf);
+    }
+    if (!beepGain) {
+      beepGain = audioCtx.createGain();
+      beepGain.connect(audioCtx.destination);
+    }
+    if (!switchGain) {
+      switchGain = audioCtx.createGain();
+      switchGain.connect(audioCtx.destination);
+    }
+  };
+
+  // カウント音の音量をWeb Audio APIにも反映
+  useEffect(() => {
+    if (beepGain) beepGain.gain.value = getCountVolume();
+  }, [countSoundLevel]);
+
+  // Web Audio APIでbeep音再生
+  const playBeepWebAudio = () => {
+    if (!audioCtx || !beepBuffer || !beepGain) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = beepBuffer;
+    src.connect(beepGain);
+    src.start();
+  };
+  // Web Audio APIでswitch音再生
+  const playSwitchWebAudio = () => {
+    if (!audioCtx || !switchBuffer || !switchGain) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = switchBuffer;
+    src.connect(switchGain);
+    src.start();
+  };
+
+  // 既存のplaySoundSafelyをWeb Audio API対応
+  const playSoundSafely = async (_audioRef: any, soundType: 'beep' | 'switch') => {
+    await initWebAudio();
+    if (soundType === 'beep') playBeepWebAudio();
+    if (soundType === 'switch') playSwitchWebAudio();
   };
 
   // 音声ファイルを初期化する関数（モバイル対応版）
