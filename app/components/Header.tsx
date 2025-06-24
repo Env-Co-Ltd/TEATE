@@ -8,6 +8,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Settings, Globe, ChevronDown, Home, Download, X } from 'lucide-react'
 import { UserMenu } from './UserMenu'
+import { NotificationManager } from './NotificationManager'
 import type { Language } from '../providers/LanguageProvider'
 
 export function Header() {
@@ -161,8 +162,11 @@ export function Header() {
             </span>
           </Link>
 
-          {/* User Menu */}
-          <UserMenu />
+          {/* 挨拶・ユーザー名・通知アイコンを横並びに */}
+          <div className="flex items-center gap-2">
+            <UserMenu />
+            <NotificationManager />
+          </div>
         </div>
       </header>
     </>

@@ -2384,6 +2384,39 @@ ar: 'أدخل الاسم'
     hi: 'क्या आप आज का रिकॉर्ड रीसेट करना चाहते हैं?',
     ar: 'هل تريد إعادة ضبط سجل اليوم؟'
   },
+  'chat.no_content': {
+    ja: '内容がありません',
+    en: 'No content',
+    zh: '没有内容',
+    ko: '내용이 없습니다',
+    es: 'Sin contenido',
+    fr: 'Aucun contenu',
+    de: 'Kein Inhalt',
+    hi: 'कोई सामग्री नहीं',
+    ar: 'لا يوجد محتوى'
+  },
+  'chat.session_details': {
+    ja: 'セッション詳細',
+    en: 'Session Details',
+    zh: '会话详情',
+    ko: '세션 세부정보',
+    es: 'Detalles de la sesión',
+    fr: 'Détails de la session',
+    de: 'Sitzungsdetails',
+    hi: 'सत्र विवरण',
+    ar: 'تفاصيل الجلسة'
+  },
+  'chat.assistant': {
+    ja: 'アシスタント',
+    en: 'Assistant',
+    zh: '助手',
+    ko: '어시스턴트',
+    es: 'Asistente',
+    fr: 'Assistant',
+    de: 'Assistent',
+    hi: 'सहायक',
+    ar: 'مساعد'
+  },
 };
 
 export function LanguageProvider({ children }: { children?: React.ReactNode }) {

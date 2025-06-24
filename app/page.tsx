@@ -222,10 +222,6 @@ export default function HomePage() {
               </p>
             </motion.div>
 
-            {/* 通知ボタン - 右上 */}
-            <div className="absolute top-10 right-8 z-10">
-              <NotificationManager />
-            </div>
 
             {/* 天気ウィジェット */}
             <motion.div

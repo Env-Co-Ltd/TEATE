@@ -644,6 +644,8 @@ export default function SettingsPage() {
             }
           }
         },
+        // テスト通知ボタンをコメントアウト
+        /*
         {
           label: 'テスト通知',
           type: 'button',
@@ -660,7 +662,8 @@ export default function SettingsPage() {
             }
           },
           description: 'ベッドタイム通知をテスト送信します'
-        }
+        },
+        */
       ]
     }
   ]

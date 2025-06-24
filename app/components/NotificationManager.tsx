@@ -444,8 +444,8 @@ export function NotificationManager() {
                 ))
               )}
               
-              {/* テスト用の通知ボタン */}
-              {permission === 'granted' && (
+              {/* テスト用の通知ボタンをコメントアウト */}
+              {/* {permission === 'granted' && (
                 <div className="mt-4 pt-4 border-t">
                   <button
                     onClick={sendTestNotification}
@@ -454,7 +454,7 @@ export function NotificationManager() {
                     テスト通知を送信
                   </button>
                 </div>
-              )}
+              )} */}
             </div>
           </div>
         )}
