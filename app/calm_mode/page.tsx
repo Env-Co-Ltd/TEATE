@@ -550,13 +550,16 @@ export default function CalmModePage() {
   };
 
   const handleReset = () => {
-    setIsActive(false)
-    stopBreathingSession()
-    setCycle(0)
-    setTotalTime(0)
-    setBreathingPhase('initial')
-    setRecoveryTime(15)
-  }
+    setTotalTime(0);
+    setCycle(0);
+    setBreathingPhase('initial');
+    setIsActive(false);
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+    }
+    animationStartTime.current = null;
+    prevElapsedSeconds.current = -1;
+  };
 
   // isActiveの状態変化を追跡
   useEffect(() => {
@@ -565,25 +568,6 @@ export default function CalmModePage() {
   // breathingPhaseの状態変化を追跡
   useEffect(() => {
   }, [breathingPhase]);
-
-  // テスト用の音声再生関数
-  const testSound = async () => {
-    // Web Audio APIでテスト
-    try {
-      await playSoundSafely(null, 'beep');
-    } catch (error) {
-      console.error('Web Audio API test failed:', error);
-    }
-    
-    // HTML Audioでもテスト
-    try {
-      const testAudio = new Audio('/beep-313342.mp3');
-      testAudio.volume = 0.8;
-      await testAudio.play();
-    } catch (error) {
-      console.error('HTML Audio test failed:', error);
-    }
-  };
 
   return (
     <>
@@ -861,23 +845,6 @@ export default function CalmModePage() {
                     >
                       <RotateCcw size={12} />
                       音声をリセット
-                    </button>
-                    <button
-                      onClick={testSound}
-                      style={{
-                        padding: '0.5rem 1rem',
-                        borderRadius: '0.375rem',
-                        backgroundColor: '#10B981',
-                        color: 'white',
-                        border: 'none',
-                        cursor: 'pointer',
-                        fontSize: '0.75rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.25rem'
-                      }}
-                    >
-                      🔊 テスト音声
                     </button>
                   </div>
                 </div>
