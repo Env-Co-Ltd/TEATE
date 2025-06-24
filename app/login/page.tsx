@@ -42,10 +42,13 @@ export default function LoginPage() {
   }, [authState, loading, router])
 
   const handleGuestLogin = () => {
-    // ゲストログインの処理
     localStorage.setItem('auth_method', 'guest')
     localStorage.setItem('user_id', `guest_${Date.now()}`)
-    router.push('/')
+    if (!localStorage.getItem('onboarding_completed')) {
+      router.push('/onboarding')
+    } else {
+      router.push('/')
+    }
   }
 
   const clearError = () => {

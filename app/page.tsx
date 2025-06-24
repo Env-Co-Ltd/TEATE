@@ -66,8 +66,8 @@ export default function HomePage() {
     // 認証状態に基づいてリダイレクト
     if (!loading && authState.shouldRedirect && authState.redirectTo) {
       router.push(authState.redirectTo)
-      return
-    }
+        return
+      }
     
     // 認証済みでオンボーディング完了の場合、ローディングを終了
     if (!loading && authState.isAuthenticated && authState.isOnboardingCompleted) {
