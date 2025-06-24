@@ -1095,3 +1095,4 @@ function Controls({ isActive, onStart, onStop, onReset, t, onSavePanicLog }: any
     </div>
   )
 }
+

@@ -223,7 +223,7 @@ export default function HomePage() {
             </motion.div>
 
             {/* 通知ボタン - 右上 */}
-            <div className="absolute top-7 right-4 z-10">
+            <div className="absolute top-10 right-8 z-10">
               <NotificationManager />
             </div>
 

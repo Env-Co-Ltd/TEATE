@@ -742,7 +742,7 @@ ar: 'أدخل الاسم'
     fr: 'Non',
     de: 'Nein',
     hi: 'नहीं',
-    ar: 'لا'
+    ar: 'लॉग आउट'
   },
   'training.next': {
     en: 'Next',
@@ -2284,6 +2284,105 @@ ar: 'أدخل الاسم'
     de: 'Lass uns langsam leben!',
     hi: 'धीरे-धीरे जिएं!',
     ar: 'لنعيش ببطء!'
+  },
+  'install.pwa_message': {
+    ja: 'ホーム画面にインストールして、完全なアプリ体験を。',
+    en: 'Install to your home screen for the full app experience.',
+    zh: '安装到主屏幕，享受完整的应用体验。',
+    ko: '홈 화면에 설치하여 완전한 앱 경험을 누리세요.',
+    es: 'Instala en la pantalla de inicio para una experiencia completa.',
+    fr: "Installez sur l'écran d'accueil pour une expérience complète.",
+    de: 'Installiere auf dem Startbildschirm für das volle App-Erlebnis.',
+    hi: 'पूर्ण ऐप अनुभव के लिए होम स्क्रीन पर इंस्टॉल करें।',
+    ar: 'قم بالتثبيت على الشاشة الرئيسية لتجربة التطبيق الكاملة.'
+  },
+  'install.ios_safari': {
+    ja: 'iPhone/iPadの方はSafariで開き、「ホーム画面に追加」してください。',
+    en: 'For iPhone/iPad, open in Safari and select "Add to Home Screen".',
+    zh: 'iPhone/iPad用户请在Safari中打开并选择"添加到主屏幕"。',
+    ko: 'iPhone/iPad 사용자는 Safari에서 열고 "홈 화면에 추가"를 선택하세요.',
+    es: 'Para iPhone/iPad, abre en Safari y selecciona "Agregar a pantalla de inicio".',
+    fr: 'Pour iPhone/iPad, ouvrez dans Safari et sélectionnez "Ajouter à l\'écran d\'accueil".',
+    de: 'Für iPhone/iPad in Safari öffnen und "Zum Home-Bildschirm" wählen.',
+    hi: 'iPhone/iPad के लिए, Safari में खोलें और "होम स्क्रीन में जोड़ें" चुनें।',
+    ar: 'لمستخدمي iPhone/iPad، افتح في Safari واختر "إضافة إلى الشاشة الرئيسية".'
+  },
+  'install.android_chrome': {
+    ja: 'Androidの方はChromeのメニューから「ホーム画面に追加」を選択してください。',
+    en: 'For Android, select "Add to Home screen" from the Chrome menu.',
+    zh: 'Android用户请在Chrome菜单中选择"添加到主屏幕"。',
+    ko: 'Android 사용자는 Chrome 메뉴에서 "홈 화면에 추가"를 선택하세요.',
+    es: 'Para Android, selecciona "Agregar a pantalla de inicio" en el menú de Chrome.',
+    fr: 'Pour Android, sélectionnez "Ajouter à l\'écran d\'accueil" dans le menu Chrome.',
+    de: 'Für Android im Chrome-Menü "Zum Startbildschirm hinzufügen" wählen.',
+    hi: 'Android के लिए, Chrome मेनू से "होम स्क्रीन में जोड़ें" चुनें।',
+    ar: 'لمستخدمي Android، اختر "إضافة إلى الشاشة الرئيسية" من قائمة Chrome.'
+  },
+  'install.unsupported_browser': {
+    ja: 'iPhone/iPadの方はSafariで開き、「ホーム画面に追加」してください。モバイルの時にはインストールしないと利用ができません。',
+    en: 'For iPhone/iPad, open in Safari and select "Add to Home Screen". Installation is required for mobile use.',
+    zh: 'iPhone/iPad用户请在Safari中打开并选择"添加到主屏幕"。移动端需要安装才能使用。',
+    ko: 'iPhone/iPad 사용자는 Safari에서 열고 "홈 화면에 추가"를 선택하세요. 모바일에서는 설치해야 사용할 수 있습니다.',
+    es: 'Para iPhone/iPad, abre en Safari y selecciona "Agregar a pantalla de inicio". La instalación es necesaria para uso móvil.',
+    fr: 'Pour iPhone/iPad, ouvrez dans Safari et sélectionnez "Ajouter à l\'écran d\'accueil". L\'installation est nécessaire pour une utilisation mobile.',
+    de: 'Für iPhone/iPad in Safari öffnen und "Zum Home-Bildschirm" wählen. Installation ist für die mobile Nutzung erforderlich.',
+    hi: 'iPhone/iPad के लिए, Safari में खोलें और "होम स्क्रीन में जोड़ें" चुनें। मोबाइल उपयोग के लिए इंस्टॉलेशन आवश्यक है।',
+    ar: 'لمستخدمي iPhone/iPad، افتح في Safari واختر "إضافة إلى الشاشة الرئيسية". التثبيت مطلوب للاستخدام المحمول.'
+  },
+  'install.desktop_browser': {
+    ja: 'PCの場合はChrome/Edge/Firefoxのメニューから「ホーム画面に追加」や「アプリをインストール」を選択してください。',
+    en: 'On PC, select "Install app" or "Add to Home screen" from the Chrome/Edge/Firefox menu.',
+    zh: '在PC上，请从Chrome/Edge/Firefox菜单中选择"安装应用"或"添加到主屏幕"。',
+    ko: 'PC에서는 Chrome/Edge/Firefox 메뉴에서 "앱 설치" 또는 "홈 화면에 추가"를 선택하세요.',
+    es: 'En PC, selecciona "Instalar aplicación" o "Agregar a pantalla de inicio" en el menú de Chrome/Edge/Firefox.',
+    fr: 'Sur PC, sélectionnez "Installer l\'application" ou "Ajouter à l\'écran d\'accueil" dans le menu Chrome/Edge/Firefox.',
+    de: 'Auf dem PC wähle im Chrome/Edge/Firefox-Menü "App installieren" oder "Zum Startbildschirm hinzufügen".',
+    hi: 'PC पर, Chrome/Edge/Firefox मेनू से "ऐप इंस्टॉल करें" या "होम स्क्रीन में जोड़ें" चुनें।',
+    ar: 'على الكمبيوتر، اختر "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية" من قائمة Chrome/Edge/Firefox.'
+  },
+  'install.already_installed': {
+    ja: 'すでにインストール済みです。',
+    en: 'Already installed.',
+    zh: '已安装。',
+    ko: '이미 설치되어 있습니다.',
+    es: 'Ya está instalado.',
+    fr: 'Déjà installé.',
+    de: 'Bereits installiert.',
+    hi: 'पहले से इंस्टॉल है।',
+    ar: 'تم التثبيت بالفعل.'
+  },
+  'install.maybe_installed': {
+    ja: '既にインストールされている可能性があります。',
+    en: 'It may already be installed.',
+    zh: '可能已经安装。',
+    ko: '이미 설치되어 있을 수 있습니다.',
+    es: 'Es posible que ya esté instalado.',
+    fr: 'Il se peut qu\'il soit déjà installé.',
+    de: 'Es ist möglicherweise bereits installiert.',
+    hi: 'यह पहले से इंस्टॉल हो सकता है।',
+    ar: 'قد يكون مثبتًا بالفعل.'
+  },
+  'mood.maybe_installed': {
+    ja: '既にインストールされている可能性があります。',
+    en: 'It may already be installed.',
+    zh: '可能已经安装。',
+    ko: '이미 설치되어 있을 수 있습니다.',
+    es: 'Es posible que ya esté instalado.',
+    fr: 'Il se peut qu\'il soit déjà installé.',
+    de: 'Es ist möglicherweise bereits installiert.',
+    hi: 'यह पहले से इंस्टॉल हो सकता है।',
+    ar: 'قد يكون مثبتًا بالفعل.'
+  },
+  'mood.reset_confirm': {
+    ja: '本日の記録をリセットしますか？',
+    en: 'Do you want to reset today\'s record?',
+    zh: '您要重置今天的记录吗？',
+    ko: '오늘의 기록을 초기화하시겠습니까?',
+    es: '¿Quieres restablecer el registro de hoy?',
+    fr: 'Voulez-vous réinitialiser l\'enregistrement d\'aujourd\'hui ?',
+    de: 'Möchten Sie die Aufzeichnung von heute zurücksetzen?',
+    hi: 'क्या आप आज का रिकॉर्ड रीसेट करना चाहते हैं?',
+    ar: 'هل تريد إعادة ضبط سجل اليوم؟'
   },
 };
 

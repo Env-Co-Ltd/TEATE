@@ -20,7 +20,7 @@ type SettingItem = {
   placeholder?: string;
   options?: { value: string; label: string }[];
   disabled?: boolean;
-  description?: string | (() => string);
+  description?: string | React.ReactNode | (() => string);
 };
 
 type SettingSection = {
@@ -155,6 +155,24 @@ export default function SettingsPage() {
   const [openSelect, setOpenSelect] = useState<string | null>(null);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
   const [isAppInstalled, setIsAppInstalled] = useState(false)
+  const [isInstallable, setIsInstallable] = useState(false);
+  const [deviceType, setDeviceType] = useState<'desktop' | 'mobile' | null>(null);
+  const [isStandalone, setIsStandalone] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && typeof navigator !== 'undefined') {
+      const ua = navigator.userAgent;
+      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+      setDeviceType(isMobile ? 'mobile' : 'desktop');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const standalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone;
+      setIsStandalone(!!standalone);
+    }
+  }, []);
 
   useEffect(() => {
     loadSettings()
@@ -182,6 +200,14 @@ export default function SettingsPage() {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
     }
   }, [])
+
+  useEffect(() => {
+    const handler = (e: any) => {
+      setIsInstallable(true);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
 
   // 設定が読み込まれた後にベッドタイム通知をスケジュール
   useEffect(() => {
@@ -403,28 +429,31 @@ export default function SettingsPage() {
     }
   }
 
-  const isInstallable = !!deferredPrompt && !isAppInstalled
-  const installDescription = isAppInstalled
-    ? t('settings.add_to_homescreen_description_installed')
-    : isInstallable
-      ? t('settings.add_to_homescreen_description_installable')
-      : t('settings.add_to_homescreen_description_unavailable')
-
   const settingSections: SettingSection[] = [
-    {
-      title: t('settings.app_settings'),
-      icon: Download,
-      items: [
+    ...(
+      !isStandalone ? [
         {
-          label: t('settings.add_to_homescreen'),
-          type: 'toggle',
-          value: false,
-          onChange: handleInstallPWA,
-          disabled: !isInstallable,
-          description: installDescription
+          title: t('settings.app_settings'),
+          icon: Download,
+          items: [
+            {
+              label: t('settings.add_to_homescreen'),
+              type: 'toggle' as const,
+              value: false,
+              onChange: () => {},
+              disabled: true,
+              description: (
+                <>
+                  {t('install.unsupported_browser')}
+                  <br />
+                  <span className="text-xs text-red-500">{t('install.maybe_installed')}</span>
+                </>
+              )
+            }
+          ]
         }
-      ]
-    },
+      ] : []
+    ),
     {
       title: t('settings.data_storage'),
       icon: Database,
@@ -684,6 +713,9 @@ export default function SettingsPage() {
             <BackButton />
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 text-center mb-8">{t('settings.title')}</h1>
+
+          {/* PWAインストール案内・説明文 */}
+          {/* 案内文はトグル下のdescriptionにのみ表示するため、ここは削除 */}
 
           {settingSections.map((section, sectionIndex) => (
             <motion.div
