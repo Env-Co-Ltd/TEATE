@@ -3,6 +3,7 @@ import { Inter, Noto_Sans_JP } from 'next/font/google'
 import './globals.css'
 import { SupabaseProvider } from './providers/SupabaseProvider'
 import { LanguageProvider } from './providers/LanguageProvider'
+import { Footer } from './components/Footer'
 
 const inter = Inter({ subsets: ['latin'] })
 const notoSansJP = Noto_Sans_JP({
@@ -76,11 +77,16 @@ export default function RootLayout({
   return (
     <html lang="ja">
       <body
-        className={`${inter.className} ${notoSansJP.className}`}
+        className={`${inter.className} ${notoSansJP.className} min-h-screen flex flex-col`}
         suppressHydrationWarning={true}
       >
         <SupabaseProvider>
-          <LanguageProvider>{children}</LanguageProvider>
+          <LanguageProvider>
+            <div className="flex-1">
+              {children}
+            </div>
+            <Footer />
+          </LanguageProvider>
         </SupabaseProvider>
       </body>
     </html>

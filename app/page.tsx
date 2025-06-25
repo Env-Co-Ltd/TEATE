@@ -195,7 +195,7 @@ export default function HomePage() {
       <Header />
       <div className="min-h-screen bg-gradient-to-br from-[#e6f3ff] via-[#f0f8ff] to-[#f5f0ff] text-text">
         <main className="p-4 pt-10">
-          <div className="max-w-3xl mx-auto space-y-8">
+          <div className="max-w-md mx-auto space-y-8">
             {/* 接続ステータス表示 */}
             <div className="flex justify-center">
               <ConnectionStatus />
@@ -284,7 +284,7 @@ export default function HomePage() {
               style={{ marginTop: '15px' }}
             >
               <div className="text-center">
-                <div className="glass-effect rounded-2xl p-4 shadow-xl border border-white/50 bg-white/20 backdrop-blur-md">
+                <div className="glass-effect rounded-2xl p-2 shadow-xl border border-white/50 bg-white/20 backdrop-blur-md max-w-md mx-auto">
                   <p className="text-base text-text leading-relaxed">
                     {!hasLoggedToday
                       ? t('default.mood.message')
@@ -293,7 +293,6 @@ export default function HomePage() {
                           const moodLevel = loggedMood || currentMood
                           const msgs = moodMessages[language]?.[moodLevel] || moodMessages['ja'][moodLevel];
                           if (!msgs) return t('default.mood.message');
-                          
                           // 日付に基づいてランダムなメッセージを選択（同じ日は同じメッセージ）
                           const today = new Date().toDateString();
                           const seed = today.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) + moodLevel;
@@ -301,11 +300,11 @@ export default function HomePage() {
                           return msgs[randomIndex];
                         })()}
                   </p>
-                  <div className="flex flex-row items-center justify-center mt-4 gap-2">
+                  <div className="flex flex-row items-center justify-center mt-2 gap-1">
                     <img
                       src="/rabbit-chat.png"
                       alt="Rabbit"
-                      className="w-9 h-9"
+                      className="w-6 h-6"
                     />
                     <h3 className="text-base font-medium text-text">
                       --{rabbitName}

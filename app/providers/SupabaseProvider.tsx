@@ -52,27 +52,29 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
     let shouldRedirect = false
     let redirectTo: string | null = null
     
-    // Supabase認証の場合
-    if (user) {
-      isAuthenticated = true
-      if (!isOnboardingCompleted) {
-        shouldRedirect = true
-        redirectTo = '/onboarding'
-      }
-    }
-    // ゲスト認証の場合
-    else if (authMethod === 'guest') {
-      isAuthenticated = true
-      if (!isOnboardingCompleted) {
-        shouldRedirect = true
-        redirectTo = '/onboarding'
-      }
-    }
-    // 未認証の場合
-    else {
-      isAuthenticated = false
+    // オンボーディング未完了の場合は、認証方法に関係なくオンボーディングにリダイレクト
+    if (!isOnboardingCompleted) {
       shouldRedirect = true
-      redirectTo = '/login'
+      redirectTo = '/onboarding'
+      // オンボーディング中は認証済みとして扱う（リダイレクトループを防ぐため）
+      isAuthenticated = true
+    }
+    // オンボーディング完了後の認証チェック
+    else {
+      // Supabase認証の場合
+      if (user) {
+        isAuthenticated = true
+      }
+      // ゲスト認証の場合
+      else if (authMethod === 'guest') {
+        isAuthenticated = true
+      }
+      // 未認証の場合
+      else {
+        isAuthenticated = false
+        shouldRedirect = true
+        redirectTo = '/login'
+      }
     }
     
     setAuthState({

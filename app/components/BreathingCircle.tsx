@@ -3,11 +3,20 @@
 import { motion } from 'framer-motion'
 import { useLanguage } from '../providers/LanguageProvider'
 
+/**
+ * 呼吸アニメーション専用のUIコンポーネント。
+ * サウンドや状態管理は外部で行い、
+ * Calmモード・トレーニング両方で共通利用できるように設計。
+ */
 interface BreathingCircleProps {
   breathingState?: 'initial' | 'inhale' | 'hold' | 'exhale' | 'pause'
+  showText?: boolean
 }
 
-const BreathingCircle: React.FC<BreathingCircleProps> = ({ breathingState = 'initial' }) => {
+// トレーニング用カウント
+const TRAINING_BREATHING_CIRCLE_COUNT = 556;
+
+const BreathingCircle: React.FC<BreathingCircleProps> = ({ breathingState = 'initial', showText = true }) => {
   const { t } = useLanguage();
 
   // デバッグログ
@@ -68,20 +77,22 @@ const BreathingCircle: React.FC<BreathingCircleProps> = ({ breathingState = 'ini
       />
       
       {/* Breathing Guide Text */}
-      <div 
-        className="absolute z-20 text-text"
-        style={{
-          width: '100%',
-          textAlign: 'center',
-          left: '50%',
-          top: '20px',
-          fontSize: '24px',
-          fontWeight: 'bold',
-          transform: 'translateX(-50%) translateY(2rem)'
-        }}
-      >
-        {breathingTexts[breathingState]}
-      </div>
+      {showText && (
+        <div 
+          className="absolute z-20 text-text"
+          style={{
+            width: '100%',
+            textAlign: 'center',
+            left: '50%',
+            top: '20px',
+            fontSize: '24px',
+            fontWeight: 'bold',
+            transform: 'translateX(-50%) translateY(2rem)'
+          }}
+        >
+          {breathingTexts[breathingState]}
+        </div>
+      )}
       {/* Background Particles */}
       {[...Array(15)].map((_, i) => (
         <motion.div

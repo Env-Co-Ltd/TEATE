@@ -7,7 +7,6 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { useSupabase } from '../providers/SupabaseProvider'
 import { Header } from '../components/Header'
 import { useLanguage } from '../providers/LanguageProvider'
-import { BackButton } from '../components/BackButton'
 
 interface LogData {
   date: string
@@ -25,6 +24,8 @@ interface LogData {
   moodText?: string
   trainingCount?: number
   diaryText?: string
+  breathingSessions?: { duration: number }[]
+  trainingCompleted?: boolean
 }
 
 interface PanicLog {
@@ -66,17 +67,26 @@ export default function LogPage() {
     return map[lang] || 'ja-JP';
   };
 
+  // JST（日本時間）で日付を返す
   const getLocalDateString = (d: Date | string): string => {
     const date = new Date(d);
-    const year = date.getFullYear();
-    const month = (date.getMonth() + 1).toString().padStart(2, '0');
-    const day = date.getDate().toString().padStart(2, '0');
+    // JSTに変換
+    const jst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+    const year = jst.getUTCFullYear();
+    const month = (jst.getUTCMonth() + 1).toString().padStart(2, '0');
+    const day = jst.getUTCDate().toString().padStart(2, '0');
     return `${year}-${month}-${day}`;
   };
 
   useEffect(() => {
     fetchLogData()
   }, [timeRange])
+
+  useEffect(() => {
+    const handler = () => fetchLogData();
+    window.addEventListener('refreshLogData', handler);
+    return () => window.removeEventListener('refreshLogData', handler);
+  }, []);
 
   // localStorageからデータを取得するヘルパー関数
   const getLocalStorageData = () => {
@@ -169,7 +179,8 @@ export default function LogPage() {
       let supabasePanicLogs: PanicLog[] = []
       let moodLogs: any[] = []
       let gratitudeLogs: any[] = []
-      let trainingCounts: {[date: string]: number} = {}
+      let supabaseBreathingSessions: any[] = []
+      const trainingCounts: {[date: string]: number} = {}
 
       const userId = user ? user.id : localStorage.getItem('userId') || 'anonymous'
 
@@ -186,10 +197,12 @@ export default function LogPage() {
         const { data: moodData } = await createQuery('mood_logs')
         const { data: gratitudeData } = await createQuery('gratitude_logs')
         const { data: panicData } = await createQuery('panic_attack_logs')
+        const { data: breathingData } = await createQuery('breathing_sessions')
         
         moodLogs = moodData || []
         gratitudeLogs = gratitudeData || []
         supabasePanicLogs = (panicData as PanicLog[]) || []
+        supabaseBreathingSessions = breathingData || []
       }
 
       // ローカルストレージからデータを取得
@@ -199,6 +212,7 @@ export default function LogPage() {
       const allMoodLogs = [...moodLogs, ...localMoodLogs]
       const allGratitudeLogs = [...gratitudeLogs, ...localGratitudeLogs]
       const allPanicLogs = [...supabasePanicLogs, ...localPanicLogs]
+      const allBreathingSessions = [...supabaseBreathingSessions]
 
       // 日付ごとにデータを整理
       const dataMap = new Map<string, LogData>()
@@ -213,9 +227,11 @@ export default function LogPage() {
             latestMood: null,
             averageMood: null,
             gratitude: false,
-            hasPanicAttack: false
-      })
-      }
+            hasPanicAttack: false,
+            breathingSessions: [],
+            trainingCompleted: false
+          })
+        }
         const dayData = dataMap.get(date)!
         dayData.moods.push({
           score: log.score,
@@ -234,7 +250,9 @@ export default function LogPage() {
             latestMood: null,
             averageMood: null,
             gratitude: false,
-            hasPanicAttack: false
+            hasPanicAttack: false,
+            breathingSessions: [],
+            trainingCompleted: false
           })
         }
         const dayData = dataMap.get(date)!
@@ -253,7 +271,9 @@ export default function LogPage() {
               latestMood: null,
               averageMood: null,
               gratitude: false,
-              hasPanicAttack: false
+              hasPanicAttack: false,
+              breathingSessions: [],
+              trainingCompleted: false
             })
           }
           const dayData = dataMap.get(date)!
@@ -261,10 +281,80 @@ export default function LogPage() {
         }
       })
 
+      // 呼吸トレーニングデータを処理（Supabase）
+      allBreathingSessions.forEach(session => {
+        // meditationは気分集計から除外
+        if (session.activityType === 'meditation') return;
+        const date = session.date ? getLocalDateString(session.date) : getLocalDateString(session.created_at);
+        if (!dataMap.has(date)) {
+          dataMap.set(date, {
+            date,
+            moods: [],
+            latestMood: null,
+            averageMood: null,
+            gratitude: false,
+            hasPanicAttack: false,
+            breathingSessions: [],
+            trainingCompleted: false
+          })
+        }
+        const dayData = dataMap.get(date)!
+        if (!dayData.breathingSessions) dayData.breathingSessions = [];
+        dayData.breathingSessions.push({ duration: session.duration || 0 });
+      })
+
+      // ローカルストレージの呼吸トレーニングデータも追加
+      for (let i = 0; i < 365; i++) {
+        const date = new Date();
+        date.setDate(date.getDate() - i);
+        const dateStr = getLocalDateString(date);
+        const local = localStorage.getItem(`breathing_sessions_${dateStr}`);
+        if (local) {
+          try {
+            const arr = JSON.parse(local);
+            if (Array.isArray(arr)) {
+              arr.forEach(s => {
+                if (!dataMap.has(dateStr)) {
+                  dataMap.set(dateStr, {
+                    date: dateStr,
+                    moods: [],
+                    latestMood: null,
+                    averageMood: null,
+                    gratitude: false,
+                    hasPanicAttack: false,
+                    breathingSessions: [],
+                    trainingCompleted: false
+                  })
+                }
+                const dayData = dataMap.get(dateStr)!;
+                if (!dayData.breathingSessions) dayData.breathingSessions = [];
+                dayData.breathingSessions.push({ duration: s.duration || 0 });
+              });
+            } else if (typeof arr === 'object' && arr.duration) {
+              if (!dataMap.has(dateStr)) {
+                dataMap.set(dateStr, {
+                  date: dateStr,
+                  moods: [],
+                  latestMood: null,
+                  averageMood: null,
+                  gratitude: false,
+                  hasPanicAttack: false,
+                  breathingSessions: [],
+                  trainingCompleted: false
+                })
+              }
+              const dayData = dataMap.get(dateStr)!;
+              if (!dayData.breathingSessions) dayData.breathingSessions = [];
+              dayData.breathingSessions.push({ duration: arr.duration });
+            }
+          } catch {}
+        }
+      }
+
       // データを配列に変換し、日付順にソート(昇順)
       const sortedData = Array.from(dataMap.values()).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
       
-      // 各日の最新気分と平均気分を設定
+      // 各日の最新気分と平均気分を設定（ホーム・トレーニング両方の気分入力を合算）
       sortedData.forEach(day => {
         if (day.moods.length > 0) {
           // 最新の気分を設定（時間順にソートして最新のものを取得）
@@ -276,8 +366,28 @@ export default function LogPage() {
           day.latestMood = sortedMoods[0].score
           const totalScore = day.moods.reduce((sum, mood) => sum + mood.score, 0);
           day.averageMood = Math.round(totalScore / day.moods.length);
+        } else {
+          day.latestMood = null;
+          day.averageMood = null;
         }
       })
+
+      // SupabaseのbreathingSessionsを日付ごとにグループ化
+      if (supabaseBreathingSessions && supabaseBreathingSessions.length > 0) {
+        const breathingMap: { [date: string]: { duration: number }[] } = {};
+        supabaseBreathingSessions.forEach((session: any) => {
+          // session.dateまたはcreated_atをJST日付文字列に変換
+          const dateStr = getLocalDateString(session.date || session.created_at);
+          if (!breathingMap[dateStr]) breathingMap[dateStr] = [];
+          breathingMap[dateStr].push({ duration: session.duration || 0 });
+        });
+        // logDataの日付ごとにマージ
+        sortedData.forEach(day => {
+          if (breathingMap[day.date]) {
+            day.breathingSessions = breathingMap[day.date];
+          }
+        });
+      }
 
       setLogData(sortedData)
       setPanicLogs(allPanicLogs)
@@ -299,7 +409,7 @@ export default function LogPage() {
 
       let streakDays = 0;
       if (activityDates.size > 0) {
-        let currentDate = new Date();
+        const currentDate = new Date();
         const todayStr = getLocalDateString(currentDate);
 
         // 最新の活動が今日でなければ昨日からチェック
@@ -397,23 +507,23 @@ export default function LogPage() {
       </div>
 
       {/* Panic Attack Logs List */}
-      <div className="bg-pink-50 rounded-2xl p-6">
-        <h3 className="text-lg font-medium text-text mb-4">{t('panic.log_list_title')}</h3>
-        <div className="space-y-2 max-h-40 overflow-y-auto pr-2">
+      <div className="bg-pink-50 rounded-2xl p-2 sm:p-6">
+        <h3 className="text-base sm:text-lg font-medium text-text mb-2 sm:mb-4">{t('panic.log_list_title')}</h3>
+        <div className="space-y-1 sm:space-y-2 max-h-40 overflow-y-auto pr-1 sm:pr-2">
           {panicLogs.filter(log => log.had_attack).length > 0 ? (
             panicLogs.filter(log => log.had_attack).slice().reverse().map(log => (
-              <div key={log.id} className="p-3 bg-white/20 rounded-lg text-sm flex items-center justify-between gap-4">
-                <div className="font-semibold text-text whitespace-nowrap">
+              <div key={log.id} className="p-2 sm:p-3 bg-white/20 rounded-lg text-xs sm:text-sm flex items-center justify-between gap-2 sm:gap-4">
+                <div className="font-semibold text-text whitespace-nowrap text-xs sm:text-sm">
                   {new Date(log.created_at).toLocaleDateString(getLocaleString(language), { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
                 </div>
-                <div className="flex items-center gap-3 text-xs">
+                <div className="flex items-center gap-1 sm:gap-3 text-[10px] sm:text-xs">
                   <div>
                     <span className="text-text/70">{t('panic.log_strength')}: </span>
-                    <span className="font-bold text-base">{log.attack_strength || '-'}</span>
+                    <span className="font-bold text-xs sm:text-base">{log.attack_strength || '-'}</span>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-0.5 sm:gap-1">
                     <span className="text-text/70">{t('panic.log_medication')}:</span>
-                    <span className="font-bold">{log.took_medication ? '💊' : '－'}</span>
+                    {log.took_medication ? <span className="font-bold">💊</span> : null}
                   </div>
                   <div>
                     <span className="text-text/70">{t('panic.log_recovery')}: </span>
@@ -423,7 +533,7 @@ export default function LogPage() {
               </div>
             ))
           ) : (
-            <p className="text-text/70 text-center py-4">{t('log.no_data')}</p>
+            <p className="text-text/70 text-center py-2 sm:py-4 text-xs sm:text-sm">{t('log.no_data')}</p>
           )}
         </div>
       </div>
@@ -508,18 +618,36 @@ export default function LogPage() {
     }
   }
 
+  // 日ごとの呼吸トレーニング合計時間（秒）を取得
+  const getBreathingTotalTime = (date: string) => {
+    let total = 0;
+    const log = logData.find(l => l.date === date);
+    if (log && log.breathingSessions && Array.isArray(log.breathingSessions)) {
+      total += log.breathingSessions.reduce((sum, s) => sum + (s.duration || 0), 0);
+    }
+    return total;
+  };
+
   const renderList = () => (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="p-4 sm:p-6">
-    <div className="space-y-4">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="p-2 sm:p-4">
+    <div className="space-y-2 sm:space-y-4">
       {logData.slice().reverse().map((log, index) => {
-            const hasActivity = log.moods.length > 0 || log.gratitude || log.hasPanicAttack
-        if (!hasActivity) return null
+        // 呼吸トレーニング合計時間（mm:SS）
+        const breathingTotalSec = getBreathingTotalTime(log.date);
+        // ホーム・トレーニング両方の気分入力があれば表示
+        const shouldShowMood = log.moods.length > 0;
+        const hasActivity = breathingTotalSec > 0 || shouldShowMood || log.gratitude || log.hasPanicAttack;
+        if (!hasActivity) return null;
 
         return (
-              <div key={index} className="p-4 rounded-lg bg-background-light border border-border-color">
-                <h4 className="font-semibold mb-2 flex justify-between items-center">
-                  <span>{formatDate(log.date)}</span>
-              <div className="flex items-center space-x-3">
+              <div key={index} className="p-2 sm:p-4 rounded-lg bg-background-light border border-border-color">
+                <h4 className="font-semibold mb-1 sm:mb-2 flex justify-between items-center">
+                  <span className="text-xs sm:text-sm text-gray-700">{formatDate(log.date)}</span>
+                  <div className="flex items-center space-x-2 sm:space-x-3">
+                    {/* 呼吸トレーニング合計時間表示 ＃TODO: 後で戻す*/}
+                    <span className="flex items-center gap-1 text-blue-500 text-xs font-semibold">
+                      🧘‍♀️ {String(Math.floor(breathingTotalSec / 60)).padStart(2, '0')}:{String(breathingTotalSec % 60).padStart(2, '0')}
+                    </span>
                     {log.averageMood !== null && (
                   <div className="flex items-center space-x-1">
                     <div 
@@ -528,42 +656,42 @@ export default function LogPage() {
                             backgroundColor: getMoodColor(log.averageMood) 
                           }}
                     />
-                        <span className="text-sm text-text/70">
+                        <span className="text-xs sm:text-sm text-text/70">
                           {log.averageMood}
                         </span>
                     </div>
                     )}
-                    {log.gratitude && <span>📝</span>}
-                    {log.hasPanicAttack && <span>⚡️</span>}
+                    {log.gratitude && <span className="text-xs">📝</span>}
+                    {log.hasPanicAttack && <span className="text-xs">⚡️</span>}
                   </div>
                 </h4>
                 
-                <div className="space-y-3 text-sm text-text/80">
-                  {log.moods.map((moodEntry, moodIndex) => (
-                    <div key={moodIndex} className="flex items-center gap-3">
-                       <div 
+                <div className="space-y-1 sm:space-y-3 text-xs sm:text-sm text-text/80">
+                  {shouldShowMood && log.moods.map((moodEntry, moodIndex) => (
+                    <div key={moodIndex} className="flex items-center gap-1 sm:gap-3">
+                      <div 
                         className="w-4 h-4 rounded-full flex-shrink-0"
                         style={{ backgroundColor: getMoodColor(moodEntry.score) }}
                       />
                       <span
                         dangerouslySetInnerHTML={{
-                          __html: t('log.list.mood_at', { time: moodEntry.time }).replace(moodEntry.time, `<span class="text-blue-500 font-medium">${moodEntry.time}</span>`)
+                          __html: t('log.list.mood_at', { time: moodEntry.time }).replace(moodEntry.time, `<span class=\"text-blue-500 font-medium\">${moodEntry.time}</span>`)
                         }}
                       />
-                      ({t(moodEntry.source === 'training' ? 'log.list.source_training' : 'log.list.source_home')})
-              </div>
+                      <span className="ml-1 text-[10px] sm:text-xs text-gray-500">({t(moodEntry.source === 'training' ? 'log.list.source_training' : 'log.list.source_home')})</span>
+                    </div>
                   ))}
                   {log.diaryText && (
                     <div 
                       onClick={() => setSelectedDiary({ date: formatDate(log.date), text: log.diaryText! })}
-                      className="cursor-pointer flex items-center gap-2 pt-2"
+                      className="cursor-pointer flex items-center gap-1 sm:gap-2 pt-1 sm:pt-2"
                     >
                       <span>{t('log.list.diary_entry')}</span>
                       <div className="w-4 h-4 text-green-500"><MessageCircle /></div>
                     </div>
                   )}
                   {log.hasPanicAttack && (
-                    <div className="flex items-center gap-2 text-red-500 pt-2">
+                    <div className="flex items-center gap-1 sm:gap-2 text-red-500 pt-1 sm:pt-2">
                       <span>{t('log.list.panic_attack_logged')}</span>
                       <div className="w-4 h-4"><AlertTriangle /></div>
                     </div>
@@ -577,11 +705,8 @@ export default function LogPage() {
     )
 
   return (
-    <div className="bg-background text-text min-h-screen">
+    <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20">
       <Header />
-      <div className="fixed top-28 left-4 z-40">
-        <BackButton />
-      </div>
       <div className="container mx-auto px-4 py-8">
         <div className="text-center mb-6">
           <h1 className="text-2xl font-light text-text mb-6 -mt-4">{t('log.title')}</h1>

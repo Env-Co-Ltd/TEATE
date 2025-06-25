@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { CheckCircle, Copy, ExternalLink, Zap, Database, Bot, Cloud } from 'lucide-react'
+import { useLanguage } from '../providers/LanguageProvider'
 
 export function QuickSetup() {
   const [copiedStep, setCopiedStep] = useState<string | null>(null)
@@ -92,49 +93,21 @@ export function QuickSetup() {
 
         {/* セットアップステップ */}
         <div className="space-y-6 mb-8">
-          {setupSteps.map((step, index) => (
-            <motion.div
+          {setupSteps.map((step) => (
+            <div
               key={step.id}
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.1 }}
-              className="bg-white rounded-2xl p-6 shadow-lg"
+              className="flex items-center space-x-3 p-3 bg-white rounded-lg shadow-sm"
             >
-              <div className="flex items-start space-x-4">
-                <div className={`${step.color} p-3 rounded-lg`}>
-                  <step.icon className="w-6 h-6 text-white" />
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                completedSteps.includes(step.id) ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-600'
+              }`}>
+                {completedSteps.includes(step.id) ? '✓' : step.icon}
                 </div>
                 <div className="flex-1">
-                  <div className="flex items-center space-x-3 mb-2">
-                    <h3 className="text-xl font-bold text-text">{step.title}</h3>
-                    {completedSteps.includes(step.id) && (
-                      <CheckCircle className="w-5 h-5 text-green-500" />
-                    )}
-                  </div>
-                  <p className="text-text/70 mb-4">{step.description}</p>
-                  
-                  <div className="bg-gray-900 rounded-lg p-4 flex items-center justify-between">
-                    <code className="text-green-400 font-mono">{step.command}</code>
-                    <div className="flex space-x-2">
-                      <button
-                        onClick={() => copyToClipboard(step.command, step.id)}
-                        className="flex items-center space-x-1 bg-gray-700 text-white px-3 py-1 rounded text-sm hover:bg-gray-600 transition-colors"
-                      >
-                        <Copy className="w-4 h-4" />
-                        <span>{copiedStep === step.id ? 'Copied!' : 'Copy'}</span>
-                      </button>
-                      <button
-                        onClick={() => markComplete(step.id)}
-                        className="flex items-center space-x-1 bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700 transition-colors"
-                      >
-                        <CheckCircle className="w-4 h-4" />
-                        <span>Done</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                <h3 className="font-medium text-gray-800">{step.title}</h3>
+                <p className="text-sm text-gray-600">{step.description}</p>
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
 

@@ -4,57 +4,75 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Cloud, Sun, CloudRain, CloudSnow, Wind, Droplets, Thermometer, AlertCircle, RefreshCw } from 'lucide-react'
 
-interface WeatherData {
+interface Location {
+  lat: number
+  lon: number
+}
+
+interface Weather {
   temperature: number
   humidity: number
   description: string
   icon: string
   isMockData?: boolean
-  error?: string
 }
 
 export function WeatherWidget() {
-  const [weather, setWeather] = useState<WeatherData | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [weather, setWeather] = useState<Weather | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [location, setLocation] = useState<Location | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetchWeather()
-  }, [])
-
-  const fetchWeather = async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      // console.log('Fetching weather data...')
-      
-      const response = await fetch('/api/weather')
-      // console.log('Weather API response status:', response.status)
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`)
+    if (!location) {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            setLocation({
+              lat: pos.coords.latitude,
+              lon: pos.coords.longitude,
+            });
+          },
+          (err) => {
+            setLocation({ lat: 35.6762, lon: 139.6503 }); // 東京デフォルト
+          }
+        );
+      } else {
+        setLocation({ lat: 35.6762, lon: 139.6503 });
       }
-      
-      const data = await response.json()
-      // console.log('Weather data received:', data)
-      
-      setWeather(data)
-    } catch (error) {
-      console.error('Weather fetch error:', error)
-      setError('Failed to fetch weather data')
-      
-      setWeather({
-        temperature: 22,
-        humidity: 65,
-        description: '晴れ',
-        icon: '01d',
-        isMockData: true,
-        error: error instanceof Error ? error.message : 'Unknown error'
-      })
-    } finally {
-      setLoading(false)
     }
-  }
+  }, [location]);
+
+  useEffect(() => {
+    if (!location) return;
+    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    const cacheKey = `weather_${today}`;
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      setWeather(JSON.parse(cached));
+      return;
+    }
+    fetchWeatherWithCache(location, cacheKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location]);
+
+  const fetchWeatherWithCache = async (loc: Location, cacheKey: string) => {
+    try {
+      setLoading(true);
+      const response = await fetch(`/api/weather?lat=${loc.lat}&lon=${loc.lon}`);
+      if (!response.ok) {
+        throw new Error('Weather API request failed');
+      }
+      const data = await response.json();
+      setWeather(data);
+      localStorage.setItem(cacheKey, JSON.stringify(data));
+    } catch (err) {
+      console.error('Failed to fetch weather:', err);
+      setWeather(null);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getWeatherIcon = (iconCode: string) => {
     if (iconCode.includes('01')) return <span style={{ color: '#3a4664' }}><Sun size={20} /></span>
@@ -96,7 +114,11 @@ export function WeatherWidget() {
         <span style={{ color: '#ef4444' }}><AlertCircle size={16} /></span>
         <span className="text-sm text-[#3a4664]">エラー</span>
           <button 
-            onClick={fetchWeather}
+            onClick={() => {
+              if (location) {
+                fetchWeatherWithCache(location, `weather_${new Date().toISOString().slice(0, 10)}`);
+              }
+            }}
           className="text-sm text-[#3a4664] hover:text-[#3a4664]/80 underline flex items-center gap-1"
           >
           <span style={{ color: '#3a4664' }}><RefreshCw size={12} /></span>

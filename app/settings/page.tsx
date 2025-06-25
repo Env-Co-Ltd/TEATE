@@ -8,7 +8,6 @@ import { useLanguage } from '../providers/LanguageProvider'
 import { Header } from '../components/Header'
 import { useSupabase } from '../providers/SupabaseProvider'
 import packageJson from '../../package.json'
-import { BackButton } from '../components/BackButton'
 import React from 'react'
 import ReactDOM from 'react-dom'
 
@@ -95,7 +94,7 @@ function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v:
       const rect = buttonRef.current.getBoundingClientRect();
       let top = rect.bottom + window.scrollY;
       let left = rect.left + window.scrollX;
-      let width = rect.width;
+      const width = rect.width;
       // 画面右端にはみ出す場合は左に寄せる
       const dropdownWidth = 240;
       if (left + dropdownWidth > window.innerWidth) {
@@ -801,14 +800,8 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
-      <div className="fixed top-28 left-4 z-40">
-        <BackButton />
-      </div>
       <div className="p-4 sm:p-6 pb-20">
-        <div className="relative max-w-2xl mx-auto pt-12">
-          <div className="absolute top-12 -left-16 hidden md:block">
-            <BackButton />
-          </div>
+        <div className="relative max-w-2xl mx-auto pt-8">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 text-center mb-8">{t('settings.title')}</h1>
 
           {/* PWAインストール案内・説明文 */}

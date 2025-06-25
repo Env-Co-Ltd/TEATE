@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { CheckCircle, AlertCircle, Wifi, WifiOff } from 'lucide-react'
+import { CheckCircle, XCircle } from 'lucide-react'
 import { useSupabase } from '../providers/SupabaseProvider'
+import { useLanguage } from '../providers/LanguageProvider'
 
 export function ConnectionStatus() {
   const { isConnected } = useSupabase()
@@ -34,7 +35,7 @@ export function ConnectionStatus() {
         </>
       ) : (
         <>
-          <AlertCircle className="w-4 h-4" />
+          <XCircle className="w-4 h-4" />
           <span>オフラインモード</span>
         </>
       )}

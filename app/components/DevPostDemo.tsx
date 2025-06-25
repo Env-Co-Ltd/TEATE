@@ -1,8 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Play, Pause, RotateCcw, Award, Globe, Zap, Heart, Brain, Shield } from 'lucide-react'
+import { useLanguage } from '../providers/LanguageProvider'
+import { useSupabase } from '../providers/SupabaseProvider'
+import { Play, Pause, RotateCcw, Volume2, VolumeX, Music, Volume1, Volume, ArrowDown, Heart, Brain, Zap, Users, Star, ArrowRight } from 'lucide-react'
 
 interface DemoSection {
   id: string
@@ -18,50 +20,29 @@ export function DevPostDemo() {
   const [progress, setProgress] = useState(0)
   const [totalTime, setTotalTime] = useState(0)
 
-  const demoSections: DemoSection[] = [
+  const [demoSections] = useState([
     {
-      id: 'intro',
-      title: 'Problem & Solution',
-      description: 'Mental health crisis and our innovative approach',
-      duration: 45,
-      component: <IntroSection />
+      id: 'breathing',
+      title: 'Breathing Exercise',
+      description: 'Guided breathing exercises for stress relief',
+      icon: Heart,
+      color: 'bg-blue-500'
     },
     {
-      id: 'crisis',
-      title: 'Crisis Response Demo',
-      description: 'Emergency panic attack support in action',
-      duration: 90,
-      component: <CrisisResponseSection />
+      id: 'chat',
+      title: 'AI Chat Support',
+      description: '24/7 mental health support with AI',
+      icon: Brain,
+      color: 'bg-green-500'
     },
     {
-      id: 'ai-chat',
-      title: 'AI Companion',
-      description: 'Empathetic AI conversation capabilities',
-      duration: 60,
-      component: <AIChatSection />
-    },
-    {
-      id: 'analytics',
-      title: 'Wellness Analytics',
-      description: 'Data visualization and insights',
-      duration: 45,
-      component: <AnalyticsSection />
-    },
-    {
-      id: 'technical',
-      title: 'Technical Excellence',
-      description: 'PWA features and architecture',
-      duration: 30,
-      component: <TechnicalSection />
-    },
-    {
-      id: 'impact',
-      title: 'Global Impact',
-      description: 'Market opportunity and social impact',
-      duration: 30,
-      component: <ImpactSection />
+      id: 'tracking',
+      title: 'Mood Tracking',
+      description: 'Track your daily mood and patterns',
+      icon: Star,
+      color: 'bg-purple-500'
     }
-  ]
+  ])
 
   const totalDuration = demoSections.reduce((sum, section) => sum + section.duration, 0)
 
@@ -106,6 +87,11 @@ export function DevPostDemo() {
 
   const progressPercentage = (progress / demoSections[currentSection].duration) * 100
   const overallProgress = (totalTime / totalDuration) * 100
+
+  const handleDemoAction = (action: string) => {
+    console.log(`Demo action: ${action}`)
+    // デモアクションの実装
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { useRouter } from 'next/navigation'
+import { useLanguage } from '../providers/LanguageProvider'
 
 interface GoogleAuthButtonProps {
   mode?: 'signin' | 'signup'
@@ -11,157 +12,52 @@ interface GoogleAuthButtonProps {
   className?: string
 }
 
-export function GoogleAuthButton({ 
-  mode = 'signin', 
-  redirectTo = '/',
-  className = ''
-}: GoogleAuthButtonProps) {
-  const { supabase, isConnected } = useSupabase()
+export function GoogleAuthButton({ mode }: { mode: 'signin' | 'signup' }) {
+  const { supabase } = useSupabase()
+  const { t } = useLanguage()
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
 
   const handleGoogleAuth = async () => {
-    if (!isConnected) {
-      setError('Supabaseに接続できません。オフラインモードでご利用ください。')
-      return
-    }
-
-    try {
       setIsLoading(true)
       setError(null)
 
-      // モバイルブラウザの検出
-      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-      const isAndroid = /Android/.test(navigator.userAgent)
-      const isChrome = /Chrome/.test(navigator.userAgent)
-      const isSafari = /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent)
-      
-      console.log('Device detection:', { 
-        isMobile, 
-        isIOS, 
-        isAndroid, 
-        isChrome, 
-        isSafari,
-        userAgent: navigator.userAgent 
-      })
-      
-      // Google認証の意図をセッションストレージに保存
-      sessionStorage.setItem('authIntent', 'google')
-      sessionStorage.setItem('deviceType', isMobile ? 'mobile' : 'desktop')
-      
-      // モバイルブラウザではクッキーをクリアしない（セッション管理の問題を回避）
-      if (!isMobile) {
-        // Supabaseのクッキーをクリア（デスクトップのみ）
-        try {
-          document.cookie.split(";").forEach(function(c) { 
-            document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/"); 
-          });
-        } catch (cookieError) {
-          console.log('Could not clear cookies:', cookieError)
-        }
-      }
-      
-      // リダイレクトURLを生成（PCとモバイル両方でSupabaseの標準URLを使用）
-      let redirectUrl = 'https://zdiegeugkmnslojrawfe.supabase.co/auth/v1/callback'
-      
-      // モバイルブラウザの種類に応じて追加パラメータを設定
-      if (isMobile) {
-        if (isIOS) {
-          redirectUrl += '?mobile=true&platform=ios'
-        } else if (isAndroid) {
-          redirectUrl += '?mobile=true&platform=android'
-        } else {
-          redirectUrl += '?mobile=true&platform=mobile'
-        }
-      } else {
-        // PC用のパラメータを追加
-        redirectUrl += '?platform=desktop'
-      }
-      
-      console.log('Redirect URL:', redirectUrl)
-      
-      // モバイル用の認証オプションを設定
-      const authOptions: any = {
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: redirectUrl,
-          queryParams: {
-            // モバイルブラウザでの認証を改善
-            prompt: isMobile ? 'select_account' : 'consent',
-          }
+          redirectTo: `${window.location.origin}/auth/callback`
         }
-      }
-      
-      // モバイル用の追加パラメータ
-      if (isMobile) {
-        authOptions.options.queryParams = {
-          ...authOptions.options.queryParams,
-          access_type: 'offline',
-          include_granted_scopes: 'true',
-          // モバイルでのポップアップ問題を回避
-          response_type: 'code',
-          // モバイルブラウザでの認証を強制
-          prompt: 'select_account consent'
-        }
-      }
-      
-      // Google認証を開始
-      const { data, error } = await supabase.auth.signInWithOAuth(authOptions)
-      
+      })
+
       if (error) {
-        console.error('Google authentication error:', error)
-        throw error
-      }
-      
-      console.log('OAuth redirect initiated successfully')
-      
-      // モバイルでの追加処理
-      if (isMobile) {
-        // モバイルではリダイレクトが自動的に行われるため、追加の処理は不要
-        console.log('Mobile authentication flow initiated')
-      }
-      
-    } catch (error: any) {
-      console.error('Google authentication error:', error)
-      
-      // エラー時はauthIntentをクリア
-      sessionStorage.removeItem('authIntent')
-      sessionStorage.removeItem('deviceType')
-      
-      // より詳細なエラーハンドリング
-      if (error.message?.includes('Email not confirmed')) {
-        setError('メールアドレスの確認が必要です。メールをご確認ください。')
-      } else if (error.message?.includes('Invalid login credentials')) {
-        setError('ログイン情報が正しくありません。')
-      } else if (error.message?.includes('Too many requests')) {
-        setError('リクエストが多すぎます。しばらく待ってから再試行してください。')
-      } else if (error.message?.includes('redirect_uri_mismatch')) {
-        setError('認証設定に問題があります。Google Cloud ConsoleのリダイレクトURI設定を確認してください。')
-      } else if (error.message?.includes('popup_closed')) {
-        setError('認証ウィンドウが閉じられました。もう一度お試しください。')
-      } else if (error.message?.includes('invalid_client')) {
-        setError('認証クライアントの設定に問題があります。Supabaseの設定を確認してください。')
-      } else if (error.message?.includes('access_denied')) {
-        setError('アクセスが拒否されました。Googleアカウントの設定を確認してください。')
-      } else {
-        // モバイル特有のエラーメッセージ
-        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
-        if (isMobile) {
-          setError(`モバイルでのログインに失敗しました。${error.message || ''} ブラウザの設定を確認してください。`)
-        } else {
-          setError(error.message || 'ログインに失敗しました。ブラウザの設定を確認してください。')
-        }
-      }
+        console.error('Google auth error:', error)
+        setError(error.message)
+          }
+    } catch (err) {
+      console.error('Google auth error:', err)
+      setError('認証に失敗しました')
     } finally {
       setIsLoading(false)
     }
   }
 
-  // オフラインモードの場合は表示しない
-  if (!isConnected) {
-    return null
+  const handleSignOut = async () => {
+    setIsLoading(true)
+    setError(null)
+
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) {
+        console.error('Sign out error:', error)
+        setError(error.message)
+      }
+    } catch (err) {
+      console.error('Sign out error:', err)
+      setError('サインアウトに失敗しました')
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -176,7 +72,6 @@ export function GoogleAuthButton({
           hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2
           disabled:opacity-50 disabled:cursor-not-allowed
           transition-all duration-200 shadow-sm
-          ${className}
         `}
         {...(isLoading ? { disabled: true } : {})}
       >

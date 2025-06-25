@@ -1,22 +1,25 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, usePathname } from 'next/navigation'
 import { useLanguage } from '../providers/LanguageProvider'
 import { useSupabase } from '../providers/SupabaseProvider'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Settings, Globe, ChevronDown, Home, Download, X } from 'lucide-react'
+import { Settings, Globe, ChevronDown, Home, Download, X, CornerDownLeft } from 'lucide-react'
 import { UserMenu } from './UserMenu'
 import { NotificationManager } from './NotificationManager'
 import type { Language } from '../providers/LanguageProvider'
 
 export function Header() {
-  const { language, setLanguage } = useLanguage()
-  const { user, loading } = useSupabase()
-  const [isLanguageDropdownOpen, setIsLanguageDropdownOpen] = useState(false)
+  const { isConnected } = useSupabase()
+  const { t, language, setLanguage } = useLanguage()
+  const router = useRouter()
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isLanguageMenuOpen, setIsLanguageMenuOpen] = useState(false)
   const [showInstallPrompt, setShowInstallPrompt] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
+  const pathname = usePathname()
 
   const languages = [
     { code: 'ja', label: 'Japanese', native: '日本語' },
@@ -33,8 +36,9 @@ export function Header() {
   const getCurrentLanguage = () => {
     return languages.find(lang => lang.code === language) || languages[0]
   }
-  const { t } = useLanguage()
-  const router = useRouter()
+
+  // ホームページ以外で戻るボタンを表示
+  const showBackButton = pathname !== '/'
 
   useEffect(() => {
     // PWAインストールプロンプトの検出
@@ -67,6 +71,19 @@ export function Header() {
     setDeferredPrompt(null)
   }
 
+  const handleBackClick = () => {
+    if (window.history.length > 1) {
+      router.back()
+    } else {
+      router.push('/')
+    }
+  }
+
+  const handleLanguageChange = (newLanguage: Language) => {
+    setLanguage(newLanguage)
+    setIsLanguageMenuOpen(false)
+  }
+
   return (
     <>
       {/* PWAインストールプロンプト */}
@@ -74,18 +91,24 @@ export function Header() {
         <div className="bg-blue-50 border-b border-blue-200 px-4 py-2">
           <div className="flex items-center justify-between max-w-4xl mx-auto">
             <div className="flex items-center space-x-2">
-              <Download className="w-4 h-4 text-blue-600" />
-              <span className="text-sm text-blue-800">
-                アプリをインストールして、より快適にご利用ください
+              <Link href="/settings" className="
+              idden">
+                <Download className="w-4 h-4 text-blue-600" />
+              </Link>
+              <span className="sm:hidden text-xs text-blue-800">
+                {t('header.download_recommend_mobile')}
               </span>
-            </div>
-            <div className="flex items-center space-x-2">
+              <span className="hidden sm:inline text-sm text-blue-800">
+                {t('header.download_recommend')}
+              </span>
               <button
                 onClick={handleInstallClick}
-                className="px-3 py-1 bg-blue-600 text-white text-xs rounded-md hover:bg-blue-700 transition-colors"
+                className="hidden sm:inline-block px-3 py-1 bg-blue-600 text-white text-xs rounded-md hover:bg-blue-700 transition-colors"
               >
-                インストール
+                <span className="hidden sm:inline">{t('header.install_button')}</span>
               </button>
+            </div>
+            <div className="flex items-center space-x-2">
               <button
                 onClick={handleDismissInstall}
                 className="text-blue-600 hover:text-blue-800"
@@ -97,19 +120,30 @@ export function Header() {
         </div>
       )}
 
-      <header className="bg-[#3a4664] text-white w-full h-14 flex items-center justify-between ">
-        <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-50 bg-[#3a4664] text-white w-full py-0 flex items-center justify-between shadow-lg">
+        <div className="flex items-center h-full p-0 m-0">
           {/* Logo */}
-          <Link href="/" aria-label="ホームへ戻る">
+          <Link href="/" aria-label="ホームへ戻る" className="h-full p-0 m-0 flex items-center">
             <Image
               src="/TEATE.png"
               alt="TEATE ロゴ"
               width={56}
               height={56}
-              className="h-14 w-auto"
+              className="h-10 w-10 sm:h-16 sm:w-16 object-contain p-0 m-0"
               priority
             />
           </Link>
+          
+          {/* Back Button - ホームページ以外で表示 */}
+          {showBackButton && (
+            <button
+              onClick={handleBackClick}
+              className="flex items-center text-white p-2 rounded-md hover:bg-black/20 transition-colors"
+              aria-label="戻る"
+            >
+              <CornerDownLeft size={16} className="w-4 h-4 sm:w-7 sm:h-7" />
+            </button>
+          )}
         </div>
         
         {/* Icons */}
@@ -118,7 +152,7 @@ export function Header() {
           <div className="flex items-center">
               {/* Home Icon */}
               <Link href="/" className="flex items-center text-white p-2 rounded-l-md hover:bg-black/20 transition-colors" aria-label="ホーム">
-                  <Home size={16} />
+                  <Home size={16} className="w-4 h-4 sm:w-7 sm:h-7" />
               </Link>
 
               {/* Separator */}
@@ -127,23 +161,19 @@ export function Header() {
               {/* Language Dropdown */}
               <div className="relative">
                 <button
-                  onClick={() => setIsLanguageDropdownOpen(!isLanguageDropdownOpen)}
+                  onClick={() => setIsLanguageMenuOpen(!isLanguageMenuOpen)}
                   className="flex items-center text-white bg-transparent border-none cursor-pointer p-2 rounded-r-md hover:bg-black/20 transition-colors"
                 >
-                  <Globe size={16} />
-                  <span className="ml-1.5 text-xs">{getCurrentLanguage().native}</span>
-                  <ChevronDown size={12}/>
+                  <Globe size={16} className="w-4 h-4 sm:w-7 sm:h-7" />
+                  <span className="ml-3 text-xs hidden sm:inline">{getCurrentLanguage().native}</span>
+                  <ChevronDown size={12} className="ml-3 sm:w-5 sm:h-5"/>
                 </button>
-                
-                {isLanguageDropdownOpen && (
+                {isLanguageMenuOpen && (
                   <div className="absolute top-full right-0 mt-2 min-w-[140px] bg-[#3a4664] border border-[#2d3548] rounded-lg shadow-lg z-50 max-h-[300px] overflow-y-auto">
                     {languages.map((lang) => (
                       <button
                         key={lang.code}
-                        onClick={() => {
-                          setLanguage(lang.code as Language)
-                          setIsLanguageDropdownOpen(false)
-                        }}
+                        onClick={() => handleLanguageChange(lang.code as Language)}
                         className={`block w-full px-3 py-2.5 text-left text-xs ${language === lang.code ? 'text-white bg-[#2d3548]' : 'text-gray-200 hover:bg-[#7e8eba] hover:text-white'}`}
                       >
                         {lang.native}
@@ -152,15 +182,12 @@ export function Header() {
                   </div>
                 )}
               </div>
+              {/* PC時のみ表示する設定ボタン */}
+              <Link href="/settings" className="hidden sm:inline-flex items-center ml-2 p-2 rounded-md hover:bg-black/20 transition-colors">
+                <Settings size={16} className="w-4 h-4 sm:w-7 sm:h-7" />
+                <span className="ml-1 text-sm font-medium">{t('header.settings')}</span>
+              </Link>
           </div>
-
-          {/* Settings */}
-          <Link href="/settings" className="flex items-center text-white p-2 rounded-md hover:bg-black/20 transition-colors">
-            <Settings size={16} />
-            <span className="ml-1.5 text-xs">
-              {t('header.settings')}
-            </span>
-          </Link>
 
           {/* 挨拶・ユーザー名・通知アイコンを横並びに */}
           <div className="flex items-center gap-2">

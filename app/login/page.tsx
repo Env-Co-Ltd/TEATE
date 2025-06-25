@@ -7,11 +7,10 @@ import { useSupabase } from '../providers/SupabaseProvider'
 import { useLanguage } from '../providers/LanguageProvider'
 import { GoogleAuthButton } from '../components/GoogleAuthButton'
 import { Header } from '../components/Header'
-import { ArrowLeft, Shield, Globe, Heart, AlertCircle } from 'lucide-react'
-import { BackButton } from '../components/BackButton'
+import { Shield, Globe, Heart, AlertCircle } from 'lucide-react'
 
 export default function LoginPage() {
-  const { user, loading, isConnected, authState } = useSupabase()
+  const { loading, isConnected, authState } = useSupabase()
   const { t } = useLanguage()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -21,11 +20,6 @@ export default function LoginPage() {
   useEffect(() => {
     setIsClient(true)
     
-    // オンボーディング未完了ならリダイレクト
-    if (typeof window !== 'undefined' && !localStorage.getItem('onboarding_completed')) {
-      router.push('/onboarding')
-      return
-    }
     // URLパラメータからエラーを取得
     const errorParam = searchParams.get('error')
     const messageParam = searchParams.get('message')
@@ -45,11 +39,10 @@ export default function LoginPage() {
   const handleGuestLogin = () => {
     localStorage.setItem('auth_method', 'guest')
     localStorage.setItem('user_id', `guest_${Date.now()}`)
-    if (!localStorage.getItem('onboarding_completed')) {
-      router.push('/onboarding')
-    } else {
-      router.push('/')
-    }
+    // ゲストログイン時はオンボーディングを完了済みとしてマーク
+    localStorage.setItem('onboarding_completed', 'true')
+    // ホームページに直接リダイレクト
+    router.push('/')
   }
 
   const clearError = () => {
@@ -75,9 +68,6 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20">
       <Header />
-      <div className="fixed top-28 left-4 z-40">
-        <BackButton />
-      </div>
       
       <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)] p-4">
         <div className="relative w-full max-w-md">
@@ -99,10 +89,10 @@ export default function LoginPage() {
               </motion.div>
               
               <h1 className="text-2xl font-bold text-text mb-2">
-                TE・A・TEへようこそ
+                {t('login.welcome')}
               </h1>
               <p className="text-text/70">
-                あなたの心に寄り添うパートナー
+                {t('login.subtitle')}
               </p>
             </div>
 
@@ -119,28 +109,28 @@ export default function LoginPage() {
                     <p className="text-sm text-red-700 mb-2">{error}</p>
                     {error.includes('code challenge') && (
                       <p className="text-xs text-red-600 mb-2">
-                        このエラーは通常、ブラウザのCookie設定やセッションの問題が原因です。
+                        {t('login.error.cookie_issue')}
                       </p>
                     )}
                     {error.includes('redirect_uri_mismatch') && (
                       <p className="text-xs text-red-600 mb-2">
-                        認証設定の問題です。開発者にお問い合わせください。
+                        {t('login.error.config_issue')}
                       </p>
                     )}
                     {error.includes('popup_closed') && (
                       <p className="text-xs text-red-600 mb-2">
-                        認証ウィンドウが閉じられました。ポップアップブロッカーを無効にしてから再試行してください。
+                        {t('login.error.popup_closed')}
                       </p>
                     )}
                     {/* モバイル向けのトラブルシューティング */}
                     {/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) && (
                       <div className="text-xs text-red-600 mb-2">
-                        <p className="font-medium mb-1">モバイルでのトラブルシューティング:</p>
+                        <p className="font-medium mb-1">{t('login.error.mobile_troubleshooting')}:</p>
                         <ul className="list-disc list-inside space-y-1">
-                          <li>ブラウザの設定でCookieを有効にしてください</li>
-                          <li>プライベートブラウジングモードを無効にしてください</li>
-                          <li>ブラウザを最新版に更新してください</li>
-                          <li>別のブラウザで試してみてください</li>
+                          <li>{t('login.error.mobile_cookie')}</li>
+                          <li>{t('login.error.mobile_private')}</li>
+                          <li>{t('login.error.mobile_update')}</li>
+                          <li>{t('login.error.mobile_browser')}</li>
                         </ul>
                       </div>
                     )}
@@ -148,7 +138,7 @@ export default function LoginPage() {
                       onClick={clearError}
                       className="text-xs text-red-600 hover:text-red-800 underline"
                     >
-                      エラーを閉じる
+                      {t('login.error.close')}
                     </button>
                   </div>
                 </div>
@@ -175,41 +165,21 @@ export default function LoginPage() {
                     <div className="w-full border-t border-gray-300" />
                   </div>
                   <div className="relative flex justify-center text-sm">
-                    <span className="px-2 bg-white text-gray-500">または</span>
+                    <span className="px-2 bg-white text-gray-500">{t('login.or')}</span>
                   </div>
                 </div>
               )}
 
-              {/* Guest Login */}
+              {/* Guest Login Button */}
               <motion.button
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: isConnected ? 0.5 : 0.4 }}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
+                transition={{ delay: 0.5 }}
                 onClick={handleGuestLogin}
-                className="w-full flex items-center justify-center space-x-3 bg-gray-100 hover:bg-gray-200 rounded-lg px-6 py-3 transition-colors"
+                className="w-full bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium py-3 px-4 rounded-lg transition-colors duration-200"
               >
-                <Shield className="w-5 h-5 text-gray-600" />
-                <span className="text-gray-700 font-medium">
-                  {isConnected ? 'ゲストとして続行' : 'アプリを開始'}
-                </span>
+                {t('login.continue_as_guest')}
               </motion.button>
-
-              {/* Offline Notice */}
-              {!isConnected && (
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.5 }}
-                  className="p-3 bg-orange-50 border border-orange-200 rounded-lg"
-                >
-                  <p className="text-sm text-orange-700 text-center">
-                    現在オフラインモードで動作しています。<br />
-                    すべての基本機能をご利用いただけます。
-                  </p>
-                </motion.div>
-              )}
             </div>
 
             {/* Features */}
@@ -222,15 +192,15 @@ export default function LoginPage() {
               <div className="space-y-3">
                 <div className="flex items-center space-x-3 text-sm text-gray-600">
                   <Shield className="w-4 h-4 text-green-500" />
-                  <span>データは安全に暗号化されて保存されます</span>
+                  <span>{t('login.feature.security')}</span>
                 </div>
                 <div className="flex items-center space-x-3 text-sm text-gray-600">
                   <Globe className="w-4 h-4 text-blue-500" />
-                  <span>9言語対応でグローバルにアクセス可能</span>
+                  <span>{t('login.feature.languages')}</span>
                 </div>
                 <div className="flex items-center space-x-3 text-sm text-gray-600">
                   <Heart className="w-4 h-4 text-red-500" />
-                  <span>24/7 メンタルヘルスサポート</span>
+                  <span>{t('login.feature.support')}</span>
                 </div>
               </div>
             </motion.div>
@@ -243,11 +213,11 @@ export default function LoginPage() {
               className="mt-6 text-center"
             >
               <p className="text-xs text-gray-500">
-                ログインすることで、
-                <a href="/privacy" className="text-primary hover:underline">プライバシーポリシー</a>
-                と
-                <a href="/terms" className="text-primary hover:underline">利用規約</a>
-                に同意したものとみなされます。
+                {t('login.privacy_notice')}
+                <a href="/privacy" className="text-primary hover:underline">{t('login.privacy_policy')}</a>
+                {t('login.privacy_and')}
+                <a href="/terms" className="text-primary hover:underline">{t('login.terms_of_service')}</a>
+                {t('login.privacy_agreement')}
               </p>
             </motion.div>
           </motion.div>
@@ -261,8 +231,8 @@ export default function LoginPage() {
           >
             <p className="text-sm text-text/60">
               {isConnected 
-                ? 'アカウントをお持ちでない場合、Googleログインで自動的にアカウントが作成されます'
-                : 'オフラインモードでは、データはデバイスにローカル保存されます'
+                ? t('login.account_creation')
+                : t('login.offline_data')
               }
             </p>
           </motion.div>
@@ -270,4 +240,4 @@ export default function LoginPage() {
       </div>
     </div>
   )
-}
+} 

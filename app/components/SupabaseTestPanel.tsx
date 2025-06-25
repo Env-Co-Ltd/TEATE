@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { CheckCircle, XCircle, Database, RefreshCw, AlertTriangle, Info } from 'lucide-react'
+import { CheckCircle, XCircle, Database, RefreshCw, AlertTriangle, Wifi, WifiOff } from 'lucide-react'
 import { useSupabase } from '../providers/SupabaseProvider'
+import { useLanguage } from '../providers/LanguageProvider'
 
 export function SupabaseTestPanel() {
   const { supabase, isConnected } = useSupabase()
@@ -169,6 +170,10 @@ export function SupabaseTestPanel() {
       default:
         return <div className="w-5 h-5 border-2 border-gray-300 border-t-primary rounded-full animate-spin" />
     }
+  }
+
+  const addTestResult = (test: string, success: boolean, message: string) => {
+    setTestResults(prev => [...prev, { test, success, message, timestamp: new Date() }])
   }
 
   return (

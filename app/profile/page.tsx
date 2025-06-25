@@ -7,7 +7,7 @@ import { useSupabase } from '../providers/SupabaseProvider'
 import { useLanguage } from '../providers/LanguageProvider'
 import { Header } from '../components/Header'
 import { ArrowLeft, User, Mail, Calendar, Shield, LogOut, Trash2, Download } from 'lucide-react'
-import { BackButton } from '../components/BackButton'
+import { ProfileLanguageProvider, useProfileLanguage } from '../providers/ProfileLanguageProvider'
 
 export default function ProfilePage() {
   const { user, supabase, loading } = useSupabase()
@@ -21,6 +21,7 @@ export default function ProfilePage() {
     joinDate: null as string | null,
     streakDays: 0
   })
+  const { t: tProfile } = useProfileLanguage()
 
   useEffect(() => {
     if (!loading && !user) {
@@ -186,155 +187,149 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20">
-      <Header />
-      <div className="fixed top-28 left-4 z-40">
-        <BackButton />
-      </div>
-      <div className="relative max-w-4xl mx-auto p-4 pt-8">
-        <div className="absolute top-12 -left-16 hidden md:block">
-          <BackButton />
-        </div>
+    <ProfileLanguageProvider>
+      <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20">
+        <Header />
+        <div className="relative max-w-4xl mx-auto p-4 pt-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Profile Info */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="lg:col-span-1"
+            >
+              <div className="bg-white rounded-2xl shadow-lg p-6">
+                <div className="text-center">
+                  <div className="w-20 h-20 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-4">
+                    {user.user_metadata?.avatar_url ? (
+                      <img 
+                        src={user.user_metadata.avatar_url} 
+                        alt="Profile" 
+                        className="w-full h-full rounded-full object-cover"
+                      />
+                    ) : (
+                      <User className="w-10 h-10 text-white" />
+                    )}
+                  </div>
+                  
+                  <h2 className="text-xl font-bold text-text mb-1">
+                    {user.user_metadata?.full_name || user.email?.split('@')[0] || t('settings.profile')}
+                  </h2>
+                  
+                  <div className="flex items-center justify-center space-x-2 text-sm text-text/70 mb-4">
+                    <Mail className="w-4 h-4" />
+                    <span>{user.email}</span>
+                  </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Profile Info */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="lg:col-span-1"
-          >
-            <div className="bg-white rounded-2xl shadow-lg p-6">
-              <div className="text-center">
-                <div className="w-20 h-20 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-4">
-                  {user.user_metadata?.avatar_url ? (
-                    <img 
-                      src={user.user_metadata.avatar_url} 
-                      alt="Profile" 
-                      className="w-full h-full rounded-full object-cover"
-                    />
-                  ) : (
-                    <User className="w-10 h-10 text-white" />
+                  {userStats.joinDate && (
+                    <div className="flex items-center justify-center space-x-2 text-sm text-text/70">
+                      <Calendar className="w-4 h-4" />
+                      <span>
+                        {new Date(userStats.joinDate).toLocaleDateString('ja-JP', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        })} から利用
+                      </span>
+                    </div>
                   )}
                 </div>
-                
-                <h2 className="text-xl font-bold text-text mb-1">
-                  {user.user_metadata?.full_name || user.email?.split('@')[0] || 'ユーザー'}
-                </h2>
-                
-                <div className="flex items-center justify-center space-x-2 text-sm text-text/70 mb-4">
-                  <Mail className="w-4 h-4" />
-                  <span>{user.email}</span>
-                </div>
-
-                {userStats.joinDate && (
-                  <div className="flex items-center justify-center space-x-2 text-sm text-text/70">
-                    <Calendar className="w-4 h-4" />
-                    <span>
-                      {new Date(userStats.joinDate).toLocaleDateString('ja-JP', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                      })} から利用
-                    </span>
-                  </div>
-                )}
               </div>
-            </div>
-          </motion.div>
+            </motion.div>
 
-          {/* Stats */}
+            {/* Stats */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="lg:col-span-2"
+            >
+              <div className="bg-white rounded-2xl shadow-lg p-6">
+                <h3 className="text-lg font-bold text-text mb-6">{tProfile('stats_title')}</h3>
+                
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="text-center p-4 bg-blue-50 rounded-xl">
+                    <div className="text-2xl font-bold text-blue-600">{userStats.totalMoodLogs}</div>
+                    <div className="text-sm text-blue-700">{tProfile('mood_logs')}</div>
+                  </div>
+                  
+                  <div className="text-center p-4 bg-green-50 rounded-xl">
+                    <div className="text-2xl font-bold text-green-600">{userStats.totalBreathingSessions}</div>
+                    <div className="text-sm text-green-700">{tProfile('breathing_sessions')}</div>
+                  </div>
+                  
+                  <div className="text-center p-4 bg-purple-50 rounded-xl">
+                    <div className="text-2xl font-bold text-purple-600">{userStats.totalGratitudeLogs}</div>
+                    <div className="text-sm text-purple-700">{tProfile('gratitude_logs')}</div>
+                  </div>
+                  
+                  <div className="text-center p-4 bg-orange-50 rounded-xl">
+                    <div className="text-2xl font-bold text-orange-600">{userStats.streakDays}</div>
+                    <div className="text-sm text-orange-700">{tProfile('streak_days')}</div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+
+          {/* Actions */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="lg:col-span-2"
+            transition={{ delay: 0.2 }}
+            className="mt-6"
           >
             <div className="bg-white rounded-2xl shadow-lg p-6">
-              <h3 className="text-lg font-bold text-text mb-6">利用統計</h3>
+              <h3 className="text-lg font-bold text-text mb-6">{tProfile('account_management')}</h3>
               
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="text-center p-4 bg-blue-50 rounded-xl">
-                  <div className="text-2xl font-bold text-blue-600">{userStats.totalMoodLogs}</div>
-                  <div className="text-sm text-blue-700">気分記録</div>
-                </div>
-                
-                <div className="text-center p-4 bg-green-50 rounded-xl">
-                  <div className="text-2xl font-bold text-green-600">{userStats.totalBreathingSessions}</div>
-                  <div className="text-sm text-green-700">呼吸セッション</div>
-                </div>
-                
-                <div className="text-center p-4 bg-purple-50 rounded-xl">
-                  <div className="text-2xl font-bold text-purple-600">{userStats.totalGratitudeLogs}</div>
-                  <div className="text-sm text-purple-700">感謝記録</div>
-                </div>
-                
-                <div className="text-center p-4 bg-orange-50 rounded-xl">
-                  <div className="text-2xl font-bold text-orange-600">{userStats.streakDays}</div>
-                  <div className="text-sm text-orange-700">連続記録日数</div>
+              <div className="space-y-4">
+                {/* Export Data */}
+                <button
+                  onClick={handleExportData}
+                  disabled={isLoading}
+                  className="w-full flex items-center justify-center space-x-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-6 py-3 transition-colors disabled:opacity-50"
+                >
+                  <Download className="w-5 h-5" />
+                  <span>{tProfile('export_data')}</span>
+                </button>
+
+                {/* Logout */}
+                <button
+                  onClick={handleLogout}
+                  disabled={isLoading}
+                  className="w-full flex items-center justify-center space-x-3 bg-gray-600 hover:bg-gray-700 text-white rounded-lg px-6 py-3 transition-colors disabled:opacity-50"
+                >
+                  <LogOut className="w-5 h-5" />
+                  <span>{t('header.logout')}</span>
+                </button>
+
+                {/* Delete Account */}
+                <button
+                  onClick={handleDeleteAccount}
+                  disabled={isLoading}
+                  className="w-full flex items-center justify-center space-x-3 bg-red-600 hover:bg-red-700 text-white rounded-lg px-6 py-3 transition-colors disabled:opacity-50"
+                >
+                  <Trash2 className="w-5 h-5" />
+                  <span>{tProfile('delete_account')}</span>
+                </button>
+              </div>
+
+              {/* Privacy Notice */}
+              <div className="mt-6 p-4 bg-gray-50 rounded-lg">
+                <div className="flex items-start space-x-3">
+                  <Shield className="w-5 h-5 text-gray-600 mt-0.5" />
+                  <div className="text-sm text-gray-600">
+                    <p className="font-medium mb-1">{tProfile('privacy_security')}</p>
+                    <p>
+                      {tProfile('privacy_notice')}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
           </motion.div>
         </div>
-
-        {/* Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="mt-6"
-        >
-          <div className="bg-white rounded-2xl shadow-lg p-6">
-            <h3 className="text-lg font-bold text-text mb-6">アカウント管理</h3>
-            
-            <div className="space-y-4">
-              {/* Export Data */}
-              <button
-                onClick={handleExportData}
-                disabled={isLoading}
-                className="w-full flex items-center justify-center space-x-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-6 py-3 transition-colors disabled:opacity-50"
-              >
-                <Download className="w-5 h-5" />
-                <span>データをエクスポート</span>
-              </button>
-
-              {/* Logout */}
-              <button
-                onClick={handleLogout}
-                disabled={isLoading}
-                className="w-full flex items-center justify-center space-x-3 bg-gray-600 hover:bg-gray-700 text-white rounded-lg px-6 py-3 transition-colors disabled:opacity-50"
-              >
-                <LogOut className="w-5 h-5" />
-                <span>ログアウト</span>
-              </button>
-
-              {/* Delete Account */}
-              <button
-                onClick={handleDeleteAccount}
-                disabled={isLoading}
-                className="w-full flex items-center justify-center space-x-3 bg-red-600 hover:bg-red-700 text-white rounded-lg px-6 py-3 transition-colors disabled:opacity-50"
-              >
-                <Trash2 className="w-5 h-5" />
-                <span>アカウントを削除</span>
-              </button>
-            </div>
-
-            {/* Privacy Notice */}
-            <div className="mt-6 p-4 bg-gray-50 rounded-lg">
-              <div className="flex items-start space-x-3">
-                <Shield className="w-5 h-5 text-gray-600 mt-0.5" />
-                <div className="text-sm text-gray-600">
-                  <p className="font-medium mb-1">プライバシーとセキュリティ</p>
-                  <p>
-                    あなたのデータは暗号化されて安全に保存されています。
-                    データのエクスポートやアカウントの削除はいつでも可能です。
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.div>
       </div>
-    </div>
+    </ProfileLanguageProvider>
   )
 }

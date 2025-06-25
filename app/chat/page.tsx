@@ -1,11 +1,10 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { Header } from '../components/Header'
-import { useSupabase } from '../providers/SupabaseProvider'
 import { useLanguage } from '../providers/LanguageProvider'
-import { Send, User, Volume2, VolumeX, Mic, MicOff, History, X } from 'lucide-react'
-import { BackButton } from '../components/BackButton'
+import { useSupabase } from '../providers/SupabaseProvider'
+import { Header } from '../components/Header'
+import { Send, Mic, MicOff, Volume2, VolumeX, User, History, X } from 'lucide-react'
 
 interface Message {
   text?: string;
@@ -32,6 +31,18 @@ declare global {
   }
 }
 
+// 1. 型定義を追加
+// グローバル宣言の下に以下を追加
+// 型がなければ window.SpeechRecognition を any で扱う
+
+type MySpeechRecognition = typeof window extends { webkitSpeechRecognition: infer T } ? T : any;
+type MySpeechRecognitionEvent = Event & { results: { [key: number]: { [key: number]: { transcript: string } } } };
+type MySpeechRecognitionErrorEvent = Event & { error: string };
+
+// 2. recognitionRef の型を MySpeechRecognition | null に
+// 3. onresult, onerror の型を MySpeechRecognitionEvent, MySpeechRecognitionErrorEvent に
+// 4. useEffect依存配列の関数宣言順を修正
+
 export default function ChatPage() {
   const { user, supabase } = useSupabase()
   const { t, language } = useLanguage()
@@ -48,7 +59,7 @@ export default function ChatPage() {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<MySpeechRecognition | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -125,14 +136,14 @@ export default function ChatPage() {
   };
 
   // チャットセッション一覧を読み込む関数
-  const loadChatSessions = async () => {
+  const loadChatSessions = async (): Promise<void> => {
     if (!user) {
       // ローカルストレージからセッションを読み込み
       try {
         const localChatData = localStorage.getItem('chat_logs')
         if (localChatData) {
           const localChatLogs = JSON.parse(localChatData)
-          const localSessionMap = new Map()
+          const localSessionMap = new Map<string, ChatSession>()
           localChatLogs.forEach((log: any) => {
             if (!localSessionMap.has(log.session_id)) {
               localSessionMap.set(log.session_id, {
@@ -170,7 +181,7 @@ export default function ChatPage() {
         .order('created_at', { ascending: false })
 
       if (chatData) {
-        const sessionMap = new Map()
+        const sessionMap = new Map<string, ChatSession>()
         chatData.forEach(log => {
           if (!sessionMap.has(log.session_id)) {
             sessionMap.set(log.session_id, {
@@ -239,7 +250,7 @@ export default function ChatPage() {
   };
 
   // 履歴から会話を続ける
-  const continueFromHistory = (session: ChatSession) => {
+  const continueFromHistory = (session: ChatSession): void => {
     const sortedMessages = session.messages.sort((a: any, b: any) => 
       new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     )
@@ -265,13 +276,13 @@ export default function ChatPage() {
       recognitionRef.current.lang = language === 'ja' ? 'ja-JP' : 'en-US';
       setIsSpeechSupported(true);
 
-      recognitionRef.current.onresult = (event: any) => {
+      recognitionRef.current.onresult = (event: MySpeechRecognitionEvent) => {
         const transcript = event.results[0][0].transcript;
         setInputValue(transcript);
         setIsListening(false);
       };
 
-      recognitionRef.current.onerror = (event: any) => {
+      recognitionRef.current.onerror = (event: MySpeechRecognitionErrorEvent) => {
         console.error('Speech recognition error:', event.error);
         setIsListening(false);
       };
@@ -456,14 +467,6 @@ export default function ChatPage() {
     <>
       <Header />
       <main className="flex flex-col h-screen bg-background relative">
-        <div className="absolute top-4 left-4 md:hidden z-10">
-          <BackButton />
-        </div>
-        <div className="absolute top-4 -left-8 hidden md:block z-10">
-           <div className="fixed top-20 left-4">
-             <BackButton />
-           </div>
-        </div>
         
         <div className="flex-1 flex flex-col p-4 overflow-y-auto" style={{ paddingTop: '60px', paddingBottom: '100px' }}>
           <div className="max-w-3xl w-full mx-auto space-y-6">

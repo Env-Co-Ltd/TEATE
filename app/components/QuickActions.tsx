@@ -100,31 +100,30 @@ export function QuickActions() {
         </div>
       </div>
 
-      <div className="w-full flex flex-col items-center justify-center space-y-2" style={{ marginTop: '10px' }}>
+      <div className="w-full flex flex-col items-center justify-center space-y-px sm:space-y-2" style={{ marginTop: '10px' }}>
         {imageLinks.map((link, index) => (
-          <div key={index} className="relative inline-block" style={{ position: 'relative' }}>
+          <div key={index} className="relative inline-block w-full" style={{ position: 'relative' }}>
             <a
               href={link.path}
               onClick={(e) => {
                 e.preventDefault()
                 router.push(link.path)
               }}
-              className="block relative"
+              className="block relative px-2 sm:px-4"
               style={{ textAlign: 'center', position: 'relative' }}
             >
               <img
                 src={link.image}
                 alt={`Navigation ${index + 1}`}
-                className="cursor-pointer"
+                className="cursor-pointer rounded-xl"
                 style={{ 
                   height: '60px', 
-                  width: 'auto', 
+                  width: 'auto',
                   objectFit: 'contain',
                   display: 'block',
-                  marginBottom: '10px',
+                  marginBottom: '4px',
                   marginLeft: 'auto',
-                  marginRight: 'auto',
-                  borderRadius: '8px'
+                  marginRight: 'auto'
                 }}
               />
               {(index === 0 || index === 1 || index === 2 || index === 3) && (

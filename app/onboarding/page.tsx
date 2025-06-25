@@ -93,12 +93,6 @@ export default function OnboardingPage() {
   }, [authState, loading, router])
 
   useEffect(() => {
-    if (localStorage.getItem('onboarding_completed')) {
-      router.push('/')
-    }
-  }, [router])
-
-  useEffect(() => {
     if (step === 'rabbit-name') {
       const existingRabbitName = localStorage.getItem('rabbitName')
       if (existingRabbitName) setRabbitName(existingRabbitName)
@@ -196,7 +190,9 @@ export default function OnboardingPage() {
     if (userName.trim()) {
       localStorage.setItem('userName', userName.trim())
       localStorage.setItem('onboarding_completed', 'true')
+      setTimeout(() => {
       router.push('/')
+      }, 100)
     }
   }
 

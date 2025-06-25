@@ -1,39 +1,49 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence, useCycle } from 'framer-motion'
-import { ChevronRight, Heart, CheckCircle } from 'lucide-react'
+import { useState, useRef, useEffect } from 'react'
+import { motion } from 'framer-motion'
+import { ChevronRight, CheckCircle, RotateCcw, Mic, MicOff, Volume2, VolumeX, Check, X } from 'lucide-react'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { useLanguage } from '../providers/LanguageProvider'
-import { useRouter } from 'next/navigation'
 import { Header } from '../components/Header'
-import { BackButton } from '../components/BackButton'
+import { Play, Pause } from 'lucide-react'
+import BreathingCircle from '../components/BreathingCircle'
+import { useBreathingSession } from '../components/useBreathingSession'
+import SoundSettingsPanel from '../components/SoundSettingsPanel'
+import { useBgmPlayer } from '../components/useBgmPlayer'
+import { useRouter } from 'next/navigation'
+import { moodMessages } from '../providers/MessageLanguageProvider'
 
 type TrainingStep = 'breathing' | 'reflection' | 'mood' | 'complete'
 
 export default function TrainingPage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { supabase, user } = useSupabase()
   const [currentStep, setCurrentStep] = useState<TrainingStep>('breathing')
-  const [breathingComplete, setBreathingComplete] = useState(false)
   const [reflectionAnswers, setReflectionAnswers] = useState<Record<string, boolean>>({})
   const [finalMood, setFinalMood] = useState<number | null>(null)
   const [gratitudeText, setGratitudeText] = useState('')
-  const [animate, cycle] = useCycle(
-    { scale: 1, opacity: 0.7 },
-    { scale: 1.3, opacity: 1 }
-  )
+  const [countSoundLevel, setCountSoundLevel] = useState(1)
   const router = useRouter()
-  const [isLoading, setIsLoading] = useState(false)
-  const [hasLoggedToday, setHasLoggedToday] = useState(false)
-  const [isConnected, setIsConnected] = useState(true)
-  
-  useEffect(() => {
-    const interval = setInterval(() => {
-      cycle()
-    }, 4000) // 4秒で一呼吸
-    return () => clearInterval(interval)
-  }, [cycle])
+  const [isListening, setIsListening] = useState(false)
+  const [isSpeechSupported, setIsSpeechSupported] = useState(false)
+  const recognitionRef = useRef<any>(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [currentPlayingQuestion, setCurrentPlayingQuestion] = useState<string | null>(null)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+
+  // BGM機能をカスタムフックで管理
+  const {
+    bgmEnabled,
+    setBgmEnabled,
+    selectedBgm,
+    setSelectedBgm,
+    bgmVolume,
+    setBgmVolume,
+    isAudioInitialized,
+    audioError,
+    initializeAudio,
+  } = useBgmPlayer();
 
   const reflectionQuestions = [
     { id: 'enjoyed', text: t('training.question_enjoyed') },
@@ -49,13 +59,6 @@ export default function TrainingPage() {
     const month = (d.getMonth() + 1).toString().padStart(2, '0')
     const day = d.getDate().toString().padStart(2, '0')
     return `${year}-${month}-${day}`
-  }
-
-  const handleBreathingComplete = () => {
-    setBreathingComplete(true)
-    setTimeout(() => {
-      setCurrentStep('reflection')
-    }, 1000)
   }
 
   const handleReflectionAnswer = (questionId: string, answer: boolean) => {
@@ -85,21 +88,19 @@ export default function TrainingPage() {
     // 1. 常にローカルストレージに保存する
     try {
       // --- 気分ログの保存 ---
-      // これまでのホーム画面からの記録（単一）とトレーニングからの記録（複数）を区別
-      // ホームからのmoodは `mood_YYYY-MM-DD`
-      // トレーニングからのmoodは `training_mood_YYYY-MM-DD` (配列)
-      const moodLogEntry = {
-        score: finalMood,
-        created_at: now,
-        source: 'training',
-        user_id: userId,
-        date: today
-      };
-      const moodLogsKey = `training_mood_${today}`;
-      const existingMoodLogs = JSON.parse(localStorage.getItem(moodLogsKey) || '[]');
-      existingMoodLogs.push(moodLogEntry);
-      localStorage.setItem(moodLogsKey, JSON.stringify(existingMoodLogs));
-      // console.log('Saved training mood to localStorage:', moodLogEntry);
+      if (finalMood && finalMood > 0) {
+        const moodLogEntry = {
+          score: finalMood,
+          created_at: now,
+          source: 'training',
+          user_id: userId,
+          date: today
+        };
+        const moodLogsKey = `training_mood_${today}`;
+        const existingMoodLogs = JSON.parse(localStorage.getItem(moodLogsKey) || '[]');
+        existingMoodLogs.push(moodLogEntry);
+        localStorage.setItem(moodLogsKey, JSON.stringify(existingMoodLogs));
+      }
 
       // --- 日記(Gratitude)の保存 ---
       if (gratitudeText) {
@@ -108,18 +109,33 @@ export default function TrainingPage() {
         const existingGratitude = localStorage.getItem(gratitudeKey) || '';
         const finalDiaryText = existingGratitude ? `${existingGratitude}\n\n${diaryWithTime}` : diaryWithTime;
         localStorage.setItem(gratitudeKey, finalDiaryText);
-        // console.log('Saved diary to localStorage:', finalDiaryText);
       }
 
-      // console.log('Data saved to localStorage successfully');
+      // --- 呼吸トレーニング合計時間の保存 ---
+      const breathingSessionKey = `breathing_sessions_${today}`;
+      const breathingSession = {
+        duration: totalTime,
+        cycles: sessionCycle,
+        created_at: now,
+        user_id: userId,
+        date: today,
+        activityType: (!finalMood || finalMood === 0) ? 'meditation' : 'training'
+      };
+      // 既存のセッションがあれば合計
+      const existingSessions = JSON.parse(localStorage.getItem(breathingSessionKey) || '[]');
+      existingSessions.push(breathingSession);
+      localStorage.setItem(breathingSessionKey, JSON.stringify(existingSessions));
+
+      // 保存後にログ画面を即時リフレッシュ
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('refreshLogData'));
+      }
     } catch (e) {
       console.error("Failed to save to localStorage", e);
     }
 
     // 2. ユーザーがログインしている場合はSupabaseにも保存
     if (user && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-      // console.log('Attempting to save to Supabase...');
-      
       try {
         // 感謝の日記を保存
         if (gratitudeText) {
@@ -131,11 +147,8 @@ export default function TrainingPage() {
               date: today,
               created_at: now
             });
-
           if (gratitudeError) {
             console.error('Error saving gratitude log:', gratitudeError);
-          } else {
-            // console.log('Supabase gratitude log saved.');
           }
         }
 
@@ -149,20 +162,35 @@ export default function TrainingPage() {
             created_at: now,
             source: 'training'
           });
-
         if (moodError) {
           console.error('Error saving mood log:', moodError);
-        } else {
-          // console.log('Supabase mood log saved.');
         }
 
+        // 呼吸トレーニング合計時間の保存
+        const { error: breathingError } = await supabase
+          .from('breathing_sessions')
+          .insert({
+            user_id: user.id,
+            duration: totalTime,
+            cycles: sessionCycle,
+            date: today,
+            created_at: now
+          });
+        if (breathingError) {
+          console.error('Error saving breathing session:', breathingError);
+        }
+
+        // 保存後にログ画面を即時リフレッシュ
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('refreshLogData'));
+        }
       } catch (error) {
         console.error('Supabase operation failed:', error)
       }
     }
     
-    setHasLoggedToday(true)
     setCurrentStep('complete')
+    setTotalTime(0);
   }
 
   const getMoodColor = (value: number) => {
@@ -173,49 +201,265 @@ export default function TrainingPage() {
     return '#e74c3c'  // red
   }
 
-  const renderBreathingStep = () => (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="text-center"
-    >
-      <h2 className="text-xl font-medium text-text mb-6">
+  const {
+    breathingPhase,
+    isActive,
+    startBreathingSession,
+    stopBreathingSession,
+    cycle: sessionCycle,
+    totalTime,
+    setCycle: setSessionCycle,
+    setTotalTime,
+    setBreathingPhase,
+  } = useBreathingSession({ inhale: 5, hold: 5, exhale: 6, pause: 1 });
+
+  const handleReset = () => {
+    stopBreathingSession();
+    setSessionCycle(0);
+    setTotalTime(0);
+    setBreathingPhase('initial');
+  };
+
+  const renderBreathingStep = () => {
+    return (
+      <>
+        {/* 案内文（中央・多言語・text-text） */}
+        <div className="w-full flex flex-col justify-center mt-2 mb-2">
+            {/* タイトル */}
+            <h2 className="text-base font-bold text-text text-center mb-1 mt-1 tracking-tight">
         {t('training.breathing_title')}
       </h2>
-      
-      <div className="mb-8">
-        <motion.div 
-          className="w-32 h-32 mx-auto rounded-full flex items-center justify-center bg-gradient-to-br from-[#a6daf4] to-[#f1bfff] shadow-xl"
-          animate={animate}
-          transition={{
-            duration: 4,
-            ease: "easeInOut"
-          }}
-        >
-          {/* ハートアイコンを削除 */}
-        </motion.div>
+            {/* ガイド文 */}
+            <p className="text-xs text-gray-500 text-center mb-1">
+              {t('training.breathing_guide')}
+            </p>
+            {/* 1サイクル文言 */}
+            <p className="text-xs text-text text-center mb-1">
+              {t('breathing.cycle_5561')}
+            </p>
+        </div>
+        {/* 呼吸アニメーション＋サイクル表示＋サウンド設定をGridでまとめる */}
+        <div className="w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 items-start">
+          {/* 左：アニメーション＋サイクル表示 */}
+          <div className="w-full flex flex-col items-center">
+            <div style={{ position: 'relative', display: 'inline-block', marginBottom: 0 }}>
+              <BreathingCircle breathingState={breathingPhase} />
+              <div style={{
+                position: 'absolute',
+                bottom: '1rem',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 50,
+                pointerEvents: 'auto',
+                width: '4rem',
+                height: '3rem'
+              }}>
+                {!isActive ? (
+                  <button
+                    onClick={startBreathingSession}
+                    style={{
+                      width: '4rem', height: '3rem',
+                      backgroundColor: 'rgb(136, 166, 218)',
+                      color: 'white',
+                      borderRadius: '10px',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      boxShadow: '0 0 15px rgba(90, 105, 130, 0.5)',
+                      border: 'none',
+                      cursor: 'pointer',
+                      zIndex: 51,
+                      position: 'relative',
+                      transition: 'all 0.2s ease'
+                    }}
+                    onMouseEnter={e => {
+                      e.currentTarget.style.backgroundColor = 'rgb(120, 150, 200)';
+                      e.currentTarget.style.transform = 'scale(1.05)';
+                    }}
+                    onMouseLeave={e => {
+                      e.currentTarget.style.backgroundColor = 'rgb(136, 166, 218)';
+                      e.currentTarget.style.transform = 'scale(1)';
+                    }}
+                    aria-label="開始"
+                  >
+                    <Play size={28} />
+                  </button>
+                ) : (
+                  <button
+                    onClick={stopBreathingSession}
+                    style={{
+                      width: '4rem', height: '3rem',
+                      backgroundColor: 'rgba(90, 105, 130, 0.9)',
+                      color: 'white',
+                      borderRadius: '10px',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      boxShadow: '0 0 15px rgba(90, 105, 130, 0.5)',
+                      border: 'none',
+                      cursor: 'pointer',
+                      zIndex: 51,
+                      position: 'relative',
+                      transition: 'all 0.2s ease'
+                    }}
+                    onMouseEnter={e => {
+                      e.currentTarget.style.backgroundColor = 'rgba(70, 85, 110, 0.9)';
+                      e.currentTarget.style.transform = 'scale(1.05)';
+                    }}
+                    onMouseLeave={e => {
+                      e.currentTarget.style.backgroundColor = 'rgba(90, 105, 130, 0.9)';
+                      e.currentTarget.style.transform = 'scale(1)';
+                    }}
+                    aria-label="停止"
+                  >
+                    <Pause size={28} />
+                  </button>
+                )}
+              </div>
+            </div>
+            {/* サイクル・合計時間パネル */}
+            <div className="flex justify-center items-center w-full max-w-xs mx-auto my-2 p-2 bg-gray-100 rounded-full shadow-sm">
+              <button
+                onClick={handleReset}
+                className="p-2 rounded-full text-gray-600 hover:bg-gray-100 disabled:opacity-50 transition"
+                aria-label="リセット"
+                disabled={!isActive && totalTime === 0}
+              >
+                <RotateCcw size={20} />
+              </button>
+              <div className="text-center mx-6">
+                <span className="text-xl text-gray-800 font-bold">
+                  {sessionCycle}
+                </span>
+                <p className="text-[10px] text-gray-600 mt-0.5">
+                  {t('breathing.cycles')}
+                </p>
       </div>
+              <div className="text-center">
+                <p className="text-xl font-bold tabular-nums text-gray-800">
+                  {String(Math.floor(totalTime / 60)).padStart(2, '0')}:
+                  {String(totalTime % 60).padStart(2, '0')}
+                </p>
+                <p className="text-[10px] text-gray-600 mt-0.5">{t('breathing.total_time')}</p>
+              </div>
+            </div>
+          </div>
+          {/* 右：サウンド設定 */}
+          <div className="w-full sm:w-auto flex flex-col items-center gap-3 sm:gap-6 md:mt-24">
+            <div
+              className="w-full max-w-xs sm:max-w-[340px] rounded-2xl p-3 sm:p-6 flex flex-col gap-3 sm:gap-5 items-center mx-auto overflow-y-auto"
+              style={{ maxHeight: '70vh' }}
+            >
+              <SoundSettingsPanel
+                countSoundLevel={countSoundLevel}
+                toggleCountSoundLevel={() => setCountSoundLevel(countSoundLevel === 1 ? 0 : 1)}
+                bgmEnabled={bgmEnabled}
+                setBgmEnabled={setBgmEnabled}
+                selectedBgm={selectedBgm}
+                setSelectedBgm={setSelectedBgm}
+                bgmVolume={bgmVolume}
+                setBgmVolume={setBgmVolume}
+                onResetAudio={initializeAudio}
+              />
+            </div>
+          </div>
+          {/* 次へボタンをグリッド内・下部に配置 */}
+          <div className="col-span-1 md:col-span-2 flex flex-col items-center mt-8 gap-4">
+            <button
+              onClick={() => setCurrentStep('reflection')}
+              className="w-1/2 bg-primary text-white px-8 py-3 rounded-full font-medium hover:bg-primary/80 transition-colors text-lg shadow-md mx-auto block"
+            >
+              {t('training.next')}
+            </button>
+            {/* 呼吸のみ完了案内と完了ボタン */}
+            <div className="mt-2 text-center">
+              <p className="text-xs text-gray-500 mb-2">{t('training.breathing_only_complete_guide')}</p>
+              <button
+                onClick={handleTrainingComplete}
+                className="w-1/2 text-white px-8 py-3 rounded-full font-medium transition-all text-lg shadow-md mx-auto block"
+                style={{
+                  backgroundColor: 'rgb(136, 166, 218)',
+                  boxShadow: '0 0 15px rgba(90, 105, 130, 0.5)'
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.backgroundColor = 'rgb(120, 150, 200)';
+                  e.currentTarget.style.transform = 'scale(1.02)';
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.backgroundColor = 'rgb(136, 166, 218)';
+                  e.currentTarget.style.transform = 'scale(1)';
+                }}
+              >
+                {t('training.complete')}
+              </button>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  };
+
+  // TTSで音声を再生する関数
+  const playTTS = async (text: string, questionId: string) => {
+    if (isPlaying) {
+      // 既に再生中の場合は停止
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      setIsPlaying(false);
+      setCurrentPlayingQuestion(null);
+      return;
+    }
+
+    try {
+      setIsPlaying(true);
+      setCurrentPlayingQuestion(questionId);
+
+      const response = await fetch('/api/openai', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          message: text, 
+          type: 'tts', 
+          language: language 
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('TTS API request failed');
+      }
+
+      const audioBlob = await response.blob();
+      const audioUrl = URL.createObjectURL(audioBlob);
       
-      <p className="text-text/70 mb-6">
-        {t('training.breathing_instruction')}
-      </p>
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
       
-      <motion.button
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-        onClick={handleBreathingComplete}
-        className="bg-primary text-white px-8 py-3 rounded-full font-medium hover:bg-primary/80 transition-colors"
-      >
-        {t('training.complete_button')}
-      </motion.button>
-    </motion.div>
-  )
+      audioRef.current = new Audio(audioUrl);
+      audioRef.current.onended = () => {
+        setIsPlaying(false);
+        setCurrentPlayingQuestion(null);
+        URL.revokeObjectURL(audioUrl);
+      };
+      audioRef.current.onerror = () => {
+        setIsPlaying(false);
+        setCurrentPlayingQuestion(null);
+        URL.revokeObjectURL(audioUrl);
+      };
+      
+      await audioRef.current.play();
+    } catch (error) {
+      console.error('Failed to play TTS:', error);
+      setIsPlaying(false);
+      setCurrentPlayingQuestion(null);
+    }
+  };
 
   const renderReflectionStep = () => (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-6"
+      className="space-y-6 max-w-4xl mx-auto"
     >
       <h2 className="text-xl font-medium text-text text-center mb-6">
         {t('training.reflection_title')}
@@ -223,11 +467,24 @@ export default function TrainingPage() {
       
       {reflectionQuestions.map((question) => (
         <div key={question.id} className="glass-effect rounded-2xl p-4">
-          <p className="text-text mb-4">{question.text}</p>
+          <div className="flex items-start gap-2 mb-4">
+            <p className="text-text flex-1">{question.text}</p>
+            <button 
+              onClick={() => playTTS(question.text, question.id)}
+              className="flex-shrink-0 p-2 rounded-full bg-blue-100 hover:bg-blue-200 transition-colors text-blue-600"
+              title={isPlaying && currentPlayingQuestion === question.id ? '音声を停止' : '音声で再生'}
+            >
+              {isPlaying && currentPlayingQuestion === question.id ? (
+                <VolumeX size={16} />
+              ) : (
+                <Volume2 size={16} />
+              )}
+            </button>
+          </div>
           <div className="flex space-x-3">
             <button
               onClick={() => handleReflectionAnswer(question.id, true)}
-              className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all ${
+              className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all flex items-center justify-center gap-2 ${
                 reflectionAnswers[question.id] === true
                   ? 'text-white'
                   : 'text-text hover:bg-gray-200'
@@ -238,17 +495,19 @@ export default function TrainingPage() {
                   : 'rgb(243, 244, 246)'
               }}
             >
-              {t('training.yes')}
+              <Check size={20} />
+              <span>{t('training.yes')}</span>
             </button>
             <button
               onClick={() => handleReflectionAnswer(question.id, false)}
-              className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all ${
+              className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all flex items-center justify-center gap-2 ${
                 reflectionAnswers[question.id] === false
                   ? 'bg-gray-500 text-white'
                   : 'bg-gray-100 text-text hover:bg-gray-200'
               }`}
             >
-              {t('training.no')}
+              <X size={20} />
+              <span>{t('training.no')}</span>
             </button>
           </div>
         </div>
@@ -270,65 +529,123 @@ export default function TrainingPage() {
     </motion.div>
   )
 
+  // 気分メッセージ候補
+  // ランダムで1つ選ぶ
+  const getRandomMoodMessage = (mood: number | null) => {
+    if (!mood) return '';
+    
+    const msgs = moodMessages[language]?.[mood] || moodMessages['ja'][mood];
+    if (!msgs) return '';
+    
+    // 日付に基づいてランダムなメッセージを選択（同じ日は同じメッセージ）
+    const today = new Date().toDateString();
+    const seed = today.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) + mood;
+    const randomIndex = seed % msgs.length;
+    return msgs[randomIndex];
+  };
+
+  // 音声認識の初期化
+  useEffect(() => {
+    if (typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+      const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.interimResults = false;
+      recognitionRef.current.lang = language === 'ja' ? 'ja-JP' : 'en-US';
+      setIsSpeechSupported(true);
+
+      recognitionRef.current.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setGratitudeText(transcript);
+        setIsListening(false);
+      };
+      recognitionRef.current.onerror = () => {
+        setIsListening(false);
+      };
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+    }
+  }, [language]);
+
+  const toggleSpeechRecognition = () => {
+    if (!isSpeechSupported) {
+      alert('お使いのブラウザは音声認識をサポートしていません。');
+      return;
+    }
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+    } else {
+      recognitionRef.current?.start();
+      setIsListening(true);
+    }
+  };
+
   const renderMoodStep = () => (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-6"
+      className="space-y-6 max-w-[1200px] mx-auto"
     >
       <h2 className="text-xl font-medium text-text text-center mb-6">
         {t('training.mood_title')}
       </h2>
-      
-      <div className="glass-effect rounded-2xl p-6">
-        <div className="text-center mb-4">
-          <span className="text-4xl">
-            {finalMood === 1 ? '😢' : finalMood === 2 ? '😕' : finalMood === 3 ? '😐' : finalMood === 4 ? '🙂' : '😊'}
-          </span>
-        </div>
-        
-        <input
-          type="range"
-          min="1"
-          max="5"
-          value={finalMood}
-          onChange={(e) => setFinalMood(parseInt(e.target.value))}
-          className="mood-slider w-full mb-4"
-          style={{ '--mood-color': getMoodColor(finalMood) } as React.CSSProperties}
-        />
-        
-        <div className="flex justify-between text-xs text-text/60 mb-4">
-          <span>{t('training.mood_very_bad')}</span>
-          <span>{t('training.mood_very_good')}</span>
-        </div>
-      </div>
-
-      {/* 気分メッセージ */}
-      <div className="glass-effect rounded-2xl p-6">
-        <div className="text-center">
-          <div className="flex items-center justify-center mb-3">
-            <img
-              src="/rabbit-chat.png"
-              alt="Rabbit"
-              className="w-12 h-12 mr-3"
-            />
-            <h3 className="text-lg font-medium text-text">
-              {localStorage.getItem('rabbitName') || 'Rabbit'}
-            </h3>
+      {/* 気分スライダー */}
+      <div className="glass-effect rounded-2xl p-6 max-w-[1200px] w-full mx-auto">
+        <div className="flex justify-center mb-4">
+          <div className="relative px-4 py-4 rounded-3xl w-full flex items-center gap-4"
+            style={{
+              background: `radial-gradient(circle, ${getMoodColor(finalMood)}1A 0%, ${getMoodColor(finalMood)}0D 50%, transparent 100%)`,
+              border: `1px solid ${getMoodColor(finalMood)}40`,
+              justifyContent: 'center',
+              paddingLeft: '8%',
+              paddingRight: '8%'
+            }}
+          >
+            <motion.div
+              key={finalMood}
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 15 }}
+              className="text-4xl flex-shrink-0"
+            >
+              {finalMood === 1 ? '😢' : finalMood === 2 ? '😕' : finalMood === 3 ? '😐' : finalMood === 4 ? '🙂' : '😊'}
+            </motion.div>
+            <div className="flex-1 min-w-0 flex flex-col items-center gap-2">
+              <span className="text-xs font-semibold whitespace-nowrap" style={{ color: getMoodColor(finalMood) }}>
+                {finalMood === 1 ? t('training.mood_very_bad') : finalMood === 2 ? t('training.mood_bad') : finalMood === 3 ? t('training.mood_normal') : finalMood === 4 ? t('training.mood_good') : t('training.mood_very_good')}
+              </span>
+              <div className="flex justify-center w-full">
+                <input
+                  type="range"
+                  min="1"
+                  max="5"
+                  value={finalMood}
+                  onChange={(e) => setFinalMood(parseInt(e.target.value))}
+                  className="mood-slider w-full mx-auto"
+                  style={{ '--mood-color': getMoodColor(finalMood) } as React.CSSProperties}
+                />
+              </div>
+            </div>
           </div>
-          <p className="text-lg text-text leading-relaxed">
-            {finalMood === 1 ? 'とても辛いことがあったね。無理をしないで、ゆっくり休んでね。' :
-             finalMood === 2 ? '少し疲れているのかな。深呼吸して、リラックスしてみよう。' :
-             finalMood === 3 ? '落ち着いているね。このまま自分のペースで進んでいこう。' :
-             finalMood === 4 ? 'いい気分だね！その調子で頑張ろう。' :
-             'とても良い気分だね！素晴らしい一日になりそう。'}
-          </p>
         </div>
       </div>
-      
+      {/* 日記欄（📝＋音声入力） */}
       <div className="glass-effect rounded-2xl p-6">
-        <label className="block text-text mb-3">
-          {t('training.gratitude_label')}
+        <label className="block text-text mb-3 flex items-center gap-2">
+          <span className="text-xl">📝</span>
+          <span>{t('training.gratitude_label')}</span>
+          {isSpeechSupported && (
+            <button
+              type="button"
+              onClick={toggleSpeechRecognition}
+              className={`ml-2 p-1 rounded-full border border-gray-300 transition-colors ${isListening ? 'bg-red-100 text-red-500' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+              title={isListening ? '音声入力を停止' : '音声入力'}
+            >
+              {isListening ? <MicOff size={18} /> : <Mic size={18} />}
+            </button>
+          )}
         </label>
         <textarea
           value={gratitudeText}
@@ -338,14 +655,13 @@ export default function TrainingPage() {
           rows={3}
         />
       </div>
-      
       <motion.button
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         onClick={handleTrainingComplete}
         className="w-full bg-primary text-white py-3 rounded-full font-medium hover:bg-primary/80 transition-colors"
       >
-        {t('training.complete_button')}
+        次へ
       </motion.button>
     </motion.div>
   )
@@ -387,22 +703,28 @@ export default function TrainingPage() {
     </motion.div>
   )
 
+  // メインレンダリングロジック
+  const renderStep = () => {
+    switch (currentStep) {
+      case 'breathing':
+        return renderBreathingStep();
+      case 'reflection':
+        return renderReflectionStep();
+      case 'mood':
+        return renderMoodStep();
+      case 'complete':
+        return renderCompleteStep();
+      default:
+        return null;
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#a6daf4]/20 via-background to-[#f1bfff]/20">
+    <div className="flex flex-col min-h-screen">
       <Header />
-      <div className="fixed top-28 left-4 z-40">
-        <BackButton />
-      </div>
-      <main className="container mx-auto px-4 py-8">
-        <div className="relative max-w-md mx-auto pt-8">
-          <AnimatePresence mode="wait">
-            {currentStep === 'breathing' && renderBreathingStep()}
-            {currentStep === 'reflection' && renderReflectionStep()}
-            {currentStep === 'mood' && renderMoodStep()}
-            {currentStep === 'complete' && renderCompleteStep()}
-          </AnimatePresence>
-        </div>
-      </main>
+      <main className="flex flex-col flex-grow min-h-0 p-2 sm:p-4">
+        {renderStep()}
+        </main>
     </div>
-  )
+  );
 }

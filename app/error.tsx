@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect } from 'react'
-import Button from './components/ui/Button'
 
 export default function Error({
   error,
@@ -44,20 +43,19 @@ export default function Error({
         </p>
 
         <div className="space-y-3">
-          <Button
+          <button
             onClick={reset}
-            className="w-full bg-primary hover:bg-primary/90 text-white"
+            className="w-full bg-primary hover:bg-primary/90 text-white font-medium py-3 px-4 rounded-lg transition-colors"
           >
             もう一度試す
-          </Button>
+          </button>
           
-          <Button
+          <button
             onClick={() => window.location.href = '/'}
-            variant="outline"
-            className="w-full"
+            className="w-full bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-3 px-4 rounded-lg transition-colors"
           >
             ホームに戻る
-          </Button>
+          </button>
         </div>
 
         {process.env.NODE_ENV === 'development' && (

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useLanguage } from '../providers/LanguageProvider'
 import { Bell, X } from 'lucide-react'
+import { useSupabase } from '../providers/SupabaseProvider'
 
 // TypeScriptの型定義を拡張
 declare global {
@@ -21,10 +22,21 @@ interface Notification {
 }
 
 export function NotificationManager() {
-  const { t, language } = useLanguage()
+  const { t } = useLanguage()
+  const { user } = useSupabase()
+  const [isSupported, setIsSupported] = useState(false)
+  const [permission, setPermission] = useState<NotificationPermission>('default')
+  const [showSettings, setShowSettings] = useState(false)
+  const [bedtimeHour, setBedtimeHour] = useState(22)
+  const [bedtimeMinute, setBedtimeMinute] = useState(0)
+  const [isEnabled, setIsEnabled] = useState(false)
+  const [notificationType, setNotificationType] = useState<'daily' | 'bedtime' | 'both'>('daily')
+  const [dailyTime, setDailyTime] = useState('09:00')
+  const [weeklyReport, setWeeklyReport] = useState(false)
+  const [showInstallPrompt, setShowInstallPrompt] = useState(false)
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [showNotifications, setShowNotifications] = useState(false)
-  const [permission, setPermission] = useState<NotificationPermission>('default')
 
   // 通知権限を確認・要求
   useEffect(() => {
@@ -64,22 +76,28 @@ export function NotificationManager() {
   }, []);
 
   // 通知を送信する関数
-  const sendNotification = (title: string, message: string) => {
-    if (permission === 'granted' && 'Notification' in window) {
-      // 重複通知を防ぐため、同じタグの通知を閉じる
-      const existingNotifications = document.querySelectorAll('[data-notification-tag="teate-notification"]')
-      existingNotifications.forEach(notification => {
-        if (notification instanceof HTMLElement) {
-          notification.remove()
-        }
-      })
+  const sendNotification = async (title: string, options: NotificationOptions) => {
+    if (!isSupported || permission !== 'granted') return
+
+    try {
+      const notification = new Notification(title, options)
       
-      new Notification(title, {
-        body: message,
-        icon: '/icon-192x192.png',
-        badge: '/icon-192x192.png',
-        tag: 'teate-notification'
-      })
+      notification.onclick = () => {
+        window.focus()
+        notification.close()
+      }
+      
+      notification.onclose = () => {
+        console.log('Notification closed')
+      }
+      
+      notification.onerror = (event: Event) => {
+        console.error('Notification error:', event)
+      }
+      
+      return notification
+    } catch (error) {
+      console.error('Failed to send notification:', error)
     }
   }
 
@@ -87,7 +105,12 @@ export function NotificationManager() {
   const sendTestNotification = () => {
     const title = t('notification.bedtime.title')
     const message = t('notification.bedtime.message')
-    sendNotification(title, message)
+    sendNotification(title, {
+      body: message,
+      icon: '/icon-192x192.png',
+      badge: '/icon-192x192.png',
+      tag: 'teate-notification'
+    })
     addLocalNotification(title, message, 'gratitude')
   }
 
@@ -230,7 +253,12 @@ export function NotificationManager() {
       if (notificationsEnabled && hour === (lunchTime - 1) && minute === 0) {
         const title = t('notification.lunch.title')
         const message = t('notification.lunch.message')
-        sendNotification(title, message)
+        sendNotification(title, {
+          body: message,
+          icon: '/icon-192x192.png',
+          badge: '/icon-192x192.png',
+          tag: 'teate-notification'
+        })
         addLocalNotification(title, message, 'mood')
       }
       
@@ -238,7 +266,12 @@ export function NotificationManager() {
       if (notificationsEnabled && hour === (bedtimeTime - 1) && minute === 0) {
         const title = t('notification.bedtime.title')
         const message = t('notification.bedtime.message')
-        sendNotification(title, message)
+        sendNotification(title, {
+          body: message,
+          icon: '/icon-192x192.png',
+          badge: '/icon-192x192.png',
+          tag: 'teate-notification'
+        })
         addLocalNotification(title, message, 'gratitude')
       }
     }
@@ -286,7 +319,12 @@ export function NotificationManager() {
           if ('Notification' in window && Notification.permission === 'granted') {
             const title = t('notification.bedtime.title')
             const message = t('notification.bedtime.message')
-            sendNotification(title, message)
+            sendNotification(title, {
+              body: message,
+              icon: '/icon-192x192.png',
+              badge: '/icon-192x192.png',
+              tag: 'teate-notification'
+            })
             addLocalNotification(title, message, 'gratitude')
             
             // 次の日の通知もスケジュール
@@ -370,40 +408,40 @@ export function NotificationManager() {
               setShowNotifications(!showNotifications);
             }
           }}
-          className={`p-2 rounded-full shadow-lg hover:bg-gray-50 transition-colors relative ${
-            unreadCount > 0 ? 'bg-pink-500 text-white' : 'bg-primary text-white'
+          className={`p-1.5 sm:p-2 rounded-full shadow-lg hover:bg-gray-50 transition-colors relative ${
+            unreadCount > 0 ? 'text-white' : 'bg-primary text-white'
           }`}
+          style={unreadCount > 0 ? { backgroundColor: '#ff92c9', lineHeight: 0 } : { lineHeight: 0 }}
           title={t('notification.title')}
         >
-          <Bell size={20} />
+          <Bell className="w-3 h-3 sm:w-5 sm:h-5" />
         </button>
 
         {/* 通知パネル */}
         {showNotifications && (
-          <div className="absolute right-0 top-12 w-80 bg-white rounded-lg shadow-xl border z-50 max-h-96 overflow-y-auto">
-            <div className="p-4 border-b">
+          <div className="absolute right-0 top-10 sm:top-12 w-60 sm:w-80 bg-white rounded-lg shadow-xl border z-50 max-h-72 sm:max-h-96 overflow-y-auto text-xs sm:text-sm">
+            <div className="p-2 sm:p-4 border-b">
               <div className="flex items-center justify-between">
-                <h3 className="font-medium text-gray-900">{t('notification.title')}</h3>
+                <h3 className="font-medium text-gray-900 text-xs sm:text-base">{t('notification.title')}</h3>
                 <button
                   onClick={() => setShowNotifications(false)}
                   className="text-gray-400 hover:text-gray-600"
                 >
-                  <X size={16} />
+                  <X className="w-3 h-3 sm:w-4 sm:h-4" />
                 </button>
               </div>
             </div>
-            
             <div className="p-2">
               {!Array.isArray(notifications) || notifications.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  <Bell size={24} className="mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">{t('notification.no_notifications')}</p>
+                <div className="text-center py-4 sm:py-8 text-gray-500">
+                  <Bell className="mx-auto mb-2 opacity-50 w-4 h-4 sm:w-6 sm:h-6" />
+                  <p className="text-xs sm:text-sm">{t('notification.no_notifications')}</p>
                 </div>
               ) : (
                 notifications.map(notification => (
                   <div
                     key={notification.id}
-                    className={`p-3 rounded-lg mb-2 cursor-pointer transition-colors ${
+                    className={`p-2 sm:p-3 rounded-lg mb-2 cursor-pointer transition-colors ${
                       notification.isRead 
                         ? 'bg-gray-50 hover:bg-gray-100' 
                         : 'bg-blue-50 hover:bg-blue-100'
@@ -412,17 +450,17 @@ export function NotificationManager() {
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
-                        <h4 className={`font-medium text-sm ${
+                        <h4 className={`font-medium text-xs sm:text-sm ${
                           notification.isRead ? 'text-gray-700' : 'text-blue-900'
                         }`}>
                           {notification.title}
                         </h4>
-                        <p className={`text-xs mt-1 ${
+                        <p className={`text-[10px] sm:text-xs mt-1 ${
                           notification.isRead ? 'text-gray-500' : 'text-blue-700'
                         }`}>
                           {notification.message}
                         </p>
-                        <p className="text-xs text-gray-400 mt-2">
+                        <p className="text-[10px] sm:text-xs text-gray-400 mt-2">
                           {notification.timestamp.toLocaleTimeString([], { 
                             hour: 'numeric', 
                             minute: '2-digit',
@@ -437,24 +475,12 @@ export function NotificationManager() {
                         }}
                         className="text-gray-400 hover:text-gray-600 ml-2"
                       >
-                        <X size={14} />
+                        <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                       </button>
                     </div>
                   </div>
                 ))
               )}
-              
-              {/* テスト用の通知ボタンをコメントアウト */}
-              {/* {permission === 'granted' && (
-                <div className="mt-4 pt-4 border-t">
-                  <button
-                    onClick={sendTestNotification}
-                    className="w-full p-2 bg-blue-500 text-white rounded-lg text-sm hover:bg-blue-600 transition-colors"
-                  >
-                    テスト通知を送信
-                  </button>
-                </div>
-              )} */}
             </div>
           </div>
         )}
