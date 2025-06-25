@@ -13,9 +13,6 @@ interface BreathingCircleProps {
   showText?: boolean
 }
 
-// トレーニング用カウント
-const TRAINING_BREATHING_CIRCLE_COUNT = 556;
-
 const BreathingCircle: React.FC<BreathingCircleProps> = ({ breathingState = 'initial', showText = true }) => {
   const { t } = useLanguage();
 

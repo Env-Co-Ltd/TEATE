@@ -542,7 +542,7 @@ export default function ChatPage() {
             onChange={(e) => setInputValue(e.target.value)}
             onKeyPress={handleKeyPress}
             placeholder={t('chat.placeholder')}
-            className="flex-1 w-full px-4 py-2 text-sm text-gray-800 bg-gray-100 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-400"
+            className="flex-1 w-full px-4 py-2 text-xs sm:text-sm text-gray-800 bg-gray-100 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-400 placeholder:text-xs sm:placeholder:text-sm"
             disabled={isLoading}
           />
           {isSpeechSupported && (

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Cloud, Sun, CloudRain, CloudSnow, Wind, Droplets, Thermometer, AlertCircle, RefreshCw } from 'lucide-react'
+import { useLanguage } from '../providers/LanguageProvider'
 
 interface Location {
   lat: number
@@ -17,11 +18,11 @@ interface Weather {
   isMockData?: boolean
 }
 
-export function WeatherWidget() {
+export default function WeatherWidget() {
   const [weather, setWeather] = useState<Weather | null>(null)
   const [loading, setLoading] = useState(false)
   const [location, setLocation] = useState<Location | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const { t } = useLanguage()
 
   useEffect(() => {
     if (!location) {

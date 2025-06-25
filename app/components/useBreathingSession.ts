@@ -1,79 +1,65 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 
-// 呼吸フェーズの型
-export type BreathingPhase = 'initial' | 'inhale' | 'hold' | 'exhale' | 'pause';
+interface BreathingConfig {
+  inhale: number
+  hold: number
+  exhale: number
+  pause: number
+}
 
-// Web Audio API用の変数（グローバルでなくフック内で管理）
+// Web Audio API用の変数
 let audioCtx: AudioContext | null = null;
 let beepBuffer: AudioBuffer | null = null;
-let switchBuffer: AudioBuffer | null = null;
 let beepGain: GainNode | null = null;
-let switchGain: GainNode | null = null;
 
-const DURATION = { inhale: 5, hold: 5, exhale: 6, pause: 1 };
-const PHASE_SEQUENCE: BreathingPhase[] = ['inhale', 'hold', 'exhale', 'pause'];
-
-export function useBreathingSession(durationParam?: BreathingDurations) {
-  const duration = durationParam || DEFAULT_DURATION;
-  const [isActive, setIsActive] = useState(false);
-  const [cycle, setCycle] = useState(0);
-  const [totalTime, setTotalTime] = useState(0);
-  const [breathingPhase, setBreathingPhase] = useState<BreathingPhase>('initial');
-  const [countSoundLevel, setCountSoundLevel] = useState(1); // 0:ミュート, 1:オン
-  const [isAudioInitialized, setIsAudioInitialized] = useState(false);
-  const [audioError, setAudioError] = useState<string | null>(null);
-
-  // タイマー管理
-  const totalTimeIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const cycleIntervalRef = useRef<NodeJS.Timeout | null>(null);
+export const useBreathingSession = (config: BreathingConfig) => {
+  const [breathingPhase, setBreathingPhase] = useState<'inhale' | 'hold' | 'exhale' | 'pause'>('inhale')
+  const [isActive, setIsActive] = useState(false)
+  const [cycle, setCycle] = useState(0)
+  const [totalTime, setTotalTime] = useState(0)
+  const [countSoundLevel, setCountSoundLevel] = useState(1) // 0: ミュート, 1: オン
+  const intervalRef = useRef<NodeJS.Timeout | null>(null)
+  const phaseTimeRef = useRef(0)
   const activeBeepSources = useRef<AudioBufferSourceNode[]>([]);
 
-  // runAccurateAnimation用ref
-  const animationStartTime = useRef<number | null>(null);
-  const prevElapsedSeconds = useRef<number>(0);
-  const animationFrameRef = useRef<number | null>(null);
-  const isActiveRef = useRef(isActive);
-  const isAudioInitializedRef = useRef(isAudioInitialized);
-
-  useEffect(() => { isActiveRef.current = isActive; }, [isActive]);
-  useEffect(() => { isAudioInitializedRef.current = isAudioInitialized; }, [isAudioInitialized]);
-
-  // 音量取得
-  const getCountVolume = () => (countSoundLevel === 0 ? 0 : 0.8);
-
   // Web Audio APIの初期化
-  const initWebAudio = useCallback(async () => {
-    if (audioCtx && beepBuffer && switchBuffer) return;
+  const initWebAudio = async () => {
+    if (audioCtx && beepBuffer) {
+      return;
+    }
+
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+
       const beepResponse = await fetch('/beep-313342.mp3');
       const beepArrayBuffer = await beepResponse.arrayBuffer();
       beepBuffer = await audioCtx.decodeAudioData(beepArrayBuffer);
-      const switchResponse = await fetch('/beep-329314.mp3');
-      const switchArrayBuffer = await switchResponse.arrayBuffer();
-      switchBuffer = await audioCtx.decodeAudioData(switchArrayBuffer);
-      beepGain = audioCtx.createGain();
-      switchGain = audioCtx.createGain();
-      beepGain.connect(audioCtx.destination);
-      switchGain.connect(audioCtx.destination);
-    } catch (error) {
-      setAudioError('音声ファイルの初期化に失敗しました');
-      setIsAudioInitialized(false);
-      throw error;
-    }
-  }, []);
 
-  // カウント音の音量をWeb Audio APIにも反映
-  useEffect(() => {
-    const newVolume = getCountVolume();
-    if (beepGain) beepGain.gain.value = newVolume;
-  }, [countSoundLevel]);
+      beepGain = audioCtx.createGain();
+      beepGain.connect(audioCtx.destination);
+    } catch {
+      console.error('Failed to initialize Web Audio');
+    }
+  };
+
+  // カウント音の音量を取得
+  const getCountVolume = () => (countSoundLevel === 0 ? 0 : 0.8);
 
   // Web Audio APIでbeep音再生
   const playBeepWebAudio = () => {
-    if (!audioCtx || !beepBuffer || !beepGain) return;
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    beepGain.gain.value = getCountVolume();
+    if (!audioCtx || !beepBuffer || !beepGain) {
+      return;
+    }
+
+    // AudioContextが一時停止状態の場合は再開
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+
+    const volume = getCountVolume();
+    beepGain.gain.value = volume;
+
     const src = audioCtx.createBufferSource();
     src.buffer = beepBuffer;
     src.connect(beepGain);
@@ -83,136 +69,134 @@ export function useBreathingSession(durationParam?: BreathingDurations) {
       activeBeepSources.current = activeBeepSources.current.filter(s => s !== src);
     };
   };
-  // Web Audio APIでswitch音再生
-  const playSwitchWebAudio = () => {
-    if (!audioCtx || !switchBuffer || !switchGain) return;
-    const src = audioCtx.createBufferSource();
-    src.buffer = switchBuffer;
-    src.connect(switchGain);
-    src.start();
-  };
 
-  // サウンド再生
-  const playSoundSafely = async (soundType: 'beep' | 'switch') => {
+  // カウント音再生
+  const playSoundSafely = async () => {
+    console.log('playSoundSafely called, countSoundLevel:', countSoundLevel);
     await initWebAudio();
-    if (soundType === 'beep') playBeepWebAudio();
-    if (soundType === 'switch') playSwitchWebAudio();
+    if (getCountVolume() > 0) {
+      console.log('Playing beep sound');
+      playBeepWebAudio();
+    } else {
+      console.log('Sound muted, countSoundLevel:', countSoundLevel);
+    }
   };
 
-  // 呼吸セッションの開始
   const startBreathingSession = useCallback(async () => {
+    setIsActive(true)
+    setBreathingPhase('inhale')
+    phaseTimeRef.current = 0
+    // 開始時にWeb Audio APIを初期化
     await initWebAudio();
-    setIsAudioInitialized(true);
-    setAudioError(null);
-    setCycle(0);
-    setTotalTime(0);
-    setBreathingPhase('inhale');
-    setIsActive(true);
-  }, [initWebAudio]);
-
-  // runAccurateAnimation: Calmモードと同じ方式
-  const PHASE_SEQUENCE: BreathingPhase[] = ['inhale', 'hold', 'exhale', 'pause'];
-  const DURATION = duration;
-  const PHASE_TOTAL = PHASE_SEQUENCE.map(phase => DURATION[phase]);
-  const CYCLE_LENGTH = PHASE_TOTAL.reduce((a, b) => a + b, 0);
-  const phaseCount = PHASE_SEQUENCE.length;
-
-  const runAccurateAnimation = () => {
-    if (!isActiveRef.current || !isAudioInitializedRef.current) return;
-    if (animationStartTime.current === null) animationStartTime.current = Date.now() - totalTime * 1000;
-    const now = Date.now();
-    const elapsed = Math.floor((now - animationStartTime.current) / 1000);
-    setTotalTime(elapsed);
-
-    // 呼吸サイクル進行
-    const cycleElapsed = elapsed % CYCLE_LENGTH;
-    let acc = 0;
-    let phaseIndex = 0;
-    for (; phaseIndex < phaseCount; phaseIndex++) {
-      if (cycleElapsed < acc + PHASE_TOTAL[phaseIndex]) break;
-      acc += PHASE_TOTAL[phaseIndex];
+    // 最初のフェーズ開始時に音を鳴らす
+    if (countSoundLevel === 1) {
+      // 少し遅延させて確実に音が鳴るように
+      setTimeout(() => {
+        playSoundSafely();
+      }, 100);
     }
-    const currentPhase = PHASE_SEQUENCE[phaseIndex];
-    const phaseElapsed = cycleElapsed - acc;
+  }, [countSoundLevel])
 
-    // フェーズ切り替え時の音（beep）
-    if (prevElapsedSeconds.current !== elapsed) {
-      let prevPhaseIndex = 0;
-      if (prevElapsedSeconds.current === -1) {
-        if (
-          getCountVolume() > 0 &&
-          isAudioInitializedRef.current &&
-          (currentPhase === 'inhale' || currentPhase === 'hold' || currentPhase === 'exhale')
-        ) {
-          playSoundSafely('beep');
-        }
-      } else {
-        const prevCycleElapsed = prevElapsedSeconds.current % CYCLE_LENGTH;
-        let prevAcc = 0;
-        for (; prevPhaseIndex < phaseCount; prevPhaseIndex++) {
-          if (prevCycleElapsed < prevAcc + PHASE_TOTAL[prevPhaseIndex]) break;
-          prevAcc += PHASE_TOTAL[prevPhaseIndex];
-        }
-        if (
-          phaseIndex !== prevPhaseIndex &&
-          getCountVolume() > 0 &&
-          isAudioInitializedRef.current &&
-          (currentPhase === 'inhale' || currentPhase === 'hold' || currentPhase === 'exhale')
-        ) {
-          playSoundSafely('beep');
-        }
-      }
-      if (currentPhase === 'inhale' && prevPhaseIndex === phaseCount - 1) {
-        setCycle(c => c + 1);
-      }
-      setBreathingPhase(currentPhase);
+  const stopBreathingSession = useCallback(() => {
+    setIsActive(false)
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current)
+      intervalRef.current = null
     }
-    prevElapsedSeconds.current = elapsed;
-    animationFrameRef.current = requestAnimationFrame(runAccurateAnimation);
-  };
+  }, [])
+
+  // カウント音レベルが変更された時の処理
+  useEffect(() => {
+    const newVolume = countSoundLevel === 0 ? 0 : 0.8;
+    if (beepGain) {
+      beepGain.gain.value = newVolume;
+    }
+    
+    // ミュート時に全てのbeep音をstop
+    if (newVolume === 0) {
+      activeBeepSources.current.forEach(src => {
+        try {
+          src.stop();
+          src.disconnect();
+        } catch { }
+      });
+      activeBeepSources.current = [];
+    }
+  }, [countSoundLevel]);
 
   useEffect(() => {
     if (isActive) {
-      animationStartTime.current = Date.now() - totalTime * 1000;
-      prevElapsedSeconds.current = -1;
-      animationFrameRef.current = requestAnimationFrame(runAccurateAnimation);
-    } else {
-      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-      animationStartTime.current = null;
-    }
-    return () => {
-      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isActive]);
+      intervalRef.current = setInterval(() => {
+        setTotalTime(prev => prev + 1)
+        phaseTimeRef.current += 1
 
-  // 呼吸セッションの停止
-  const stopBreathingSession = useCallback(() => {
-    setIsActive(false);
-    setBreathingPhase('initial');
-    setCycle(0);
-    // サウンド停止
-    activeBeepSources.current.forEach(src => src.stop());
-    activeBeepSources.current = [];
+        const currentPhaseDuration = 
+          breathingPhase === 'inhale' ? config.inhale :
+          breathingPhase === 'hold' ? config.hold :
+          breathingPhase === 'exhale' ? config.exhale :
+          config.pause
+
+        if (phaseTimeRef.current >= currentPhaseDuration) {
+          phaseTimeRef.current = 0
+          
+          setBreathingPhase(prev => {
+            const nextPhase = 
+              prev === 'inhale' ? 'hold' :
+              prev === 'hold' ? 'exhale' :
+              prev === 'exhale' ? 'pause' : 'inhale';
+            
+            // フェーズ切り替え時にカウント音を再生（pause以外）
+            if (nextPhase !== 'pause' && countSoundLevel === 1) {
+              playSoundSafely();
+            }
+            
+            // pause -> inhale で1サイクル完了
+            if (prev === 'pause') {
+              setCycle(c => c + 1)
+            }
+            
+            return nextPhase;
+          })
+        }
+      }, 1000)
+    } else {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+        intervalRef.current = null
+      }
+    }
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+      }
+    }
+  }, [isActive, breathingPhase, config, countSoundLevel])
+
+  // コンポーネントアンマウント時のクリーンアップ
+  useEffect(() => {
+    return () => {
+      if (audioCtx && audioCtx.state !== 'closed') {
+        try {
+          audioCtx.close();
+        } catch {
+          console.log('AudioContext already closed or closing');
+        }
+      }
+    };
   }, []);
 
-  // 音量切り替え
-  const toggleCountSoundLevel = () => setCountSoundLevel(prev => (prev === 0 ? 1 : 0));
-
   return {
-    isActive,
-    cycle,
-    totalTime,
     breathingPhase,
-    countSoundLevel,
-    isAudioInitialized,
-    audioError,
+    isActive,
     startBreathingSession,
     stopBreathingSession,
-    toggleCountSoundLevel,
-    setCountSoundLevel,
-    setBreathingPhase,
+    cycle,
+    totalTime,
     setCycle,
     setTotalTime,
-  };
+    setBreathingPhase,
+    countSoundLevel,
+    setCountSoundLevel,
+  }
 } 

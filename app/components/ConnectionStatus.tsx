@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { CheckCircle, XCircle } from 'lucide-react'
+import { CheckCircle, XCircle, Wifi, WifiOff } from 'lucide-react'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { useLanguage } from '../providers/LanguageProvider'
 

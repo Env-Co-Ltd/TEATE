@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Calendar, TrendingUp, Heart, Brain, MessageCircle, AlertTriangle, X, User } from 'lucide-react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceDot } from 'recharts'
+import { Calendar, TrendingUp, Brain, MessageCircle, AlertTriangle, X } from 'lucide-react'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { Header } from '../components/Header'
 import { useLanguage } from '../providers/LanguageProvider'
@@ -37,13 +37,34 @@ interface PanicLog {
   recovery_time: number | null
 }
 
+interface MoodLog {
+  id?: string
+  mood: number
+  created_at: string
+  source?: 'home' | 'training'
+  moodText?: string
+}
+
+interface GratitudeLog {
+  id?: string
+  created_at: string
+}
+
+interface BreathingSession {
+  id?: string
+  duration: number
+  date?: string
+  created_at: string
+  activityType?: string
+}
+
 export default function LogPage() {
   const { supabase, user } = useSupabase()
   const { t, language } = useLanguage()
   const [activeTab, setActiveTab] = useState<'chart' | 'list'>('chart')
   const [logData, setLogData] = useState<LogData[]>([])
   const [panicLogs, setPanicLogs] = useState<PanicLog[]>([])
-  const [loading, setLoading] = useState(true)
+  const [, setLoading] = useState(true)
   const [timeRange, setTimeRange] = useState<'30d' | '90d' | 'all'>('all')
   const [selectedDiary, setSelectedDiary] = useState<{ date: string; text: string } | null>(null)
   const [stats, setStats] = useState({
@@ -88,64 +109,6 @@ export default function LogPage() {
     return () => window.removeEventListener('refreshLogData', handler);
   }, []);
 
-  // localStorageからデータを取得するヘルパー関数
-  const getLocalStorageData = () => {
-    const days = timeRange === '30d' ? 30 : (timeRange === '90d' ? 90 : 365)
-    const today = new Date()
-    const localMoodLogs: any[] = []
-    const localGratitudeLogs: any[] = []
-    
-    for (let i = 0; i < days; i++) {
-      const date = new Date(today)
-      date.setDate(today.getDate() - i)
-      const dateStr = getLocalDateString(date);
-      
-      // ホーム画面の気分データを取得
-      const homeMoodValue = localStorage.getItem(`mood_${dateStr}`)
-      const homeMoodTime = localStorage.getItem(`mood_time_${dateStr}`)
-      if (homeMoodValue && homeMoodTime) {
-        localMoodLogs.push({
-          date: dateStr,
-          score: parseInt(homeMoodValue, 10),
-          user_id: localStorage.getItem('userId') || 'local',
-          created_at: homeMoodTime,
-          source: 'home'
-        })
-      }
-      
-      // トレーニング画面の気分データを取得（配列として保存されている）
-      const trainingMoodsRaw = localStorage.getItem(`training_mood_${dateStr}`)
-      if (trainingMoodsRaw) {
-        try {
-          const trainingMoods = JSON.parse(trainingMoodsRaw)
-          if (Array.isArray(trainingMoods)) {
-            trainingMoods.forEach(log => {
-              if (!log.date) {
-                log.date = dateStr;
-              }
-              localMoodLogs.push(log)
-            })
-          }
-        } catch (e) {
-          console.error('Failed to parse training moods for', dateStr, e)
-        }
-      }
-      
-      // 感謝データを取得
-      const gratitudeKey = `gratitude_${dateStr}`
-      const gratitudeValue = localStorage.getItem(gratitudeKey)
-      if (gratitudeValue) {
-        localGratitudeLogs.push({
-          date: dateStr,
-          text: gratitudeValue,
-          user_id: 'local'
-        })
-      }
-    }
-    
-    return { moodLogs: localMoodLogs, gratitudeLogs: localGratitudeLogs }
-  }
-
   const fetchLogData = async () => {
     setLoading(true)
     
@@ -177,22 +140,21 @@ export default function LogPage() {
       }
       
       let supabasePanicLogs: PanicLog[] = []
-      let moodLogs: any[] = []
-      let gratitudeLogs: any[] = []
-      let supabaseBreathingSessions: any[] = []
+      let moodLogs: MoodLog[] = []
+      let gratitudeLogs: GratitudeLog[] = []
+      let supabaseBreathingSessions: BreathingSession[] = []
       const trainingCounts: {[date: string]: number} = {}
 
       const userId = user ? user.id : localStorage.getItem('userId') || 'anonymous'
 
       if (userId && userId !== 'anonymous') {
         const createQuery = (table: string) => {
-          let query = supabase.from(table).select('*').eq('user_id', userId)
-          const dateColumn = table === 'panic_attack_logs' ? 'created_at' : 'date';
+          let query = supabase.from(table).select('*').eq('user_id', userId);
           if (fromDate) {
-            query = query.gte(dateColumn, fromDate)
+            query = query.gte('created_at', fromDate);
           }
-          return query.order(dateColumn, { ascending: true })
-        }
+          return query;
+        };
 
         const { data: moodData } = await createQuery('mood_logs')
         const { data: gratitudeData } = await createQuery('gratitude_logs')
@@ -205,21 +167,18 @@ export default function LogPage() {
         supabaseBreathingSessions = breathingData || []
       }
 
-      // ローカルストレージからデータを取得
-      const { moodLogs: localMoodLogs, gratitudeLogs: localGratitudeLogs } = getLocalStorageData()
-      
-      // データを統合
-      const allMoodLogs = [...moodLogs, ...localMoodLogs]
-      const allGratitudeLogs = [...gratitudeLogs, ...localGratitudeLogs]
-      const allPanicLogs = [...supabasePanicLogs, ...localPanicLogs]
+      // 全データを統合
+      const allMoodLogs = [...moodLogs]
+      const allGratitudeLogs = [...gratitudeLogs]
       const allBreathingSessions = [...supabaseBreathingSessions]
+      const allPanicLogs = [...localPanicLogs, ...supabasePanicLogs]
 
-      // 日付ごとにデータを整理
+      // データマップを作成
       const dataMap = new Map<string, LogData>()
-      
+
       // 気分データを処理
-      allMoodLogs.forEach(log => {
-        const date = log.date ? getLocalDateString(log.date) : getLocalDateString(log.created_at);
+      allMoodLogs.forEach((log: MoodLog) => {
+        const date = getLocalDateString(log.created_at);
         if (!dataMap.has(date)) {
           dataMap.set(date, {
             date,
@@ -234,15 +193,15 @@ export default function LogPage() {
         }
         const dayData = dataMap.get(date)!
         dayData.moods.push({
-          score: log.score,
-          time: log.created_at ? new Date(log.created_at).toLocaleTimeString(getLocaleString(language), { hour: 'numeric', minute: '2-digit', hour12: true }) : '',
+          score: log.mood,
+          time: new Date(log.created_at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
           source: log.source || 'home'
         })
       })
 
       // 感謝データを処理
-      allGratitudeLogs.forEach(log => {
-        const date = log.date ? getLocalDateString(log.date) : getLocalDateString(log.created_at);
+      allGratitudeLogs.forEach((log: GratitudeLog) => {
+        const date = getLocalDateString(log.created_at);
         if (!dataMap.has(date)) {
           dataMap.set(date, {
             date,
@@ -257,7 +216,6 @@ export default function LogPage() {
         }
         const dayData = dataMap.get(date)!
         dayData.gratitude = true
-        dayData.diaryText = log.text
       })
 
       // パニック発作データを処理
@@ -266,7 +224,7 @@ export default function LogPage() {
           const date = getLocalDateString(log.created_at);
           if (!dataMap.has(date)) {
             dataMap.set(date, {
-          date,
+              date,
               moods: [],
               latestMood: null,
               averageMood: null,
@@ -282,7 +240,7 @@ export default function LogPage() {
       })
 
       // 呼吸トレーニングデータを処理（Supabase）
-      allBreathingSessions.forEach(session => {
+      allBreathingSessions.forEach((session: BreathingSession) => {
         // meditationは気分集計から除外
         if (session.activityType === 'meditation') return;
         const date = session.date ? getLocalDateString(session.date) : getLocalDateString(session.created_at);
@@ -456,25 +414,16 @@ export default function LogPage() {
     return weatherTypes[index]
   }
 
-  const CustomDot = (props: any) => {
-    const { cx, cy, payload, index } = props;
-    const logData = props.data || [];
+  const CustomDot = (props: { cx?: number; cy?: number; payload?: LogData; index?: number; data?: LogData[] }) => {
+    const { cx, cy, payload } = props;
+    if (!cx || !cy || !payload || payload.averageMood === null) return null;
     
-    // 5日ごとにドットを表示（最初と最後は必ず表示）
-    if (index % 5 !== 0 && index !== 0 && index !== logData.length - 1) {
-      return null
-    }
-
     const mood = payload.averageMood
-    if (mood === null) {
-      return null
-    }
-    
     const color = getMoodColor(mood)
 
     return (
       <circle
-        key={`dot-${index}`}
+        key={`dot-${props.index}`}
         cx={cx}
         cy={cy}
         r={5}
@@ -488,21 +437,21 @@ export default function LogPage() {
   const renderChart = () => (
     <div className="space-y-6">
       {/* Stats Cards */}
-      <div className="grid grid-cols-3 gap-4">
-        <div className="glass-effect rounded-2xl p-4 text-center">
-          <div className="text-blue-500 mx-auto mb-2 flex justify-center"><TrendingUp size={24} /></div>
-          <p className="text-2xl font-bold text-text">{stats.averageMood}</p>
-          <p className="text-sm text-text/70">{t('log.average_mood')}</p>
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <div className="glass-effect rounded-2xl p-2 sm:p-4 text-center">
+          <div className="text-blue-500 mx-auto mb-1 sm:mb-2 flex justify-center"><TrendingUp size={16} className="sm:w-6 sm:h-6" /></div>
+          <p className="text-lg sm:text-2xl font-bold text-text">{stats.averageMood}</p>
+          <p className="text-[10px] sm:text-sm text-text/70">{t('log.average_mood')}</p>
         </div>
-        <div className="glass-effect rounded-2xl p-4 text-center">
-          <div className="text-green-500 mx-auto mb-2 flex justify-center"><Calendar size={24} /></div>
-          <p className="text-2xl font-bold text-text">{stats.streakDays}</p>
-          <p className="text-sm text-text/70">{t('log.streak_days')}</p>
+        <div className="glass-effect rounded-2xl p-2 sm:p-4 text-center">
+          <div className="text-green-500 mx-auto mb-1 sm:mb-2 flex justify-center"><Calendar size={16} className="sm:w-6 sm:h-6" /></div>
+          <p className="text-lg sm:text-2xl font-bold text-text">{stats.streakDays}</p>
+          <p className="text-[10px] sm:text-sm text-text/70">{t('log.streak_days')}</p>
         </div>
-        <div className="glass-effect rounded-2xl p-4 text-center">
-          <div className="text-purple-500 mx-auto mb-2 flex justify-center"><Brain size={24} /></div>
-          <p className="text-2xl font-bold text-text">{stats.totalGratitude}</p>
-          <p className="text-sm text-text/70">{t('log.training')}</p>
+        <div className="glass-effect rounded-2xl p-2 sm:p-4 text-center">
+          <div className="text-purple-500 mx-auto mb-1 sm:mb-2 flex justify-center"><Brain size={16} className="sm:w-6 sm:h-6" /></div>
+          <p className="text-lg sm:text-2xl font-bold text-text">{stats.totalGratitude}</p>
+          <p className="text-[10px] sm:text-sm text-text/70">{t('log.training')}</p>
         </div>
       </div>
 
@@ -587,7 +536,7 @@ export default function LogPage() {
             />
             <Tooltip 
               labelFormatter={(value) => `日付: ${formatDate(value as string)}`}
-              formatter={(value, name, props: any) => {
+              formatter={(value, name, props: { payload: LogData }) => {
                 const entry = logData.find(d => d.date === props.payload.date);
                 const avgMood = entry?.averageMood;
                 return avgMood === null ? ['記録なし', '気分'] : [`平均: ${avgMood}`, '気分'];
@@ -642,58 +591,59 @@ export default function LogPage() {
         return (
               <div key={index} className="p-2 sm:p-4 rounded-lg bg-background-light border border-border-color">
                 <h4 className="font-semibold mb-1 sm:mb-2 flex justify-between items-center">
-                  <span className="text-xs sm:text-sm text-gray-700">{formatDate(log.date)}</span>
-                  <div className="flex items-center space-x-2 sm:space-x-3">
+                  <span className="text-[10px] sm:text-sm text-gray-700">{formatDate(log.date)}</span>
+                  <div className="flex items-center space-x-1 sm:space-x-3">
                     {/* 呼吸トレーニング合計時間表示 ＃TODO: 後で戻す*/}
-                    <span className="flex items-center gap-1 text-blue-500 text-xs font-semibold">
+                    <span className="flex items-center gap-1 text-blue-500 text-[10px] sm:text-xs font-semibold">
                       🧘‍♀️ {String(Math.floor(breathingTotalSec / 60)).padStart(2, '0')}:{String(breathingTotalSec % 60).padStart(2, '0')}
                     </span>
                     {log.averageMood !== null && (
                   <div className="flex items-center space-x-1">
                     <div 
-                      className="w-3 h-3 rounded-full"
+                      className="w-2 h-2 sm:w-3 sm:h-3 rounded-full"
                           style={{ 
                             backgroundColor: getMoodColor(log.averageMood) 
                           }}
                     />
-                        <span className="text-xs sm:text-sm text-text/70">
+                        <span className="text-[10px] sm:text-sm text-text/70">
                           {log.averageMood}
                         </span>
                     </div>
                     )}
-                    {log.gratitude && <span className="text-xs">📝</span>}
-                    {log.hasPanicAttack && <span className="text-xs">⚡️</span>}
+                    {log.gratitude && <span className="text-[10px] sm:text-xs">📝</span>}
+                    {log.hasPanicAttack && <span className="text-[10px] sm:text-xs">⚡️</span>}
                   </div>
                 </h4>
                 
-                <div className="space-y-1 sm:space-y-3 text-xs sm:text-sm text-text/80">
+                <div className="space-y-1 sm:space-y-3 text-[10px] sm:text-sm text-text/80">
                   {shouldShowMood && log.moods.map((moodEntry, moodIndex) => (
                     <div key={moodIndex} className="flex items-center gap-1 sm:gap-3">
                       <div 
-                        className="w-4 h-4 rounded-full flex-shrink-0"
+                        className="w-3 h-3 sm:w-4 sm:h-4 rounded-full flex-shrink-0"
                         style={{ backgroundColor: getMoodColor(moodEntry.score) }}
                       />
                       <span
+                        className="text-[10px] sm:text-sm"
                         dangerouslySetInnerHTML={{
                           __html: t('log.list.mood_at', { time: moodEntry.time }).replace(moodEntry.time, `<span class=\"text-blue-500 font-medium\">${moodEntry.time}</span>`)
                         }}
                       />
-                      <span className="ml-1 text-[10px] sm:text-xs text-gray-500">({t(moodEntry.source === 'training' ? 'log.list.source_training' : 'log.list.source_home')})</span>
+                      <span className="ml-1 text-[8px] sm:text-xs text-gray-500">({t(moodEntry.source === 'training' ? 'log.list.source_training' : 'log.list.source_home')})</span>
                     </div>
                   ))}
                   {log.diaryText && (
                     <div 
                       onClick={() => setSelectedDiary({ date: formatDate(log.date), text: log.diaryText! })}
-                      className="cursor-pointer flex items-center gap-1 sm:gap-2 pt-1 sm:pt-2"
+                      className="cursor-pointer flex items-center gap-1 sm:gap-2 pt-1 sm:pt-2 text-[10px] sm:text-sm"
                     >
                       <span>{t('log.list.diary_entry')}</span>
-                      <div className="w-4 h-4 text-green-500"><MessageCircle /></div>
+                      <MessageCircle size={10} className="text-green-500 sm:w-4 sm:h-4" />
                     </div>
                   )}
                   {log.hasPanicAttack && (
-                    <div className="flex items-center gap-1 sm:gap-2 text-red-500 pt-1 sm:pt-2">
+                    <div className="flex items-center gap-1 sm:gap-2 text-red-500 pt-1 sm:pt-2 text-[10px] sm:text-sm">
                       <span>{t('log.list.panic_attack_logged')}</span>
-                      <div className="w-4 h-4"><AlertTriangle /></div>
+                      <AlertTriangle size={10} className="sm:w-4 sm:h-4" />
                     </div>
                   )}
                 </div>

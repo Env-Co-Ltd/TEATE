@@ -12,7 +12,6 @@ import { useBreathingSession } from '../components/useBreathingSession'
 import SoundSettingsPanel from '../components/SoundSettingsPanel'
 import { useBgmPlayer } from '../components/useBgmPlayer'
 import { useRouter } from 'next/navigation'
-import { moodMessages } from '../providers/MessageLanguageProvider'
 
 type TrainingStep = 'breathing' | 'reflection' | 'mood' | 'complete'
 
@@ -23,11 +22,10 @@ export default function TrainingPage() {
   const [reflectionAnswers, setReflectionAnswers] = useState<Record<string, boolean>>({})
   const [finalMood, setFinalMood] = useState<number | null>(null)
   const [gratitudeText, setGratitudeText] = useState('')
-  const [countSoundLevel, setCountSoundLevel] = useState(1)
   const router = useRouter()
   const [isListening, setIsListening] = useState(false)
   const [isSpeechSupported, setIsSpeechSupported] = useState(false)
-  const recognitionRef = useRef<any>(null)
+  const recognitionRef = useRef<unknown>(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [currentPlayingQuestion, setCurrentPlayingQuestion] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -40,10 +38,22 @@ export default function TrainingPage() {
     setSelectedBgm,
     bgmVolume,
     setBgmVolume,
-    isAudioInitialized,
-    audioError,
     initializeAudio,
   } = useBgmPlayer();
+
+  const {
+    breathingPhase,
+    isActive,
+    startBreathingSession,
+    stopBreathingSession,
+    cycle: sessionCycle,
+    totalTime,
+    setCycle: setSessionCycle,
+    setTotalTime,
+    setBreathingPhase,
+    countSoundLevel,
+    setCountSoundLevel,
+  } = useBreathingSession({ inhale: 5, hold: 5, exhale: 6, pause: 1 });
 
   const reflectionQuestions = [
     { id: 'enjoyed', text: t('training.question_enjoyed') },
@@ -201,23 +211,11 @@ export default function TrainingPage() {
     return '#e74c3c'  // red
   }
 
-  const {
-    breathingPhase,
-    isActive,
-    startBreathingSession,
-    stopBreathingSession,
-    cycle: sessionCycle,
-    totalTime,
-    setCycle: setSessionCycle,
-    setTotalTime,
-    setBreathingPhase,
-  } = useBreathingSession({ inhale: 5, hold: 5, exhale: 6, pause: 1 });
-
   const handleReset = () => {
     stopBreathingSession();
     setSessionCycle(0);
     setTotalTime(0);
-    setBreathingPhase('initial');
+    setBreathingPhase('inhale');
   };
 
   const renderBreathingStep = () => {
@@ -529,40 +527,32 @@ export default function TrainingPage() {
     </motion.div>
   )
 
-  // 気分メッセージ候補
-  // ランダムで1つ選ぶ
-  const getRandomMoodMessage = (mood: number | null) => {
-    if (!mood) return '';
-    
-    const msgs = moodMessages[language]?.[mood] || moodMessages['ja'][mood];
-    if (!msgs) return '';
-    
-    // 日付に基づいてランダムなメッセージを選択（同じ日は同じメッセージ）
-    const today = new Date().toDateString();
-    const seed = today.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) + mood;
-    const randomIndex = seed % msgs.length;
-    return msgs[randomIndex];
-  };
-
   // 音声認識の初期化
   useEffect(() => {
     if (typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
-      recognitionRef.current.continuous = false;
-      recognitionRef.current.interimResults = false;
-      recognitionRef.current.lang = language === 'ja' ? 'ja-JP' : 'en-US';
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (recognitionRef.current as any).continuous = false;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (recognitionRef.current as any).interimResults = false;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (recognitionRef.current as any).lang = language === 'ja' ? 'ja-JP' : 'en-US';
       setIsSpeechSupported(true);
 
-      recognitionRef.current.onresult = (event: any) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (recognitionRef.current as any).onresult = (event: any) => {
         const transcript = event.results[0][0].transcript;
         setGratitudeText(transcript);
         setIsListening(false);
       };
-      recognitionRef.current.onerror = () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (recognitionRef.current as any).onerror = () => {
         setIsListening(false);
       };
-      recognitionRef.current.onend = () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (recognitionRef.current as any).onend = () => {
         setIsListening(false);
       };
     }
@@ -574,10 +564,12 @@ export default function TrainingPage() {
       return;
     }
     if (isListening) {
-      recognitionRef.current?.stop();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (recognitionRef.current as any)?.stop();
       setIsListening(false);
     } else {
-      recognitionRef.current?.start();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (recognitionRef.current as any)?.start();
       setIsListening(true);
     }
   };
