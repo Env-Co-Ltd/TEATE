@@ -38,15 +38,15 @@ const profileTranslations: any = {
     ar: 'جلسات التنفس'
   },
   gratitude_logs: {
-    ja: '感謝記録',
-    en: 'Gratitude Logs',
-    zh: '感恩记录',
-    ko: '감사 기록',
-    es: 'Registros de gratitud',
-    fr: 'Journaux de gratitude',
-    de: 'Dankbarkeitsprotokolle',
-    hi: 'आभार लॉग्स',
-    ar: 'سجلات الامتنان'
+    ja: '記録',
+    en: 'Records',
+    zh: '记录',
+    ko: '기록',
+    es: 'Registros',
+    fr: 'Enregistrements',
+    de: 'Aufzeichnungen',
+    hi: 'रिकॉर्ड',
+    ar: 'السجلات'
   },
   streak_days: {
     ja: '連続記録日数',

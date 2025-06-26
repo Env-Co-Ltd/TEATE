@@ -35,14 +35,6 @@ function ProfileContent() {
     }
   }, [user])
 
-  useEffect(() => {
-    console.log('ProfileContent - Main language:', mainLanguage);
-    console.log('ProfileContent - Profile language:', language);
-    console.log('ProfileContent - tProfile function:', typeof tProfile);
-    console.log('ProfileContent - Test translation stats_title:', tProfile('stats_title'));
-    console.log('ProfileContent - Test translation privacy_security:', tProfile('privacy_security'));
-  }, [mainLanguage, language, tProfile]);
-
   const fetchUserStats = async () => {
     if (!user) return
 
@@ -270,13 +262,7 @@ function ProfileContent() {
             <div className="bg-white rounded-2xl shadow-lg p-6">
               <h3 className="text-lg font-bold text-text mb-6">{tProfile('stats_title')}</h3>
               
-              {/* Debug info */}
-              <div className="mb-4 p-2 bg-red-100 text-red-800 text-xs">
-                <p>Debug: Main Language = {mainLanguage}</p>
-                <p>Debug: Profile Language = {language}</p>
-                <p>Debug: stats_title = {tProfile('stats_title')}</p>
-                <p>Debug: tProfile type = {typeof tProfile}</p>
-              </div>
+
               
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="text-center p-4 bg-blue-50 rounded-xl">
