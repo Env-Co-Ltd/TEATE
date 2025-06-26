@@ -331,46 +331,45 @@ export default function HomePage() {
           />
         </motion.div>
 
-        {/* メインメッセージ */}
-        <motion.div
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.4 }}
-          className="glass-effect rounded-2xl p-6 shadow-xl border border-white/50 bg-white/20 backdrop-blur-md"
-        >
-          <div className="space-y-4">
-            <div className="text-6xl">📊</div>
-            <h2 className="text-xl font-bold text-text">
-              データがありません
-            </h2>
-            <p className="text-text/80 text-sm leading-relaxed">
-              初めて利用いただくようですね！<br />
-              まずは設定から始めましょう。
-            </p>
-          </div>
-        </motion.div>
+                 {/* メインメッセージ */}
+         <motion.div
+           initial={{ y: 20, opacity: 0 }}
+           animate={{ y: 0, opacity: 1 }}
+           transition={{ delay: 0.4 }}
+           className="glass-effect rounded-2xl p-6 shadow-xl border border-white/50 bg-white/20 backdrop-blur-md"
+         >
+           <div className="space-y-4">
+             <div className="text-6xl">📊</div>
+             <h2 className="text-xl font-bold text-text">
+               {t('first_time.no_data')}
+             </h2>
+             <p className="text-text/80 text-sm leading-relaxed whitespace-pre-line">
+               {t('first_time.welcome_message')}
+             </p>
+           </div>
+         </motion.div>
 
-        {/* アクションボタン */}
-        <motion.div
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.6 }}
-          className="space-y-3"
-        >
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => router.push('/onboarding')}
-            className="w-full bg-gradient-to-r from-primary to-secondary text-white py-3 px-6 rounded-xl font-semibold shadow-lg flex items-center justify-center gap-2"
-          >
-            <span>🐰</span>
-            <span>はじめてください</span>
-          </motion.button>
-          
-          <p className="text-xs text-text/60">
-            名前設定とアプリの使い方をご案内します
-          </p>
-        </motion.div>
+         {/* アクションボタン */}
+         <motion.div
+           initial={{ y: 20, opacity: 0 }}
+           animate={{ y: 0, opacity: 1 }}
+           transition={{ delay: 0.6 }}
+           className="space-y-3"
+         >
+           <motion.button
+             whileHover={{ scale: 1.05 }}
+             whileTap={{ scale: 0.95 }}
+             onClick={() => router.push('/onboarding')}
+             className="w-full bg-gradient-to-r from-primary to-secondary text-white py-3 px-6 rounded-xl font-semibold shadow-lg flex items-center justify-center gap-2"
+           >
+             <span>🐰</span>
+             <span>{t('first_time.start_button')}</span>
+           </motion.button>
+           
+           <p className="text-xs text-text/60">
+             {t('first_time.start_description')}
+           </p>
+         </motion.div>
 
         {/* 装飾的な要素 */}
         <motion.div

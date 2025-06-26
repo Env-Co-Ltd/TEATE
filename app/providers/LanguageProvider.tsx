@@ -183,6 +183,51 @@ export const translations: { [key: string]: { [key in Language]: string } } = {
     hi: 'स्वचालित रूप से उत्पन्न उपशीर्षक',
     ar: 'ترجمة تلقائية'
   },
+  // 初回セットアップ画面用の翻訳
+  'first_time.no_data': {
+    ja: 'データがありません',
+    en: 'No data available',
+    zh: '没有数据',
+    ko: '데이터가 없습니다',
+    es: 'No hay datos disponibles',
+    fr: 'Aucune donnée disponible',
+    de: 'Keine Daten verfügbar',
+    hi: 'कोई डेटा उपलब्ध नहीं',
+    ar: 'لا توجد بيانات متاحة'
+  },
+  'first_time.welcome_message': {
+    ja: '初めて利用いただくようですね！\nまずは設定から始めましょう。',
+    en: 'It seems like this is your first time!\nLet\'s start with the setup.',
+    zh: '看起来这是您第一次使用！\n让我们从设置开始。',
+    ko: '처음 이용하시는 것 같네요!\n설정부터 시작해봅시다.',
+    es: '¡Parece que es tu primera vez!\nComencemos con la configuración.',
+    fr: 'Il semble que ce soit votre première fois !\nCommençons par la configuration.',
+    de: 'Es scheint, als wäre dies dein erstes Mal!\nLass uns mit der Einrichtung beginnen.',
+    hi: 'लगता है यह आपकी पहली बार है!\nआइए सेटअप से शुरू करते हैं।',
+    ar: 'يبدو أن هذه هي المرة الأولى لك!\nلنبدأ بالإعداد.'
+  },
+  'first_time.start_button': {
+    ja: 'はじめてください',
+    en: 'Get Started',
+    zh: '开始使用',
+    ko: '시작하기',
+    es: 'Comenzar',
+    fr: 'Commencer',
+    de: 'Loslegen',
+    hi: 'शुरू करें',
+    ar: 'ابدأ'
+  },
+  'first_time.start_description': {
+    ja: '名前設定とアプリの使い方をご案内します',
+    en: 'We\'ll guide you through name setup and app usage',
+    zh: '我们将指导您进行姓名设置和应用程序使用',
+    ko: '이름 설정과 앱 사용법을 안내해드립니다',
+    es: 'Te guiaremos a través de la configuración del nombre y el uso de la aplicación',
+    fr: 'Nous vous guiderons dans la configuration du nom et l\'utilisation de l\'application',
+    de: 'Wir führen Sie durch die Namenseinrichtung und App-Nutzung',
+    hi: 'हम आपको नाम सेटअप और ऐप उपयोग के माध्यम से मार्गदर्शन करेंगे',
+    ar: 'سنوجهك عبر إعداد الاسم واستخدام التطبيق'
+  },
   'onboarding.rabbit_name_title': {
     ja: 'あなたのうさぎに名前をつけよう',
     en: 'Name your rabbit',
