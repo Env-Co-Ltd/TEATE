@@ -22,7 +22,7 @@ export function MoodSlider({
   onLogStatusChange?: (hasLogged: boolean) => void;
 }) {
   const { t, language } = useLanguage()
-  const { supabase } = useSupabase()
+  const { supabase, user } = useSupabase()
   const pathname = usePathname()
   const [mood, setMood] = useState(3)
   const [hasLoggedToday, setHasLoggedToday] = useState(false)
@@ -49,6 +49,19 @@ export function MoodSlider({
 
     return () => clearInterval(intervalId);
   }, [pathname])
+
+  // ユーザー認証状態が変更された時に気分ログを再確認
+  useEffect(() => {
+    if (user) {
+      console.log('User authenticated, reloading mood logs for user:', user.id)
+      // 少し遅延を入れてSupabaseの準備を待つ
+      setTimeout(() => {
+        checkSupabaseConnection()
+        checkTodaysMoodLog()
+        calculateWeeklyStats()
+      }, 500)
+    }
+  }, [user])
 
   // 気分が変更された時に親コンポーネントに通知
   useEffect(() => {
@@ -86,7 +99,8 @@ export function MoodSlider({
 
   const checkTodaysMoodLog = async () => {
     const today = getLocalDateString(new Date());
-    const userId = localStorage.getItem('userId') || 'anonymous'
+    // Supabaseユーザーがログインしている場合は実際のユーザーIDを使用
+    const userId = user?.id || localStorage.getItem('userId') || 'anonymous'
 
     let logged = false
     let logTime: string | null = null
@@ -135,7 +149,7 @@ export function MoodSlider({
   }
 
   const calculateWeeklyStats = async () => {
-    const userId = localStorage.getItem('userId') || 'anonymous'
+    const userId = user?.id || localStorage.getItem('userId') || 'anonymous'
     const today = new Date()
     const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000)
 
@@ -179,7 +193,7 @@ export function MoodSlider({
     setIsLoading(true)
     const today = getLocalDateString(new Date());
     const now = new Date().toISOString()
-    const userId = localStorage.getItem('userId') || 'anonymous'
+    const userId = user?.id || localStorage.getItem('userId') || 'anonymous'
 
     // 最初にSupabaseに重複がないかチェック
     if (isConnected) {
@@ -234,7 +248,7 @@ export function MoodSlider({
   const handleResetMood = async () => {
     if (!window.confirm(t('mood.reset_confirm') || '本日の記録をリセットしますか？')) return;
     const today = getLocalDateString(new Date());
-    const userId = localStorage.getItem('userId') || 'anonymous';
+    const userId = user?.id || localStorage.getItem('userId') || 'anonymous';
     // ローカルストレージから削除
     localStorage.removeItem(`mood_${today}`);
     localStorage.removeItem(`mood_time_${today}`);

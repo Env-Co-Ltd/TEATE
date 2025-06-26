@@ -146,7 +146,7 @@ export default function LogPage() {
       let supabaseBreathingSessions: BreathingSession[] = []
       const trainingCounts: {[date: string]: number} = {}
 
-      const userId = user ? user.id : localStorage.getItem('userId') || 'anonymous'
+      const userId = user?.id || localStorage.getItem('userId') || 'anonymous'
 
       if (userId && userId !== 'anonymous') {
         const createQuery = (table: string) => {
