@@ -329,6 +329,40 @@ export const translations: { [key: string]: { [key in Language]: string } } = {
     hi: '❌ खाता हटाते समय एक त्रुटि हुई।',
     ar: '❌ حدث خطأ أثناء حذف الحساب.'
   },
+  // 設定ページのUI関連翻訳
+  'settings.account_management': {
+    ja: 'アカウント管理',
+    en: 'Account Management',
+    zh: '账户管理',
+    ko: '계정 관리',
+    es: 'Gestión de Cuenta',
+    fr: 'Gestion du Compte',
+    de: 'Kontoverwaltung',
+    hi: 'खाता प्रबंधन',
+    ar: 'إدارة الحساب'
+  },
+  'settings.delete_account_button': {
+    ja: '⚠️ アカウント削除',
+    en: '⚠️ Delete Account',
+    zh: '⚠️ 删除账户',
+    ko: '⚠️ 계정 삭제',
+    es: '⚠️ Eliminar Cuenta',
+    fr: '⚠️ Supprimer le Compte',
+    de: '⚠️ Konto Löschen',
+    hi: '⚠️ खाता हटाएं',
+    ar: '⚠️ حذف الحساب'
+  },
+  'settings.delete_account_description': {
+    ja: '⚠️ 警告: この操作は取り消せません。すべてのデータが永久に削除されます。',
+    en: '⚠️ Warning: This operation cannot be undone. All data will be permanently deleted.',
+    zh: '⚠️ 警告：此操作无法撤销。所有数据将被永久删除。',
+    ko: '⚠️ 경고: 이 작업은 취소할 수 없습니다. 모든 데이터가 영구적으로 삭제됩니다.',
+    es: '⚠️ Advertencia: Esta operación no se puede deshacer. Todos los datos serán eliminados permanentemente.',
+    fr: '⚠️ Avertissement : Cette opération ne peut pas être annulée. Toutes les données seront supprimées définitivement.',
+    de: '⚠️ Warnung: Diese Operation kann nicht rückgängig gemacht werden. Alle Daten werden dauerhaft gelöscht.',
+    hi: '⚠️ चेतावनी: यह ऑपरेशन पूर्ववत नहीं किया जा सकता। सभी डेटा स्थायी रूप से हटा दिया जाएगा।',
+    ar: '⚠️ تحذير: لا يمكن التراجع عن هذه العملية. سيتم حذف جميع البيانات نهائياً.'
+  },
   'onboarding.rabbit_name_title': {
     ja: 'あなたのうさぎに名前をつけよう',
     en: 'Name your rabbit',

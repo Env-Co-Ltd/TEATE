@@ -642,15 +642,15 @@ export default function SettingsPage() {
     },
     ...(user ? [
       {
-        title: 'アカウント管理',
+        title: t('settings.account_management'),
         icon: Shield,
         items: [
           {
-            label: '⚠️ アカウント削除',
+            label: t('settings.delete_account_button'),
             type: 'button' as const,
             value: '',
             onChange: handleDeleteAccount,
-            description: '⚠️ 警告: この操作は取り消せません。すべてのデータが永久に削除されます。',
+            description: t('settings.delete_account_description'),
             disabled: false
           }
         ]
