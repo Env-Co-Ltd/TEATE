@@ -176,21 +176,43 @@ export default function LogPage() {
           return query;
         };
 
-        const { data: moodData } = await createQuery('mood_logs')
-        const { data: gratitudeData } = await createQuery('gratitude_logs')
-        const { data: panicData } = await createQuery('panic_attack_logs')
-        const { data: breathingData } = await createQuery('breathing_sessions')
+        // パニック発作ログのAPIエラーハンドリングを追加
+        const { data: moodData, error: moodError } = await createQuery('mood_logs')
+        const { data: gratitudeData, error: gratitudeError } = await createQuery('gratitude_logs')
+        const { data: breathingData, error: breathingError } = await createQuery('breathing_sessions')
         
-        console.log('Supabase mood data:', moodData)
-        console.log('Local mood logs count before processing:', localMoodLogs.length)
+        // パニック発作ログは404エラーを考慮して個別処理
+        let panicData = null;
+        try {
+          const { data, error } = await createQuery('panic_attack_logs');
+          if (error && error.code === 'PGRST116') {
+            console.log('panic_attack_logs table not found, using local data only');
+          } else if (error) {
+            console.error('Error fetching panic logs:', error);
+          } else {
+            panicData = data;
+          }
+        } catch (err) {
+          console.error('Failed to fetch panic logs:', err);
+        }
+        
+        console.log('Supabase query results:', {
+          moodData: moodData?.length || 0,
+          moodError,
+          gratitudeData: gratitudeData?.length || 0,
+          panicData: panicData?.length || 0
+        })
         
         // Supabaseの気分データを正しい形式に変換
-        moodLogs = (moodData || []).map(item => ({
-          id: item.id,
-          mood: item.score, // scoreをmoodにマッピング
-          created_at: item.created_at,
-          source: item.source || 'home'
-        }))
+        if (moodData && moodData.length > 0) {
+          moodLogs = moodData.map(item => ({
+            id: item.id,
+            mood: item.score || item.mood, // scoreまたはmoodフィールドを使用
+            created_at: item.created_at,
+            source: item.source || 'home'
+          }))
+          console.log('Converted Supabase mood logs:', moodLogs.length, 'first item:', moodLogs[0])
+        }
         
         gratitudeLogs = gratitudeData || []
         supabasePanicLogs = (panicData as PanicLog[]) || []
@@ -200,6 +222,8 @@ export default function LogPage() {
       try {
         // 日付別のローカルストレージから取得
         console.log('Scanning localStorage for mood data...')
+        let foundMoodCount = 0;
+        
         for (let i = 0; i < 365; i++) {
           const date = new Date();
           date.setDate(date.getDate() - i);
@@ -211,6 +235,7 @@ export default function LogPage() {
           const moodSource = localStorage.getItem(`mood_source_${dateStr}`);
           
           if (moodValue && moodTime) {
+            foundMoodCount++;
             console.log('Found local mood for', dateStr, ':', { moodValue, moodTime, moodSource })
             localMoodLogs.push({
               mood: parseInt(moodValue),
@@ -224,15 +249,19 @@ export default function LogPage() {
           if (trainingMoods) {
             try {
               const trainingMoodArray = JSON.parse(trainingMoods);
-              trainingMoodArray.forEach((moodEntry: any) => {
-                localMoodLogs.push({
-                  mood: moodEntry.mood,
-                  created_at: moodEntry.created_at,
-                  source: 'training'
+              if (Array.isArray(trainingMoodArray)) {
+                trainingMoodArray.forEach((moodEntry: any) => {
+                  foundMoodCount++;
+                  localMoodLogs.push({
+                    mood: moodEntry.mood,
+                    created_at: moodEntry.created_at,
+                    source: 'training'
+                  });
                 });
-              });
+                console.log('Found training moods for', dateStr, ':', trainingMoodArray.length, 'items')
+              }
             } catch (e) {
-              console.error('Error parsing training moods:', e);
+              console.error('Error parsing training moods for', dateStr, ':', e);
             }
           }
           
@@ -245,6 +274,10 @@ export default function LogPage() {
             });
           }
         }
+        
+        console.log('Local storage scan complete. Found', foundMoodCount, 'mood entries')
+        console.log('Local mood logs array length:', localMoodLogs.length)
+        
       } catch (error) {
         console.error("Failed to parse local logs:", error);
       }
@@ -255,16 +288,31 @@ export default function LogPage() {
       const allBreathingSessions = [...supabaseBreathingSessions]
       const allPanicLogs = [...localPanicLogs, ...supabasePanicLogs]
 
-      console.log('All mood logs combined:', allMoodLogs.length)
+      console.log('Data integration summary:', {
+        supabaseMoods: moodLogs.length,
+        localMoods: localMoodLogs.length,
+        totalMoods: allMoodLogs.length,
+        supabaseGratitude: gratitudeLogs.length,
+        localGratitude: localGratitudeLogs.length,
+        totalGratitude: allGratitudeLogs.length
+      })
       console.log('Sample mood log:', allMoodLogs[0])
+      if (allMoodLogs.length > 1) {
+        console.log('Second mood log:', allMoodLogs[1])
+      }
 
       // データマップを作成
       const dataMap = new Map<string, LogData>()
 
       // 気分データを処理
+      let processedMoodCount = 0;
       allMoodLogs.forEach((log: MoodLog) => {
         const date = getLocalDateString(log.created_at);
-        console.log('Processing mood log for date:', date, 'mood:', log.mood)
+        if (processedMoodCount < 5) {  // 最初の5件のみログ出力
+          console.log('Processing mood log for date:', date, 'mood:', log.mood, 'source:', log.source)
+        }
+        processedMoodCount++;
+        
         if (!dataMap.has(date)) {
           dataMap.set(date, {
             date,
@@ -284,6 +332,8 @@ export default function LogPage() {
           source: log.source || 'home'
         })
       })
+      
+      console.log('Processed', processedMoodCount, 'mood logs into', dataMap.size, 'unique dates')
 
       // 感謝データを処理
       allGratitudeLogs.forEach((log: GratitudeLog) => {
@@ -434,8 +484,19 @@ export default function LogPage() {
         });
       }
 
-      console.log('Final sorted data for chart:', sortedData.length)
-      console.log('Sample chart data:', sortedData.slice(0, 3))
+      console.log('Chart data preparation complete:', {
+        totalDays: sortedData.length,
+        daysWithMoods: sortedData.filter(day => day.moods.length > 0).length,
+        daysWithGratitude: sortedData.filter(day => day.gratitude).length,
+        daysWithPanicAttacks: sortedData.filter(day => day.hasPanicAttack).length
+      })
+      console.log('Sample chart data (first 3 days):', sortedData.slice(0, 3).map(day => ({
+        date: day.date,
+        moodCount: day.moods.length,
+        latestMood: day.latestMood,
+        averageMood: day.averageMood,
+        gratitude: day.gratitude
+      })))
       
       setLogData(sortedData)
       setPanicLogs(allPanicLogs)
@@ -527,6 +588,26 @@ export default function LogPage() {
   const renderChart = () => {
     console.log('Chart rendering with data:', logData.length)
     console.log('Data with moods:', logData.filter(d => d.averageMood !== null).length)
+    
+    // 詳細なデータ状態をログ出力
+    if (logData.length > 0) {
+      console.log('Chart data sample (first 3 items):', logData.slice(0, 3).map(item => ({
+        date: item.date,
+        moods: item.moods.length,
+        averageMood: item.averageMood,
+        latestMood: item.latestMood,
+        gratitude: item.gratitude
+      })))
+    } else {
+      console.log('Chart data is empty - checking why...')
+      // データが空の原因を調査
+      console.log('Current user state:', { 
+        hasUser: !!user, 
+        userId: user?.id || localStorage.getItem('userId'),
+        authMethod: localStorage.getItem('auth_method')
+      })
+    }
+    
     return (
     <div className="space-y-6">
       {/* Stats Cards */}
