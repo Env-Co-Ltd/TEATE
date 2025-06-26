@@ -146,6 +146,10 @@ export default function LogPage() {
       let supabaseBreathingSessions: BreathingSession[] = []
       const trainingCounts: {[date: string]: number} = {}
 
+      // ローカルストレージから日付別のデータを取得
+      let localMoodLogs: MoodLog[] = []
+      let localGratitudeLogs: GratitudeLog[] = []
+
       const userId = user?.id || localStorage.getItem('userId') || 'anonymous'
 
       if (userId && userId !== 'anonymous') {
@@ -162,15 +166,21 @@ export default function LogPage() {
         const { data: panicData } = await createQuery('panic_attack_logs')
         const { data: breathingData } = await createQuery('breathing_sessions')
         
-        moodLogs = moodData || []
+        console.log('Supabase mood data:', moodData)
+        console.log('Local mood logs count before processing:', localMoodLogs.length)
+        
+        // Supabaseの気分データを正しい形式に変換
+        moodLogs = (moodData || []).map(item => ({
+          id: item.id,
+          mood: item.score, // scoreをmoodにマッピング
+          created_at: item.created_at,
+          source: item.source || 'home'
+        }))
+        
         gratitudeLogs = gratitudeData || []
         supabasePanicLogs = (panicData as PanicLog[]) || []
         supabaseBreathingSessions = breathingData || []
       }
-
-      // ローカルストレージから日付別のデータを取得
-      let localMoodLogs: MoodLog[] = []
-      let localGratitudeLogs: GratitudeLog[] = []
       
       try {
         // 日付別のローカルストレージから取得
@@ -228,12 +238,16 @@ export default function LogPage() {
       const allBreathingSessions = [...supabaseBreathingSessions]
       const allPanicLogs = [...localPanicLogs, ...supabasePanicLogs]
 
+      console.log('All mood logs combined:', allMoodLogs.length)
+      console.log('Sample mood log:', allMoodLogs[0])
+
       // データマップを作成
       const dataMap = new Map<string, LogData>()
 
       // 気分データを処理
       allMoodLogs.forEach((log: MoodLog) => {
         const date = getLocalDateString(log.created_at);
+        console.log('Processing mood log for date:', date, 'mood:', log.mood)
         if (!dataMap.has(date)) {
           dataMap.set(date, {
             date,
@@ -403,6 +417,9 @@ export default function LogPage() {
         });
       }
 
+      console.log('Final sorted data for chart:', sortedData.length)
+      console.log('Sample chart data:', sortedData.slice(0, 3))
+      
       setLogData(sortedData)
       setPanicLogs(allPanicLogs)
       
@@ -490,7 +507,10 @@ export default function LogPage() {
     )
   }
 
-  const renderChart = () => (
+  const renderChart = () => {
+    console.log('Chart rendering with data:', logData.length)
+    console.log('Data with moods:', logData.filter(d => d.averageMood !== null).length)
+    return (
     <div className="space-y-6">
       {/* Stats Cards */}
       <div className="grid grid-cols-3 gap-2 sm:gap-4">
@@ -607,8 +627,9 @@ export default function LogPage() {
           </LineChart>
         </ResponsiveContainer>
       </div>
-    </div>
-  )
+          </div>
+    )
+  }
 
   const formatRecoveryTime = (time: number | null) => {
     if (time === null) return '-';
