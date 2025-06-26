@@ -225,11 +225,27 @@ export default function ProfilePage() {
                     <div className="flex items-center justify-center space-x-2 text-sm text-text/70">
                       <Calendar className="w-4 h-4" />
                       <span>
-                        {new Date(userStats.joinDate).toLocaleDateString(language === 'ja' ? 'ja-JP' : 'en-US', {
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric'
-                        })} {tProfile('member_since')}
+                        {(() => {
+                          const date = new Date(userStats.joinDate);
+                          const localeMap: { [key: string]: string } = {
+                            'ja': 'ja-JP',
+                            'en': 'en-US',
+                            'zh': 'zh-CN',
+                            'ko': 'ko-KR',
+                            'es': 'es-ES',
+                            'fr': 'fr-FR',
+                            'de': 'de-DE',
+                            'hi': 'hi-IN',
+                            'ar': 'ar-SA'
+                          };
+                          const locale = localeMap[language] || 'en-US';
+                          const formattedDate = date.toLocaleDateString(locale, {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric'
+                          });
+                          return `${formattedDate} ${tProfile('member_since')}`;
+                        })()}
                       </span>
                     </div>
                   )}
