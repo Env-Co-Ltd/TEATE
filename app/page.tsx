@@ -147,7 +147,6 @@ export default function HomePage() {
           try {
             const isFirstTime = await checkIsFirstTimeUser(user.id)
             setIsFirstTimeUser(isFirstTime)
-            console.log('First time user check:', isFirstTime)
           } catch (error) {
             console.error('Error checking first time user:', error)
           }
@@ -194,13 +193,6 @@ export default function HomePage() {
                                       (breathingCount.count || 0) > 0 || 
                                       (gratitudeCount.count || 0) > 0
                 
-                console.log('Supabase data check:', {
-                  moodLogs: moodCount.count || 0,
-                  breathingSessions: breathingCount.count || 0,
-                  gratitudeLogs: gratitudeCount.count || 0,
-                  hasData: hasSupabaseData
-                })
-                
                 return hasSupabaseData
               } catch (error) {
                 console.error('Error checking Supabase data:', error)
@@ -209,21 +201,10 @@ export default function HomePage() {
             }
             
             if (profile) {
-              console.log('Loaded profile from Supabase:', profile)
-              
               // ローカルストレージの名前を優先（以前の要求に基づく）
               finalUserName = savedUserName || profile.userName || 'あなた'
               finalRabbitName = savedRabbitName || profile.rabbitName || 'ぴょん'
               hasData = true
-              
-              console.log('Name priority check:', {
-                savedUserName,
-                profileUserName: profile.userName,
-                finalUserName,
-                savedRabbitName,
-                profileRabbitName: profile.rabbitName,
-                finalRabbitName
-              })
             } else {
               // Supabaseにプロファイルがない場合でも、他のデータをチェック
               const hasLocalData = checkUserData()
@@ -236,15 +217,7 @@ export default function HomePage() {
                 finalRabbitName = savedRabbitName || 'ぴょん'
               }
               
-              console.log('Data existence check:', {
-                hasLocalData,
-                hasSupabaseData,
-                finalHasData: hasData,
-                savedUserName,
-                savedRabbitName,
-                finalUserName,
-                finalRabbitName
-              })
+
             }
           } catch (error) {
             console.error('Error loading user profile:', error)
@@ -255,12 +228,7 @@ export default function HomePage() {
               finalRabbitName = savedRabbitName || 'ぴょん'
             }
             
-            console.log('Error case - using local data:', {
-              savedUserName,
-              savedRabbitName,
-              finalUserName,
-              finalRabbitName
-            })
+
           }
         } else {
           // ログインしていない場合はローカルストレージから取得
@@ -270,34 +238,14 @@ export default function HomePage() {
             finalRabbitName = savedRabbitName || 'ぴょん'
           }
           
-          console.log('No user login - using local data:', {
-            savedUserName,
-            savedRabbitName,
-            finalUserName,
-            finalRabbitName,
-            hasData
-          })
+
         }
         
         setUserName(finalUserName)
         setRabbitName(finalRabbitName)
         setHasUserData(hasData)
         
-        // デバッグ情報をログ出力
-        console.log('User data loading result:', {
-          user: !!user,
-          savedUserName,
-          savedRabbitName,
-          finalUserName,
-          finalRabbitName,
-          hasData,
-          authState,
-          isOnboardingCompleted: authState.isOnboardingCompleted,
-          shouldShowFirstTimeSetup: !hasData && !authState.isOnboardingCompleted,
-          localStorageKeys: Object.keys(localStorage).filter(key => 
-            key.includes('userName') || key.includes('rabbitName') || key.includes('onboarding')
-          )
-        })
+
 
         // 今日の記録された気分をチェック
         const today = new Date().toDateString()
