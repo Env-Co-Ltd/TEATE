@@ -566,28 +566,9 @@ export default function SettingsPage() {
                   const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
                   
                   if (isMobile) {
-                    alert(
-                      '🔔 通知がブロックされています！\n\n' +
-                      '【設定方法】\n' +
-                      '📱 スマートフォンの場合：\n' +
-                      '1. ブラウザの設定を開く\n' +
-                      '2. 「サイトの設定」または「プライバシーとセキュリティ」を選択\n' +
-                      '3. 「通知」を選択\n' +
-                      '4. このサイトの通知を「許可」に変更\n\n' +
-                      '💻 デスクトップの場合：\n' +
-                      '1. アドレスバーの左側の🔒アイコンをクリック\n' +
-                      '2. 「通知」を「許可」に変更\n\n' +
-                      '設定後、再度通知をオンにしてください。'
-                    );
+                    alert(t('notification.permission_denied_mobile'));
                   } else {
-                    alert(
-                      '🔔 通知がブロックされています！\n\n' +
-                      '【設定方法】\n' +
-                      '1. アドレスバーの左側の🔒アイコンをクリック\n' +
-                      '2. 「通知」を「許可」に変更\n' +
-                      '3. ページを再読み込み\n\n' +
-                      '設定後、再度通知をオンにしてください。'
-                    );
+                    alert(t('notification.permission_denied_desktop'));
                   }
                   
                   // 権限状態を再確認
@@ -596,7 +577,7 @@ export default function SettingsPage() {
                     if (newPermission === 'granted') {
                       saveSettings('notifications', true);
                       scheduleBedtimeNotification();
-                      alert('✅ 通知が許可されました！');
+                      alert(t('notification.permission_granted'));
                     } else {
                       saveSettings('notifications', false);
                     }
@@ -621,14 +602,14 @@ export default function SettingsPage() {
             if ('Notification' in window) {
               const permission = Notification.permission;
               if (permission === 'denied') {
-                return '⚠️ 通知がブロックされています。ブラウザの設定から許可してください。';
+                return t('notification.status.blocked');
               } else if (permission === 'default') {
-                return 'ℹ️ 通知の許可が必要です。';
+                return t('notification.status.permission_needed');
               } else if (permission === 'granted') {
-                return '✅ 通知が許可されています。';
+                return t('notification.status.enabled');
               }
             }
-            return '❌ 通知がサポートされていません。';
+            return t('notification.status.not_supported');
           })(),
           disabled: false
         },
@@ -676,10 +657,10 @@ export default function SettingsPage() {
       
       return (
         <div className="mt-2 p-2 bg-gray-50 rounded text-xs text-gray-600">
-          <p>権限: {permission}</p>
-          <p>保存設定: {savedSetting ? 'ON' : 'OFF'}</p>
-          <p>現在設定: {isEnabled ? 'ON' : 'OFF'}</p>
-          <p>整合性: {permission === 'granted' && isEnabled ? '✅' : permission === 'denied' && !isEnabled ? '✅' : '⚠️'}</p>
+          <p>{t('notification.debug.permission')}: {permission}</p>
+          <p>{t('notification.debug.saved_setting')}: {savedSetting ? t('notification.debug.on') : t('notification.debug.off')}</p>
+          <p>{t('notification.debug.current_setting')}: {isEnabled ? t('notification.debug.on') : t('notification.debug.off')}</p>
+          <p>{t('notification.debug.consistency')}: {permission === 'granted' && isEnabled ? '✅' : permission === 'denied' && !isEnabled ? '✅' : '⚠️'}</p>
         </div>
       );
     }
@@ -786,7 +767,7 @@ export default function SettingsPage() {
         return (
           <button
             onClick={item.onChange}
-            className="w-full p-3 bg-primary text-white rounded-lg hover:bg-primary/80 transition-colors font-medium text-sm sm:text-base"
+            className="w-full p-3 bg-primary text-white rounded-lg hover:bg-primary/80 transition-colors text-sm sm:text-base"
           >
             {item.label}
           </button>
@@ -819,14 +800,14 @@ export default function SettingsPage() {
                 <div className="w-4 sm:w-5 h-4 sm:h-5 text-primary">
                   {React.createElement(section.icon as React.ElementType, { size: 20, color: 'currentColor' })}
                 </div>
-                <h2 className="text-base sm:text-lg font-medium text-text">{section.title}</h2>
+                <h2 className="text-base sm:text-lg text-text">{section.title}</h2>
               </div>
 
               <div className="space-y-3 sm:space-y-4">
                 {section.items.map((item, itemIndex) => (
                   <div key={itemIndex} className="space-y-2">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
-                      <label className={`text-text font-medium text-sm sm:text-base ${item.disabled ? 'text-gray-400' : ''}`}>
+                      <label className={`text-text text-sm sm:text-base ${item.disabled ? 'text-gray-400' : ''}`}>
                         {item.label}
                       </label>
                       <div className="flex-shrink-0 w-full sm:w-auto">
@@ -852,7 +833,7 @@ export default function SettingsPage() {
               transition={{ delay: 0.6 }}
               className="glass-effect rounded-xl sm:rounded-2xl p-4 sm:p-6 mt-4"
             >
-              <h3 className="text-sm font-medium text-gray-700 mb-2">通知デバッグ情報</h3>
+              <h3 className="text-sm text-gray-700 mb-2">{t('notification.debug.title')}</h3>
               {notificationDebugInfo()}
             </motion.div>
           )}
@@ -868,7 +849,7 @@ export default function SettingsPage() {
               <div className="w-4 sm:w-5 h-4 sm:h-5 text-red-500">
                 <LogOut size={undefined} />
               </div>
-              <h2 className="text-base sm:text-lg font-medium text-text">{t('settings.reset_app')}</h2>
+              <h2 className="text-base sm:text-lg text-text">{t('settings.reset_app')}</h2>
             </div>
 
             <div className="space-y-3 sm:space-y-4">
@@ -877,7 +858,7 @@ export default function SettingsPage() {
               </p>
               <button
                 onClick={handleResetApp}
-                className="w-full p-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors font-medium text-sm sm:text-base"
+                className="w-full p-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors text-sm sm:text-base"
               >
                 {t('settings.reset_button')}
               </button>
@@ -892,7 +873,7 @@ export default function SettingsPage() {
           transition={{ delay: 0.7 }}
           className="glass-effect rounded-xl sm:rounded-2xl p-4 sm:p-6 mt-4 sm:mt-6 text-center"
         >
-          <h3 className="text-base sm:text-lg font-medium text-text mb-2">TE・A・TE</h3>
+          <h3 className="text-base sm:text-lg text-text mb-2">TE・A・TE</h3>
           <p className="text-xs sm:text-sm text-text/70 mb-2">{t('settings.app_description')}</p>
           <p className="text-xs text-text/50">{t('settings.app_version', { version: packageJson.version })}</p>
           <div className="mt-3 sm:mt-4 text-xs text-text/40">

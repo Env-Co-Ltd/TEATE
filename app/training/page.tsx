@@ -38,6 +38,8 @@ export default function TrainingPage() {
     setSelectedBgm,
     bgmVolume,
     setBgmVolume,
+    isAudioInitialized,
+    toggleBgm,
     initializeAudio,
   } = useBgmPlayer();
 
@@ -105,7 +107,7 @@ export default function TrainingPage() {
         const existingTrainingMoods = JSON.parse(localStorage.getItem(trainingMoodKey) || '[]');
         existingTrainingMoods.push({
           mood: finalMood,
-          created_at: now,
+        created_at: now,
           time: currentTime,
           source: 'training'
         });
@@ -352,6 +354,8 @@ export default function TrainingPage() {
                 bgmVolume={bgmVolume}
                 setBgmVolume={setBgmVolume}
                 onResetAudio={initializeAudio}
+                toggleBgm={toggleBgm}
+                isAudioInitialized={isAudioInitialized}
               />
             </div>
           </div>
@@ -360,7 +364,7 @@ export default function TrainingPage() {
             <button
               onClick={() => setCurrentStep('reflection')}
               className="w-1/2 bg-primary text-white px-8 py-3 rounded-full font-medium hover:bg-primary/80 transition-colors text-lg shadow-md mx-auto block"
-            >
+      >
               {t('training.next')}
             </button>
             {/* 呼吸のみ完了案内と完了ボタン */}
@@ -600,24 +604,24 @@ export default function TrainingPage() {
               transition={{ type: 'spring', stiffness: 400, damping: 15 }}
               className="text-4xl flex-shrink-0"
             >
-              {finalMood === 1 ? '😢' : finalMood === 2 ? '😕' : finalMood === 3 ? '😐' : finalMood === 4 ? '🙂' : '😊'}
+            {finalMood === 1 ? '😢' : finalMood === 2 ? '😕' : finalMood === 3 ? '😐' : finalMood === 4 ? '🙂' : '😊'}
             </motion.div>
             <div className="flex-1 min-w-0 flex flex-col items-center gap-2">
               <span className="text-xs font-semibold whitespace-nowrap" style={{ color: getMoodColor(finalMood) }}>
                 {finalMood === 1 ? t('training.mood_very_bad') : finalMood === 2 ? t('training.mood_bad') : finalMood === 3 ? t('training.mood_normal') : finalMood === 4 ? t('training.mood_good') : t('training.mood_very_good')}
-              </span>
+          </span>
               <div className="flex justify-center w-full">
-                <input
-                  type="range"
-                  min="1"
-                  max="5"
-                  value={finalMood}
-                  onChange={(e) => setFinalMood(parseInt(e.target.value))}
+        <input
+          type="range"
+          min="1"
+          max="5"
+          value={finalMood}
+          onChange={(e) => setFinalMood(parseInt(e.target.value))}
                   className="mood-slider w-full mx-auto"
-                  style={{ '--mood-color': getMoodColor(finalMood) } as React.CSSProperties}
-                />
-              </div>
-            </div>
+          style={{ '--mood-color': getMoodColor(finalMood) } as React.CSSProperties}
+        />
+        </div>
+      </div>
           </div>
         </div>
       </div>

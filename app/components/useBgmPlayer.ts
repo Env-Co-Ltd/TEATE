@@ -11,85 +11,147 @@ interface UseBgmPlayerReturn {
   audioError: string | null;
   setAudioError: (error: string | null) => void;
   initializeAudio: () => Promise<void>;
+  toggleBgm: () => void;
+  playBgm: () => void;
+  pauseBgm: () => void;
+  stopBgm: () => void;
+  isPaused: boolean;
 }
 
 export const useBgmPlayer = (): UseBgmPlayerReturn => {
-  const [bgmEnabled, setBgmEnabled] = useState(false);
   const [selectedBgm, setSelectedBgm] = useState('1');
-  const [bgmVolume, setBgmVolume] = useState(0.5);
+  const [bgmVolume, setBgmVolume] = useState(0.3);
+  const [bgmEnabled, setBgmEnabled] = useState(false);
   const [isAudioInitialized, setIsAudioInitialized] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  
   const bgmRef = useRef<HTMLAudioElement | null>(null);
 
-  // BGM初期化
-  const initializeAudio = async () => {
+  const initializeAudio = async (): Promise<void> => {
     try {
-      bgmRef.current = new Audio(`/${selectedBgm}.mp3`);
-      bgmRef.current.loop = true;
-      bgmRef.current.volume = bgmVolume;
-      bgmRef.current.preload = 'auto';
-      setIsAudioInitialized(true);
-      setAudioError(null);
+      if (!bgmRef.current) {
+        bgmRef.current = new Audio(`/${selectedBgm}.mp3`);
+        bgmRef.current.volume = bgmVolume;
+        bgmRef.current.loop = true;
+        bgmRef.current.preload = 'auto';
+        
+        // オーディオが読み込まれたら初期化完了
+        bgmRef.current.addEventListener('canplaythrough', () => {
+          setIsAudioInitialized(true);
+          setAudioError(null);
+        });
+
+        bgmRef.current.addEventListener('error', () => {
+          setAudioError('Audio loading failed');
+          setIsAudioInitialized(false);
+        });
+      }
+      
+      // 少し待ってから初期化完了とする
+      setTimeout(() => {
+        setIsAudioInitialized(true);
+      }, 1000);
+      
     } catch (error) {
-      setAudioError('音声ファイルの初期化に失敗しました');
-      setIsAudioInitialized(false);
+      console.error('Audio initialization error:', error);
+      setAudioError('Failed to initialize audio');
     }
   };
 
-  // BGM再生/停止の処理
+  // 初期化
+  useEffect(() => {
+    initializeAudio();
+  }, []);
+
+  // BGM選択が変更された時の処理
   useEffect(() => {
     if (bgmRef.current && isAudioInitialized) {
-      if (bgmEnabled) {
+      const wasPlaying = bgmEnabled && !bgmRef.current.paused;
+      const currentTime = bgmRef.current.currentTime;
+      
+      bgmRef.current.src = `/${selectedBgm}.mp3`;
+      bgmRef.current.volume = bgmVolume;
+      bgmRef.current.loop = true;
+      
+      // 新しい音楽を読み込み後、前の位置から再生を継続
+      bgmRef.current.addEventListener('loadeddata', () => {
+        if (wasPlaying) {
+          // 新しい音楽の長さ内であれば同じ位置から再生
+          if (currentTime < bgmRef.current!.duration) {
+            bgmRef.current!.currentTime = currentTime;
+          }
+          bgmRef.current!.play().catch(e => {
+            console.error('BGM play error after selection:', e);
+          });
+        }
+      }, { once: true });
+    }
+  }, [selectedBgm, isAudioInitialized, bgmVolume]);
+
+  // BGMの再生/一時停止の状態管理
+  useEffect(() => {
+    if (bgmRef.current && isAudioInitialized) {
+      if (bgmEnabled && !isPaused) {
         bgmRef.current.play().catch(e => {
           console.error('BGM play error:', e);
-          if (e.name === 'NotAllowedError') {
-            setAudioError('BGMの自動再生がブロックされました。ユーザーの操作が必要です。');
-          }
         });
       } else {
         bgmRef.current.pause();
       }
     }
-  }, [bgmEnabled, isAudioInitialized]);
+  }, [bgmEnabled, isPaused, isAudioInitialized]);
 
-  // BGM選択が変更された時の処理
-  useEffect(() => {
+  const playBgm = () => {
     if (bgmRef.current && isAudioInitialized) {
-      const wasPlaying = !bgmRef.current.paused;
-      bgmRef.current.src = `/${selectedBgm}.mp3`;
-      bgmRef.current.volume = bgmVolume;
-      bgmRef.current.loop = true;
-      
-      if (wasPlaying && bgmEnabled) {
-        bgmRef.current.play().catch(e => {
-          console.error('BGM play error after selection:', e);
-        });
-      }
+      bgmRef.current.play().catch(e => {
+        console.error('BGM play error:', e);
+      });
+      setBgmEnabled(true);
+      setIsPaused(false);
     }
-  }, [selectedBgm, isAudioInitialized, bgmEnabled, bgmVolume]);
+  };
 
-  // BGM音量が変更された時の処理
-  useEffect(() => {
-    if (bgmRef.current) {
-      bgmRef.current.volume = bgmVolume;
+  const pauseBgm = () => {
+    if (bgmRef.current && isAudioInitialized) {
+      bgmRef.current.pause();
+      setBgmEnabled(false);
+      setIsPaused(true);
     }
-  }, [bgmVolume]);
+  };
 
-  // コンポーネントマウント時に音声を初期化
-  useEffect(() => {
-    initializeAudio();
-  }, []);
+  const stopBgm = () => {
+    if (bgmRef.current && isAudioInitialized) {
+      bgmRef.current.pause();
+      bgmRef.current.currentTime = 0;
+      setBgmEnabled(false);
+      setIsPaused(false);
+    }
+  };
+
+  const toggleBgm = () => {
+    if (bgmEnabled) {
+      pauseBgm();
+    } else {
+      playBgm();
+    }
+  };
 
   return {
-    bgmEnabled,
-    setBgmEnabled,
     selectedBgm,
     setSelectedBgm,
     bgmVolume,
     setBgmVolume,
+    bgmEnabled,
+    setBgmEnabled,
     isAudioInitialized,
     audioError,
     setAudioError,
     initializeAudio,
+    toggleBgm,
+    playBgm,
+    pauseBgm,
+    stopBgm,
+    isPaused
   };
 }; 

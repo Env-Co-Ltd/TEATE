@@ -65,24 +65,44 @@ function ProfileContent() {
         .order('date', { ascending: false })
         .limit(30)
 
+      // ローカルストレージからも記録を取得
+      const allRecordedDates = new Set<string>()
+      
+      // Supabaseの記録を追加
+      if (recentLogs) {
+        recentLogs.forEach(log => allRecordedDates.add(log.date))
+      }
+      
+      // ローカルストレージの記録を追加
+      for (let i = 0; i < 30; i++) {
+        const date = new Date()
+        date.setDate(date.getDate() - i)
+        const dateStr = date.toISOString().split('T')[0]
+        
+        // 気分記録をチェック
+        const moodValue = localStorage.getItem(`mood_${dateStr}`)
+        const trainingMoods = localStorage.getItem(`training_moods_${dateStr}`)
+        const gratitudeText = localStorage.getItem(`gratitude_${dateStr}`)
+        
+        if (moodValue || trainingMoods || gratitudeText) {
+          allRecordedDates.add(dateStr)
+        }
+      }
+
       let streak = 0
-      if (recentLogs && recentLogs.length > 0) {
         const today = new Date()
         const todayStr = today.toISOString().split('T')[0]
         
-        if (recentLogs[0].date === todayStr) {
-          streak = 1
-          for (let i = 1; i < recentLogs.length; i++) {
-            const expectedDate = new Date(today)
-            expectedDate.setDate(today.getDate() - i)
-            const expectedDateStr = expectedDate.toISOString().split('T')[0]
+      // 今日から過去に向かって連続記録をカウント
+      for (let i = 0; i < 30; i++) {
+        const checkDate = new Date(today)
+        checkDate.setDate(today.getDate() - i)
+        const checkDateStr = checkDate.toISOString().split('T')[0]
             
-            if (recentLogs[i].date === expectedDateStr) {
+        if (allRecordedDates.has(checkDateStr)) {
               streak++
             } else {
               break
-            }
-          }
         }
       }
 
@@ -239,9 +259,9 @@ function ProfileContent() {
                         };
                         const locale = localeMap[language] || 'en-US';
                         const formattedDate = date.toLocaleDateString(locale, {
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric'
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
                         });
                         return `${formattedDate} ${tProfile('member_since')}`;
                       })()}

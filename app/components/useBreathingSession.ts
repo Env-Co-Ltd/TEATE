@@ -13,7 +13,7 @@ let beepBuffer: AudioBuffer | null = null;
 let beepGain: GainNode | null = null;
 
 export const useBreathingSession = (config: BreathingConfig) => {
-  const [breathingPhase, setBreathingPhase] = useState<'inhale' | 'hold' | 'exhale' | 'pause'>('inhale')
+  const [breathingPhase, setBreathingPhase] = useState<'initial' | 'inhale' | 'hold' | 'exhale' | 'pause'>('initial')
   const [isActive, setIsActive] = useState(false)
   const [cycle, setCycle] = useState(0)
   const [totalTime, setTotalTime] = useState(0)
@@ -95,6 +95,10 @@ export const useBreathingSession = (config: BreathingConfig) => {
 
   const stopBreathingSession = useCallback(() => {
     setIsActive(false)
+    setBreathingPhase('initial')
+    setCycle(0)
+    setTotalTime(0)
+    phaseTimeRef.current = 0
     if (intervalRef.current) {
       clearInterval(intervalRef.current)
       intervalRef.current = null

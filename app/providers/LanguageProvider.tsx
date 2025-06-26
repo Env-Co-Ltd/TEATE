@@ -1141,13 +1141,13 @@ ar: 'أدخل الاسم'
     ar: 'القوة'
   },
   'panic_log.medication': {
-    en: 'Took medication?',
+    en: 'Took med?',
     ja: '薬を飲みましたか？',
     zh: '吃药了吗？',
     ko: '약을 먹었나요?',
-    es: '¿Tomó medicación?',
-    fr: 'Avez-vous pris des médicaments ?',
-    de: 'Medikamente genommen?',
+    es: '¿Tomó med?',
+    fr: 'Pris méd ?',
+    de: 'Med genommen?',
     hi: 'दवा ली?',
     ar: 'هل تناولت دواء؟'
   },
@@ -1273,13 +1273,13 @@ ar: 'أدخل الاسم'
     ar: 'القوة'
   },
   'panic.took_medication': {
-    en: 'Took medication?',
+    en: 'Took med?',
     ja: '薬を飲みましたか？',
     zh: '吃药了吗？',
     ko: '약을 먹었나요?',
-    es: '¿Tomó medicación?',
-    fr: 'Avez-vous pris des médicaments ?',
-    de: 'Medikamente genommen?',
+    es: '¿Tomó med?',
+    fr: 'Pris méd ?',
+    de: 'Med genommen?',
     hi: 'दवा ली?',
     ar: 'هل تناولت دواء؟'
   },
@@ -1780,15 +1780,15 @@ ar: 'أدخل الاسم'
     ar: 'القوة'
   },
   'log.panic.medication': {
-    en: 'Medication',
+    en: 'Med',
     ja: '薬',
-    zh: '药物',
-    ko: '약물',
-    es: 'Medicación',
-    fr: 'Médicament',
-    de: 'Medikament',
+    zh: '药',
+    ko: '약',
+    es: 'Med',
+    fr: 'Méd',
+    de: 'Med',
     hi: 'दवा',
-    ar: 'الدواء'
+    ar: 'دواء'
   },
   'log.panic.recovery_time': {
     en: 'Recovery',
@@ -1865,7 +1865,7 @@ ar: 'أدخل الاسم'
     fr: 'Connectez-vous pour voir des périodes plus longues et synchroniser vos données entre appareils.',
     de: 'Melde dich an, um längere Zeiträume anzuzeigen und deine Daten geräteübergreifend zu synchronisieren.',
     hi: 'लंबी अवधि देखने और अपने डेटा को डिवाइस के बीच सिंक करने के लिए साइन इन करें।',
-    ar: 'سجل الدخول لعرض فترات أطول ومزامنة بياناتك عبر الأجهزة.'
+    ar: 'سجل الدخول لعرض السجل لأكثر من 30 يوم'
   },
   'log.average_mood': {
     en: 'Average Mood',
@@ -1934,15 +1934,15 @@ ar: 'أدخل الاسم'
     ar: 'الشدة'
   },
   'panic.log_medication': {
-    en: 'Medication',
-    ja: '服薬',
-    zh: '药物',
-    ko: '약 복용',
-    es: 'Medicación',
-    fr: 'Médication',
-    de: 'Medikation',
+    en: 'Med',
+    ja: '薬',
+    zh: '药',
+    ko: '약',
+    es: 'Med',
+    fr: 'Méd',
+    de: 'Med',
     hi: 'दवा',
-    ar: 'الدواء'
+    ar: 'دواء'
   },
   'panic.log_recovery': {
     en: 'Recovery',
@@ -2251,6 +2251,160 @@ ar: 'أدخل الاسم'
     de: 'Möchtest du über deinen Tag nachdenken und dich an das erinnern, wofür du dankbar bist?',
     hi: 'क्या आप अपने दिन पर विचार करना चाहेंगे और याद करना चाहेंगे कि आप किसके लिए आभारी हैं?',
     ar: 'هل تريد التأمل في يومك وتذكر ما أنت ممتن له؟'
+  },
+  'notification.permission_denied_mobile': {
+    ja: '通知がブロックされています。\n\n【設定方法】\n1. ブラウザの設定を開く\n2. 「サイトの設定」または「プライバシーとセキュリティ」を選択\n3. 「通知」を選択\n4. このサイトの通知を「許可」に変更\n\n設定後、このボタンを再度タップしてください。',
+    en: 'Notifications are blocked.\n\n【How to enable】\n1. Open browser settings\n2. Select "Site settings" or "Privacy and security"\n3. Select "Notifications"\n4. Change this site\'s notifications to "Allow"\n\nAfter setting, tap this button again.',
+    zh: '通知被阻止。\n\n【如何启用】\n1. 打开浏览器设置\n2. 选择"网站设置"或"隐私和安全"\n3. 选择"通知"\n4. 将此网站的通知更改为"允许"\n\n设置后，再次点击此按钮。',
+    ko: '알림이 차단되었습니다.\n\n【활성화 방법】\n1. 브라우저 설정 열기\n2. "사이트 설정" 또는 "개인정보 및 보안" 선택\n3. "알림" 선택\n4. 이 사이트의 알림을 "허용"으로 변경\n\n설정 후 이 버튼을 다시 탭하세요.',
+    es: 'Las notificaciones están bloqueadas.\n\n【Cómo habilitar】\n1. Abrir configuración del navegador\n2. Seleccionar "Configuración del sitio" o "Privacidad y seguridad"\n3. Seleccionar "Notificaciones"\n4. Cambiar las notificaciones de este sitio a "Permitir"\n\nDespués de configurar, toque este botón nuevamente.',
+    fr: 'Les notifications sont bloquées.\n\n【Comment activer】\n1. Ouvrir les paramètres du navigateur\n2. Sélectionner "Paramètres du site" ou "Confidentialité et sécurité"\n3. Sélectionner "Notifications"\n4. Changer les notifications de ce site en "Autoriser"\n\nAprès réglage, appuyez à nouveau sur ce bouton.',
+    de: 'Benachrichtigungen sind blockiert.\n\n【Aktivierung】\n1. Browser-Einstellungen öffnen\n2. "Website-Einstellungen" oder "Datenschutz und Sicherheit" wählen\n3. "Benachrichtigungen" wählen\n4. Benachrichtigungen für diese Website auf "Erlauben" ändern\n\nNach der Einstellung diesen Button erneut antippen.',
+    hi: 'सूचनाएं अवरुद्ध हैं।\n\n【सक्षम करने का तरीका】\n1. ब्राउज़र सेटिंग्स खोलें\n2. "साइट सेटिंग्स" या "गोपनीयता और सुरक्षा" चुनें\n3. "सूचनाएं" चुनें\n4. इस साइट की सूचनाओं को "अनुमति दें" में बदलें\n\nसेटिंग के बाद, इस बटन को फिर से टैप करें।',
+    ar: 'الإشعارات محجوبة.\n\n【كيفية التمكين】\n1. افتح إعدادات المتصفح\n2. اختر "إعدادات الموقع" أو "الخصوصية والأمان"\n3. اختر "الإشعارات"\n4. غير إشعارات هذا الموقع إلى "السماح"\n\nبعد الإعداد، اضغط على هذا الزر مرة أخرى.'
+  },
+  'notification.permission_denied_desktop': {
+    ja: '通知がブロックされています。ブラウザの設定から通知を許可してください。',
+    en: 'Notifications are blocked. Please allow notifications from browser settings.',
+    zh: '通知被阻止。请从浏览器设置中允许通知。',
+    ko: '알림이 차단되었습니다. 브라우저 설정에서 알림을 허용해주세요.',
+    es: 'Las notificaciones están bloqueadas. Permita las notificaciones desde la configuración del navegador.',
+    fr: 'Les notifications sont bloquées. Veuillez autoriser les notifications depuis les paramètres du navigateur.',
+    de: 'Benachrichtigungen sind blockiert. Bitte erlauben Sie Benachrichtigungen in den Browser-Einstellungen.',
+    hi: 'सूचनाएं अवरुद्ध हैं। कृपया ब्राउज़र सेटिंग्स से सूचनाओं की अनुमति दें।',
+    ar: 'الإشعارات محجوبة. يرجى السماح بالإشعارات من إعدادات المتصفح.'
+  },
+  'notification.permission_granted': {
+    ja: '通知が許可されました！',
+    en: 'Notifications enabled!',
+    zh: '通知已启用！',
+    ko: '알림이 활성화되었습니다!',
+    es: '¡Notificaciones habilitadas!',
+    fr: 'Notifications activées !',
+    de: 'Benachrichtigungen aktiviert!',
+    hi: 'सूचनाएं सक्षम हैं!',
+    ar: 'تم تمكين الإشعارات!'
+  },
+  'notification.debug.title': {
+    ja: '通知デバッグ情報',
+    en: 'Notification Debug Info',
+    zh: '通知调试信息',
+    ko: '알림 디버그 정보',
+    es: 'Información de Depuración de Notificaciones',
+    fr: 'Info de Débogage des Notifications',
+    de: 'Benachrichtigungs-Debug-Info',
+    hi: 'सूचना डिबग जानकारी',
+    ar: 'معلومات تصحيح الإشعارات'
+  },
+  'notification.debug.permission': {
+    ja: '権限',
+    en: 'Permission',
+    zh: '权限',
+    ko: '권한',
+    es: 'Permiso',
+    fr: 'Permission',
+    de: 'Berechtigung',
+    hi: 'अनुमति',
+    ar: 'الإذن'
+  },
+  'notification.debug.saved_setting': {
+    ja: '保存設定',
+    en: 'Saved Setting',
+    zh: '保存的设置',
+    ko: '저장된 설정',
+    es: 'Configuración Guardada',
+    fr: 'Paramètre Sauvegardé',
+    de: 'Gespeicherte Einstellung',
+    hi: 'सहेजी गई सेटिंग',
+    ar: 'الإعداد المحفوظ'
+  },
+  'notification.debug.current_setting': {
+    ja: '現在設定',
+    en: 'Current Setting',
+    zh: '当前设置',
+    ko: '현재 설정',
+    es: 'Configuración Actual',
+    fr: 'Paramètre Actuel',
+    de: 'Aktuelle Einstellung',
+    hi: 'वर्तमान सेटिंग',
+    ar: 'الإعداد الحالي'
+  },
+  'notification.debug.consistency': {
+    ja: '整合性',
+    en: 'Consistency',
+    zh: '一致性',
+    ko: '일관성',
+    es: 'Consistencia',
+    fr: 'Cohérence',
+    de: 'Konsistenz',
+    hi: 'स्थिरता',
+    ar: 'الاتساق'
+  },
+  'notification.debug.on': {
+    ja: 'ON',
+    en: 'ON',
+    zh: '开',
+    ko: '켜짐',
+    es: 'ENCENDIDO',
+    fr: 'ACTIVÉ',
+    de: 'EIN',
+    hi: 'चालू',
+    ar: 'تشغيل'
+  },
+  'notification.debug.off': {
+    ja: 'OFF',
+    en: 'OFF',
+    zh: '关',
+    ko: '꺼짐',
+    es: 'APAGADO',
+    fr: 'DÉSACTIVÉ',
+    de: 'AUS',
+    hi: 'बंद',
+    ar: 'إيقاف'
+  },
+  'notification.status.blocked': {
+    ja: '⚠️ 通知がブロックされています。ブラウザの設定から許可してください。',
+    en: '⚠️ Notifications are blocked. Please allow from browser settings.',
+    zh: '⚠️ 通知被阻止。请从浏览器设置中允许。',
+    ko: '⚠️ 알림이 차단되었습니다. 브라우저 설정에서 허용해주세요.',
+    es: '⚠️ Las notificaciones están bloqueadas. Permita desde la configuración del navegador.',
+    fr: '⚠️ Les notifications sont bloquées. Veuillez autoriser depuis les paramètres du navigateur.',
+    de: '⚠️ Benachrichtigungen sind blockiert. Bitte in den Browser-Einstellungen erlauben.',
+    hi: '⚠️ सूचनाएं अवरुद्ध हैं। कृपया ब्राउज़र सेटिंग्स से अनुमति दें।',
+    ar: '⚠️ الإشعارات محجوبة. يرجى السماح من إعدادات المتصفح.'
+  },
+  'notification.status.permission_needed': {
+    ja: 'ℹ️ 通知の許可が必要です。',
+    en: 'ℹ️ Notification permission is required.',
+    zh: 'ℹ️ 需要通知权限。',
+    ko: 'ℹ️ 알림 권한이 필요합니다.',
+    es: 'ℹ️ Se requiere permiso de notificación.',
+    fr: 'ℹ️ Une autorisation de notification est requise.',
+    de: 'ℹ️ Benachrichtigungsberechtigung erforderlich.',
+    hi: 'ℹ️ सूचना अनुमति आवश्यक है।',
+    ar: 'ℹ️ مطلوب إذن الإشعار.'
+  },
+  'notification.status.enabled': {
+    ja: '✅ 通知が許可されています。',
+    en: '✅ Notifications are enabled.',
+    zh: '✅ 通知已启用。',
+    ko: '✅ 알림이 활성화되었습니다.',
+    es: '✅ Las notificaciones están habilitadas.',
+    fr: '✅ Les notifications sont activées.',
+    de: '✅ Benachrichtigungen sind aktiviert.',
+    hi: '✅ सूचनाएं सक्षम हैं।',
+    ar: '✅ الإشعارات مفعلة.'
+  },
+  'notification.status.not_supported': {
+    ja: '❌ 通知がサポートされていません。',
+    en: '❌ Notifications are not supported.',
+    zh: '❌ 不支持通知。',
+    ko: '❌ 알림이 지원되지 않습니다.',
+    es: '❌ Las notificaciones no son compatibles.',
+    fr: '❌ Les notifications ne sont pas prises en charge.',
+    de: '❌ Benachrichtigungen werden nicht unterstützt.',
+    hi: '❌ सूचनाएं समर्थित नहीं हैं।',
+    ar: '❌ الإشعارات غير مدعومة.'
   },
   'chat.no_sessions': {
     ja: 'チャットセッションがありません',
@@ -3631,6 +3785,61 @@ ar: 'أدخل الاسم'
     hi: 'पूर्ण',
     ar: 'إكمال'
   },
+  'log.chart.date_label': {
+    ja: '日付',
+    en: 'Date',
+    zh: '日期',
+    ko: '날짜',
+    es: 'Fecha',
+    fr: 'Date',
+    de: 'Datum',
+    hi: 'तारीख',
+    ar: 'التاريخ'
+  },
+  'log.chart.mood_label': {
+    ja: '気分',
+    en: 'Mood',
+    zh: '心情',
+    ko: '기분',
+    es: 'Estado de ánimo',
+    fr: 'Humeur',
+    de: 'Stimmung',
+    hi: 'मूड',
+    ar: 'المزاج'
+  },
+  'log.chart.no_record': {
+    ja: '記録なし',
+    en: 'No record',
+    zh: '无记录',
+    ko: '기록 없음',
+    es: 'Sin registro',
+    fr: 'Aucun enregistrement',
+    de: 'Keine Aufzeichnung',
+    hi: 'कोई रिकॉर्ड नहीं',
+    ar: 'لا يوجد سجل'
+  },
+  'log.chart.average': {
+    ja: '平均',
+    en: 'Average',
+    zh: '平均',
+    ko: '평균',
+    es: 'Promedio',
+    fr: 'Moyenne',
+    de: 'Durchschnitt',
+    hi: 'औसत',
+    ar: 'المتوسط'
+  },
+  'audio.initializing': {
+    ja: '音声を初期化中...',
+    en: 'Initializing audio...',
+    zh: '正在初始化音频...',
+    ko: '오디오 초기화 중...',
+    es: 'Inicializando audio...',
+    fr: 'Initialisation de l\'audio...',
+    de: 'Audio wird initialisiert...',
+    hi: 'ऑडियो प्रारंभ कर रहे हैं...',
+    ar: 'تهيئة الصوت...'
+  },
 };
 
 export function LanguageProvider({ children }: { children?: React.ReactNode }) {
@@ -3642,9 +3851,11 @@ export function LanguageProvider({ children }: { children?: React.ReactNode }) {
       const savedLanguage = localStorage.getItem('preferred_language') as Language;
     if (savedLanguage && Object.values(LANGUAGE_MAPPINGS).includes(savedLanguage)) {
         setLanguage(savedLanguage);
+        console.log('Language loaded from localStorage:', savedLanguage);
     } else {
         setLanguage('ja');
         localStorage.setItem('preferred_language', 'ja');
+        console.log('Using default language: ja');
       }
       setIsInitialized(true);
     }
@@ -3654,6 +3865,7 @@ export function LanguageProvider({ children }: { children?: React.ReactNode }) {
     setLanguage(lang);
     if (typeof window !== 'undefined') {
       localStorage.setItem('preferred_language', lang);
+      console.log('Language changed to:', lang);
     }
   };
 

@@ -44,6 +44,7 @@ export default function CalmModePage() {
     isAudioInitialized,
     audioError,
     setAudioError,
+    toggleBgm,
     initializeAudio,
   } = useBgmPlayer();
 
@@ -528,7 +529,7 @@ export default function CalmModePage() {
             {/* 音声初期化状態のインジケーター */}
             {!isAudioInitialized && (
               <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-40 bg-blue-100 border border-blue-400 text-blue-700 px-4 py-2 rounded shadow-lg">
-                <span className="text-sm">音声を初期化中...</span>
+                <span className="text-sm">{t('audio.initializing')}</span>
               </div>
             )}
 
@@ -691,6 +692,8 @@ export default function CalmModePage() {
                 bgmVolume={bgmVolume}
                 setBgmVolume={setBgmVolume}
                 onResetAudio={initializeAudio}
+                toggleBgm={toggleBgm}
+                isAudioInitialized={isAudioInitialized}
               />
               {/* 発作記録 */}
               <div style={{ width: '100%', maxWidth: '320px', padding: '1.5rem', backgroundColor: 'white', borderRadius: '0.75rem', boxShadow: '0 1px 3px 0 rgba(0, 0, 0, 0.1)', border: '1px solid #E5E7EB' }}>

@@ -517,11 +517,11 @@ export default function LogPage() {
         <div className="space-y-1 sm:space-y-2 max-h-40 overflow-y-auto pr-1 sm:pr-2">
           {panicLogs.filter(log => log.had_attack).length > 0 ? (
             panicLogs.filter(log => log.had_attack).slice().reverse().map(log => (
-              <div key={log.id} className="p-2 sm:p-3 bg-white/20 rounded-lg text-xs sm:text-sm flex items-center justify-between gap-2 sm:gap-4">
+              <div key={log.id} className="px-1 py-2 sm:px-2 sm:py-3 bg-white/20 rounded-lg text-xs sm:text-sm flex items-center justify-between gap-1 sm:gap-2">
                 <div className="font-semibold text-text whitespace-nowrap text-xs sm:text-sm">
                   {new Date(log.created_at).toLocaleDateString(getLocaleString(language), { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
                 </div>
-                <div className="flex items-center gap-1 sm:gap-3 text-[10px] sm:text-xs">
+                <div className="flex items-center gap-1 sm:gap-2 text-[10px] sm:text-xs">
                   <div>
                     <span className="text-text/70">{t('panic.log_strength')}: </span>
                     <span className="font-bold text-xs sm:text-base">{log.attack_strength || '-'}</span>
@@ -591,11 +591,11 @@ export default function LogPage() {
               domain={[1, 5]}
             />
             <Tooltip 
-              labelFormatter={(value) => `日付: ${formatDate(value as string)}`}
+              labelFormatter={(value) => `${t('log.chart.date_label')}: ${formatDate(value as string)}`}
               formatter={(value, name, props: { payload: LogData }) => {
                 const entry = logData.find(d => d.date === props.payload.date);
                 const avgMood = entry?.averageMood;
-                return avgMood === null ? ['記録なし', '気分'] : [`平均: ${avgMood}`, '気分'];
+                return avgMood === null ? [t('log.chart.no_record'), t('log.chart.mood_label')] : [`${t('log.chart.average')}: ${avgMood}`, t('log.chart.mood_label')];
               }}
             />
             <Line 

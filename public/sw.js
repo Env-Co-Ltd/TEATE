@@ -99,8 +99,27 @@ self.addEventListener('fetch', (event) => {
 
 // Push notification handler
 self.addEventListener('push', (event) => {
+  let title = 'TE・A・TE';
+  let body = 'Gently by your side'; // デフォルトは英語
+  let actionTitle = 'Open App';
+  let closeTitle = 'Close';
+  
+  // プッシュデータがある場合は使用
+  if (event.data) {
+    try {
+      const data = event.data.json();
+      title = data.title || title;
+      body = data.body || data.message || body;
+      actionTitle = data.actionTitle || actionTitle;
+      closeTitle = data.closeTitle || closeTitle;
+    } catch (e) {
+      // JSONパースに失敗した場合はテキストとして使用
+      body = event.data.text() || body;
+    }
+  }
+
   const options = {
-    body: event.data ? event.data.text() : 'そっと寄り添っています',
+    body: body,
     icon: '/icon-192x192.png',
     badge: '/icon-192x192.png',
     vibrate: [100, 50, 100],
@@ -111,12 +130,12 @@ self.addEventListener('push', (event) => {
     actions: [
       {
         action: 'explore',
-        title: 'アプリを開く',
+        title: actionTitle,
         icon: '/icon-192x192.png'
       },
       {
         action: 'close',
-        title: '閉じる'
+        title: closeTitle
       }
     ],
     requireInteraction: true,
@@ -124,7 +143,7 @@ self.addEventListener('push', (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification('TE・A・TE', options)
+    self.registration.showNotification(title, options)
   )
 })
 

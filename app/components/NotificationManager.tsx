@@ -266,6 +266,10 @@ export function NotificationManager() {
       if (notificationsEnabled && hour === (bedtimeTime - 1) && minute === 0) {
         const title = t('notification.bedtime.title')
         const message = t('notification.bedtime.message')
+        
+        // デバッグログ
+        console.log('Sending bedtime notification:', { title, message, hour, minute })
+        
         sendNotification(title, {
           body: message,
           icon: '/icon-192x192.png',
@@ -376,17 +380,9 @@ export function NotificationManager() {
                 const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
                 
                 if (isMobile) {
-                  alert(
-                    '通知がブロックされています。\n\n' +
-                    '【設定方法】\n' +
-                    '1. ブラウザの設定を開く\n' +
-                    '2. 「サイトの設定」または「プライバシーとセキュリティ」を選択\n' +
-                    '3. 「通知」を選択\n' +
-                    '4. このサイトの通知を「許可」に変更\n\n' +
-                    '設定後、このボタンを再度タップしてください。'
-                  );
+                  alert(t('notification.permission_denied_mobile'));
                 } else {
-                  alert('通知がブロックされています。ブラウザの設定から通知を許可してください。');
+                  alert(t('notification.permission_denied_desktop'));
                 }
                 
                 // 権限状態を再確認
@@ -397,7 +393,7 @@ export function NotificationManager() {
                 Notification.requestPermission().then(permission => {
                   setPermission(permission);
                   if (permission === 'granted') {
-                    alert('通知が許可されました！');
+                    alert(t('notification.permission_granted'));
                   }
                 });
               } else if (currentPermission === 'granted') {

@@ -147,7 +147,7 @@ export function Header() {
         </div>
         
         {/* Icons */}
-        <div className="flex items-center gap-2 pr-2">
+        <div className="flex items-center gap-1 sm:gap-2 pr-2">
           {/* Home Icon & Language Dropdown */}
           <div className="flex items-center">
               {/* Home Icon */}
@@ -155,8 +155,8 @@ export function Header() {
                   <Home size={16} className="w-4 h-4 sm:w-7 sm:h-7" />
               </Link>
 
-              {/* Separator */}
-              <div className="w-px h-5 bg-white/20"></div>
+              {/* Separator - モバイルとデスクトップ両方で表示 */}
+              <div className="w-px h-5 bg-white/20 mx-1"></div>
               
               {/* Language Dropdown */}
               <div className="relative">
@@ -185,12 +185,12 @@ export function Header() {
               {/* PC時のみ表示する設定ボタン */}
               <Link href="/settings" className="hidden sm:inline-flex items-center ml-2 p-2 rounded-md hover:bg-black/20 transition-colors">
                 <Settings size={16} className="w-4 h-4 sm:w-7 sm:h-7" />
-                <span className="ml-1 text-sm font-medium">{t('header.settings')}</span>
+                <span className="ml-1 text-xs">{t('header.settings')}</span>
               </Link>
           </div>
 
           {/* 挨拶・ユーザー名・通知アイコンを横並びに */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             <UserMenu />
             <NotificationManager />
           </div>

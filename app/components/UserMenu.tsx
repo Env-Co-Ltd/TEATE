@@ -79,7 +79,7 @@ export function UserMenu() {
             className="w-6 h-6 rounded-full object-cover"
           />
         ) : (
-          <User className="w-4 h-4" strokeWidth={1.5} />
+          <User className="w-4 h-4 sm:w-6 sm:h-6" strokeWidth={1.5} />
         )}
         <span className="ml-1.5 text-xs hidden sm:inline max-w-[100px] truncate">
           {user ? (
@@ -156,15 +156,15 @@ export function UserMenu() {
                 <Settings className="w-4 h-4 mr-2" />
                 {t('header.settings')}
               </button>
-              <div className="border-t border-[#2d3548]">
-                <button
-                  onClick={handleLogout}
+                  <div className="border-t border-[#2d3548]">
+                    <button
+                      onClick={handleLogout}
                   className="flex items-center w-full px-3 py-2.5 text-left text-xs text-red-400 hover:bg-[#7e8eba] hover:text-white rounded-b-lg"
-                >
-                  <LogOut className="w-4 h-4 mr-2" />
+                    >
+                      <LogOut className="w-4 h-4 mr-2" />
                   {t('header.logout_guest')}
-                </button>
-              </div>
+                    </button>
+                  </div>
             </>
           )}
         </div>
