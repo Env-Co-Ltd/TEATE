@@ -63,6 +63,19 @@ export function MoodSlider({
     }
   }, [user])
 
+  // 気分データのリフレッシュイベントをリッスン
+  useEffect(() => {
+    const handleRefreshMoodData = () => {
+      console.log('Refreshing mood data due to custom event')
+      checkSupabaseConnection()
+      checkTodaysMoodLog()
+      calculateWeeklyStats()
+    }
+
+    window.addEventListener('refreshMoodData', handleRefreshMoodData)
+    return () => window.removeEventListener('refreshMoodData', handleRefreshMoodData)
+  }, [])
+
   // 気分が変更された時に親コンポーネントに通知
   useEffect(() => {
     if (onMoodChange) {
@@ -237,6 +250,8 @@ export function MoodSlider({
         setHasLoggedToday(true)
         setTodayLogTime(now)
         calculateWeeklyStats()
+        // ログページにデータ更新を通知
+        window.dispatchEvent(new CustomEvent('refreshLogData'))
       } catch (error) {
         console.error('Error saving to Supabase, saving to localStorage:', error)
         localStorage.setItem(`mood_${today}`, mood.toString())
@@ -244,6 +259,8 @@ export function MoodSlider({
         localStorage.setItem(`mood_source_${today}`, 'home')
         setHasLoggedToday(true)
         setTodayLogTime(now)
+        // ログページにデータ更新を通知
+        window.dispatchEvent(new CustomEvent('refreshLogData'))
       }
     } else {
       console.log('Supabase not connected, saving to localStorage')
@@ -252,6 +269,8 @@ export function MoodSlider({
       localStorage.setItem(`mood_source_${today}`, 'home')
       setHasLoggedToday(true)
       setTodayLogTime(now)
+      // ログページにデータ更新を通知
+      window.dispatchEvent(new CustomEvent('refreshLogData'))
     }
     setIsLoading(false)
   }

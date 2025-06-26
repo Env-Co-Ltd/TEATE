@@ -114,6 +114,10 @@ export default function HomePage() {
     if (!loading && user && authState.authMethod === 'supabase') {
       console.log('Supabase user logged in, stopping loading immediately')
       setIsLoading(false)
+      // 今日の気分ログをリフレッシュするためのイベントを発行
+      setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('refreshMoodData'))
+      }, 500)
     }
   }, [authState, loading, router, user])
 

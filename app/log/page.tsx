@@ -104,6 +104,14 @@ export default function LogPage() {
     fetchLogData()
   }, [timeRange])
 
+  // ユーザー認証状態が変更された時にデータを再取得
+  useEffect(() => {
+    if (user) {
+      console.log('User authenticated in log page, refetching data')
+      fetchLogData()
+    }
+  }, [user])
+
   useEffect(() => {
     const handler = () => fetchLogData();
     window.addEventListener('refreshLogData', handler);
