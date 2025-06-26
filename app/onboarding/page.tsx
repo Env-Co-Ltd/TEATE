@@ -57,7 +57,7 @@ interface Subtitle {
   text: string
 }
 
-type OnboardingStep = 'language' | 'video' | 'rabbit-name' | 'user-name'
+type OnboardingStep = 'language' | 'user-check' | 'video' | 'rabbit-name' | 'user-name'
 
 export default function OnboardingPage() {
   const router = useRouter()
@@ -72,6 +72,9 @@ export default function OnboardingPage() {
   const [userName, setUserName] = useState('')
   const [videoSrc] = useState(`/opening.mp4?t=${new Date().getTime()}`)
   const [isMobile, setIsMobile] = useState(false)
+  const [isReturningUser, setIsReturningUser] = useState(false)
+  const [shouldSyncLocal, setShouldSyncLocal] = useState(false)
+  const [isFirstTime, setIsFirstTime] = useState(false)
 
   const videoRef = useCallback((node: HTMLVideoElement) => {
     if (node !== null) {
@@ -87,10 +90,65 @@ export default function OnboardingPage() {
   }, [])
 
   useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search)
+    const syncLocal = urlParams.get('sync_local') === 'true'
+    const firstTime = urlParams.get('first_time') === 'true'
+    
+    if (syncLocal) {
+      setShouldSyncLocal(true)
+      setIsFirstTime(firstTime)
+      
+      if (!loading && authState.authMethod === 'supabase') {
+        syncLocalDataToSupabase()
+        const newUrl = window.location.pathname
+        window.history.replaceState({}, '', newUrl)
+      }
+    }
+  }, [loading, authState])
+
+  const syncLocalDataToSupabase = async () => {
+    try {
+      const existingRabbitName = localStorage.getItem('rabbitName')
+      const existingUserName = localStorage.getItem('userName')
+      
+      console.log('Syncing local data:', { 
+        existingRabbitName, 
+        existingUserName,
+        shouldSyncLocal,
+        isFirstTime 
+      })
+      
+      if (existingRabbitName && existingUserName) {
+        localStorage.setItem('onboarding_completed', 'true')
+        router.push('/')
+      } else if (existingRabbitName && !existingUserName) {
+        setRabbitName(existingRabbitName)
+        setStep('user-name')
+      } else if (!existingRabbitName && existingUserName) {
+        setUserName(existingUserName)
+        setStep('rabbit-name')
+      } else {
+        setStep('rabbit-name')
+      }
+    } catch (error) {
+      console.error('Error syncing local data:', error)
+      setStep('rabbit-name')
+    }
+  }
+
+  useEffect(() => {
+    // 返却ユーザーが選択されてログインページにリダイレクト中の場合は何もしない
+    if (isReturningUser) {
+      console.log('Skipping auth redirect due to returning user selection')
+      return
+    }
+    
+    // 認証状態に基づいてリダイレクト
     if (!loading && authState.shouldRedirect && authState.redirectTo) {
+      console.log('Auth state redirect:', authState.redirectTo)
       router.push(authState.redirectTo)
     }
-  }, [authState, loading, router])
+  }, [authState, loading, router, isReturningUser])
 
   useEffect(() => {
     if (step === 'rabbit-name') {
@@ -170,7 +228,22 @@ export default function OnboardingPage() {
 
   const handleLanguageSelect = (lang: Language) => {
     setLanguage(lang)
+    setStep('user-check')
+  }
+
+  const handleNewUser = () => {
+    setIsReturningUser(false)
     setStep('video')
+  }
+
+  const handleReturningUser = () => {
+    console.log('Returning user selected, redirecting to login...')
+    setIsReturningUser(true)
+    // 状態更新後に確実にリダイレクト
+    setTimeout(() => {
+      console.log('Executing redirect to login page')
+      window.location.href = '/login?from=onboarding&returning=true'
+    }, 50)
   }
 
   const handleVideoEnd = () => {
@@ -224,8 +297,8 @@ export default function OnboardingPage() {
           className="w-full h-full object-contain sm:rounded-lg sm:shadow-2xl" />
         {currentCaption && (
           <div className="absolute left-0 right-0 px-2 sm:px-4 pointer-events-none text-center"
-            style={{ bottom: isMobile ? '120px' : '80px' }}>
-            <div className="bg-black/70 text-white text-center text-xs sm:text-sm md:text-base p-2 sm:p-3 rounded-lg inline-block"
+            style={{ bottom: isMobile ? '100px' : '20px' }}>
+            <div className="bg-black/70 text-white text-center text-xs sm:text-sm md:text-base px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg inline-block"
               dangerouslySetInnerHTML={{ __html: currentCaption }} />
           </div>
         )}
@@ -261,9 +334,64 @@ export default function OnboardingPage() {
     />
   );
 
+  const renderUserCheckStep = () => (
+    <motion.div 
+      key="user-check" 
+      initial={{ opacity: 0, y: 20 }} 
+      animate={{ opacity: 1, y: 0 }} 
+      exit={{ opacity: 0, y: -20 }}
+      className="w-full flex justify-center items-center px-4"
+    >
+      <div className="w-full max-w-md">
+        <div className="glass-effect p-8 rounded-2xl shadow-xl text-center">
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
+            className="w-20 h-20 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-6"
+          >
+            <img src="/rabbit-stay.png" alt="TE・A・TE" className="w-12 h-12" />
+          </motion.div>
+          
+          <h1 className="text-2xl font-bold text-text mb-4">
+            {t('onboarding.user_check.title')}
+          </h1>
+          <p className="text-text/70 mb-8">
+            {t('onboarding.user_check.description')}
+          </p>
+          
+          <div className="space-y-4">
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={handleNewUser}
+              className="w-full bg-primary text-white py-3 px-6 rounded-xl font-semibold shadow-lg"
+            >
+              {t('onboarding.user_check.new_user')}
+            </motion.button>
+            
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={handleReturningUser}
+              className="w-full bg-gray-100 text-gray-700 py-3 px-6 rounded-xl font-semibold border border-gray-300"
+            >
+              {t('onboarding.user_check.returning_user')}
+            </motion.button>
+          </div>
+          
+          <p className="text-xs text-gray-500 mt-6">
+            {t('onboarding.user_check.help_text')}
+          </p>
+        </div>
+      </div>
+    </motion.div>
+  )
+
   const renderStep = () => {
     switch (step) {
       case 'language': return renderLanguageSelection()
+      case 'user-check': return renderUserCheckStep()
       case 'video': return renderVideo()
       case 'rabbit-name': return renderRabbitNameStep()
       case 'user-name': return renderUserNameStep()

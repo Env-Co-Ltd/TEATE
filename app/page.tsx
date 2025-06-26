@@ -61,6 +61,31 @@ export default function HomePage() {
   const [currentMood, setCurrentMood] = useState(3) // 現在の気分レベル
   const [loggedMood, setLoggedMood] = useState<number | null>(null) // 記録された気分レベル
   const [hasLoggedToday, setHasLoggedToday] = useState(false)
+  const [authSuccessMessage, setAuthSuccessMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    // URLパラメータから認証成功メッセージを確認
+    const urlParams = new URLSearchParams(window.location.search)
+    const authSuccess = urlParams.get('auth_success') === 'true'
+    const returningUser = urlParams.get('returning_user') === 'true'
+    
+    if (authSuccess) {
+      if (returningUser) {
+        setAuthSuccessMessage(t('home.auth_success_returning'))
+      } else {
+        setAuthSuccessMessage(t('home.auth_success_new'))
+      }
+      
+      // URLパラメータをクリア
+      const newUrl = window.location.pathname
+      window.history.replaceState({}, '', newUrl)
+      
+      // 3秒後にメッセージを非表示
+      setTimeout(() => {
+        setAuthSuccessMessage(null)
+      }, 3000)
+    }
+  }, [t])
 
   useEffect(() => {
     // 認証状態に基づいてリダイレクト
@@ -200,6 +225,20 @@ export default function HomePage() {
             <div className="flex justify-center">
               <ConnectionStatus />
             </div>
+
+            {/* 認証成功メッセージ */}
+            {authSuccessMessage && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="flex justify-center"
+              >
+                <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-2 rounded-lg text-sm text-center max-w-sm">
+                  {authSuccessMessage}
+                </div>
+              </motion.div>
+            )}
 
             {/* グリーティングと日付 */}
             <motion.div

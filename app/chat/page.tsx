@@ -36,7 +36,7 @@ declare global {
 // 型がなければ window.SpeechRecognition を any で扱う
 
 type MySpeechRecognition = typeof window extends { webkitSpeechRecognition: infer T } ? T : any;
-type MySpeechRecognitionEvent = Event & { results: { [key: number]: { [key: number]: { transcript: string } } } };
+type MySpeechRecognitionEvent = Event & { results: { [key: number]: { [key: number]: { transcript: string } } } }
 type MySpeechRecognitionErrorEvent = Event & { error: string };
 
 // 2. recognitionRef の型を MySpeechRecognition | null に
@@ -67,8 +67,14 @@ export default function ChatPage() {
   };
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    console.log('チャットページ初期化:', { user, language, rabbitName })
+    loadChatHistory()
+  }, [user, language])
+
+  useEffect(() => {
+    console.log('スクロール位置調整')
+    scrollToBottom()
+  }, [messages])
 
   // セッションIDを生成
   useEffect(() => {
@@ -304,16 +310,20 @@ export default function ChatPage() {
   // 音声認識を開始/停止
   const toggleSpeechRecognition = () => {
     if (!isSpeechSupported) {
-      alert('お使いのブラウザは音声認識をサポートしていません。');
+      alert(t('speech.not_supported') || 'お使いのブラウザは音声認識をサポートしていません。');
       return;
     }
-
     if (isListening) {
       recognitionRef.current?.stop();
       setIsListening(false);
     } else {
-      recognitionRef.current?.start();
-      setIsListening(true);
+      try {
+        recognitionRef.current?.start();
+        setIsListening(true);
+      } catch (error) {
+        console.error('音声認識の開始に失敗:', error);
+        setIsListening(false);
+      }
     }
   };
 
@@ -325,6 +335,10 @@ export default function ChatPage() {
         audioRef.current.pause();
         audioRef.current = null;
       }
+      // ブラウザのSpeech Synthesis APIも停止
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
       setIsPlaying(false);
       setCurrentPlayingMessage(null);
       return;
@@ -333,6 +347,8 @@ export default function ChatPage() {
     try {
       setIsPlaying(true);
       setCurrentPlayingMessage(messageIndex);
+
+      console.log('TTS request for text:', text);
 
       const response = await fetch('/api/openai', {
         method: 'POST',
@@ -346,8 +362,51 @@ export default function ChatPage() {
         }),
       });
 
+      console.log('TTS response status:', response.status);
+
+      if (response.status === 503) {
+        // フォールバック：ブラウザのSpeech Synthesis APIを使用
+        console.log('Using browser Speech Synthesis API as fallback');
+        
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+          const utterance = new SpeechSynthesisUtterance(text);
+          
+          // 言語設定
+          const speechLang = language === 'ja' ? 'ja-JP' : 
+                           language === 'en' ? 'en-US' :
+                           language === 'zh' ? 'zh-CN' :
+                           language === 'ko' ? 'ko-KR' :
+                           language === 'es' ? 'es-ES' :
+                           language === 'fr' ? 'fr-FR' :
+                           language === 'de' ? 'de-DE' :
+                           language === 'hi' ? 'hi-IN' :
+                           language === 'ar' ? 'ar-SA' : 'ja-JP';
+          
+          utterance.lang = speechLang;
+          utterance.rate = 0.9;
+          utterance.pitch = 1.1;
+          utterance.volume = 0.8;
+          
+          utterance.onend = () => {
+            setIsPlaying(false);
+            setCurrentPlayingMessage(null);
+          };
+          
+          utterance.onerror = (error) => {
+            console.error('Speech synthesis error:', error);
+            setIsPlaying(false);
+            setCurrentPlayingMessage(null);
+          };
+          
+          window.speechSynthesis.speak(utterance);
+        } else {
+          throw new Error('Speech synthesis not supported');
+        }
+        return;
+      }
+
       if (!response.ok) {
-        throw new Error('TTS API request failed');
+        throw new Error(`TTS API request failed: ${response.status}`);
       }
 
       const audioBlob = await response.blob();
@@ -370,10 +429,51 @@ export default function ChatPage() {
       };
       
       await audioRef.current.play();
+
     } catch (error) {
       console.error('Failed to play TTS:', error);
-      setIsPlaying(false);
-      setCurrentPlayingMessage(null);
+      
+      // エラー時のフォールバック：ブラウザのSpeech Synthesis API
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        console.log('Using browser Speech Synthesis API due to error');
+        try {
+          const utterance = new SpeechSynthesisUtterance(text);
+          
+          const speechLang = language === 'ja' ? 'ja-JP' : 
+                           language === 'en' ? 'en-US' :
+                           language === 'zh' ? 'zh-CN' :
+                           language === 'ko' ? 'ko-KR' :
+                           language === 'es' ? 'es-ES' :
+                           language === 'fr' ? 'fr-FR' :
+                           language === 'de' ? 'de-DE' :
+                           language === 'hi' ? 'hi-IN' :
+                           language === 'ar' ? 'ar-SA' : 'ja-JP';
+          
+          utterance.lang = speechLang;
+          utterance.rate = 0.9;
+          utterance.pitch = 1.1;
+          utterance.volume = 0.8;
+          
+          utterance.onend = () => {
+            setIsPlaying(false);
+            setCurrentPlayingMessage(null);
+          };
+          
+          utterance.onerror = () => {
+            setIsPlaying(false);
+            setCurrentPlayingMessage(null);
+          };
+          
+          window.speechSynthesis.speak(utterance);
+        } catch (fallbackError) {
+          console.error('Speech synthesis fallback failed:', fallbackError);
+          setIsPlaying(false);
+          setCurrentPlayingMessage(null);
+        }
+      } else {
+        setIsPlaying(false);
+        setCurrentPlayingMessage(null);
+      }
     }
   };
 
@@ -392,6 +492,7 @@ export default function ChatPage() {
     // ユーザーメッセージをデータベースに保存
     await saveMessageToDatabase(inputValue, 'user');
     
+    const messageToSend = inputValue;
     setInputValue('');
     setIsLoading(true);
 
@@ -399,24 +500,32 @@ export default function ChatPage() {
     setMessages(prev => [...prev, { text: '...', sender: 'assistant', timestamp: '', isTyping: true }]);
 
     try {
+      console.log('Sending chat request:', { message: messageToSend, type: 'chat', language, rabbitName });
+      
       const response = await fetch('/api/openai', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ 
-          message: inputValue, 
+          message: messageToSend, 
           type: 'chat', 
           language: language,
           rabbitName: rabbitName 
         }),
       });
 
+      console.log('API response status:', response.status);
+
       if (!response.ok) {
-        throw new Error('API request failed');
+        const errorText = await response.text();
+        console.error('API Error:', errorText);
+        throw new Error(`API request failed: ${response.status} - ${errorText}`);
       }
 
       const data = await response.json();
+      console.log('API response data:', data);
+      
       const assistantMessage: Message = {
         text: data.response,
         sender: 'assistant',
@@ -432,7 +541,7 @@ export default function ChatPage() {
     } catch (error) {
       console.error('Failed to get response from OpenAI:', error);
       const errorMessage: Message = {
-        textKey: 'chat.errorMessage',
+        text: t('chat.errorMessage') || 'エラーが発生しました。しばらく待ってからもう一度お試しください。',
         sender: 'assistant',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };

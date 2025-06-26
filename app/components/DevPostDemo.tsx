@@ -4,12 +4,14 @@ import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLanguage } from '../providers/LanguageProvider'
 import { useSupabase } from '../providers/SupabaseProvider'
-import { Play, Pause, RotateCcw, Volume2, VolumeX, Music, Volume1, Volume, ArrowDown, Heart, Brain, Zap, Users, Star, ArrowRight } from 'lucide-react'
+import { Play, Pause, RotateCcw, Volume2, VolumeX, Music, Volume1, Volume, ArrowDown, Heart, Brain, Zap, Users, Star, ArrowRight, Award, Globe, LucideIcon } from 'lucide-react'
 
 interface DemoSection {
   id: string
   title: string
   description: string
+  icon: LucideIcon
+  color: string
   duration: number
   component: React.ReactNode
 }
@@ -20,27 +22,33 @@ export function DevPostDemo() {
   const [progress, setProgress] = useState(0)
   const [totalTime, setTotalTime] = useState(0)
 
-  const [demoSections] = useState([
+  const [demoSections] = useState<DemoSection[]>([
     {
       id: 'breathing',
       title: 'Breathing Exercise',
       description: 'Guided breathing exercises for stress relief',
       icon: Heart,
-      color: 'bg-blue-500'
+      color: 'bg-blue-500',
+      duration: 30,
+      component: <div>Breathing Exercise Demo</div>
     },
     {
       id: 'chat',
       title: 'AI Chat Support',
       description: '24/7 mental health support with AI',
       icon: Brain,
-      color: 'bg-green-500'
+      color: 'bg-green-500',
+      duration: 45,
+      component: <div>AI Chat Demo</div>
     },
     {
       id: 'tracking',
       title: 'Mood Tracking',
       description: 'Track your daily mood and patterns',
       icon: Star,
-      color: 'bg-purple-500'
+      color: 'bg-purple-500',
+      duration: 30,
+      component: <div>Mood Tracking Demo</div>
     }
   ])
 

@@ -457,6 +457,20 @@ export default function SettingsPage() {
     }
   }
 
+  const handleResetOnboarding = () => {
+    if (confirm(t('settings.confirm_reset_onboarding'))) {
+      // オンボーディング関連のデータをクリア
+      localStorage.removeItem('onboarding_completed')
+      localStorage.removeItem('rabbitName')
+      localStorage.removeItem('userName')
+      
+      console.log('Onboarding data cleared, redirecting to onboarding')
+      
+      // オンボーディングページに移動
+      router.push('/onboarding')
+    }
+  }
+
   const settingSections: SettingSection[] = [
     ...(
       !isStandalone ? [
@@ -530,6 +544,13 @@ export default function SettingsPage() {
           value: settings.rabbitName,
           onChange: (value: string) => saveSettings('rabbitName', value),
           placeholder: t('settings.enter_rabbit_name')
+        },
+        {
+          label: t('settings.reset_onboarding'),
+          type: 'button',
+          value: '',
+          onChange: handleResetOnboarding,
+          description: t('settings.reset_onboarding_description')
         }
       ]
     },

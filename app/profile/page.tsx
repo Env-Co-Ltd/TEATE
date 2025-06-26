@@ -13,7 +13,11 @@ function ProfileContent() {
   const { user, supabase, loading } = useSupabase()
   const { t, language: mainLanguage } = useLanguage()
   const router = useRouter()
-  const [isLoading, setIsLoading] = useState(false)
+  const [loadingStates, setLoadingStates] = useState({
+    export: false,
+    logout: false,
+    delete: false
+  })
   const [userStats, setUserStats] = useState({
     totalMoodLogs: 0,
     totalBreathingSessions: 0,
@@ -119,14 +123,14 @@ function ProfileContent() {
   }
 
   const handleLogout = async () => {
-    setIsLoading(true)
+    setLoadingStates(prev => ({ ...prev, logout: true }))
     try {
       await supabase.auth.signOut()
       router.push('/')
     } catch (error) {
       console.error('Logout error:', error)
     } finally {
-      setIsLoading(false)
+      setLoadingStates(prev => ({ ...prev, logout: false }))
     }
   }
 
@@ -135,26 +139,52 @@ function ProfileContent() {
       return
     }
 
-    setIsLoading(true)
+    // 追加確認
+    const finalConfirm = confirm(tProfile('final_delete_confirmation') || '本当にアカウントを削除しますか？この操作は取り消せません。')
+    if (!finalConfirm) {
+      return
+    }
+
+    setLoadingStates(prev => ({ ...prev, delete: true }))
     try {
-      // ユーザーデータの削除（RLSにより自動的に関連データも削除される）
-      const { error } = await supabase.auth.admin.deleteUser(user!.id)
+      // サーバーサイドのAPIエンドポイントを呼び出し
+      const response = await fetch('/api/delete-user', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to delete account')
+      }
+
+      const result = await response.json()
+      console.log('Account deletion result:', result)
+
+      // ローカルストレージをクリア
+      if (typeof window !== 'undefined') {
+        localStorage.clear()
+      }
+
+      // 成功メッセージを表示
+      alert(tProfile('account_deleted_success') || 'アカウントが削除されました。')
       
-      if (error) throw error
-      
-      router.push('/')
+      // ホームページにリダイレクト
+      window.location.href = '/'
     } catch (error) {
       console.error('Delete account error:', error)
-      alert(tProfile('delete_account_failed'))
+      alert(tProfile('delete_account_failed') || 'アカウントの削除に失敗しました。')
     } finally {
-      setIsLoading(false)
+      setLoadingStates(prev => ({ ...prev, delete: false }))
     }
   }
 
   const handleExportData = async () => {
     if (!user) return
 
-    setIsLoading(true)
+    setLoadingStates(prev => ({ ...prev, export: true }))
     try {
       // 全データの取得
       const [moodLogs, breathingSessions, gratitudeLogs, panicLogs] = await Promise.all([
@@ -191,7 +221,7 @@ function ProfileContent() {
       console.error('Export data error:', error)
       alert(tProfile('export_data_failed'))
     } finally {
-      setIsLoading(false)
+      setLoadingStates(prev => ({ ...prev, export: false }))
     }
   }
 
@@ -323,31 +353,31 @@ function ProfileContent() {
               {/* Export Data */}
               <button
                 onClick={handleExportData}
-                disabled={isLoading}
+                disabled={loadingStates.export}
                 className="w-full flex items-center justify-center space-x-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-6 py-3 transition-colors disabled:opacity-50"
               >
                 <Download className="w-5 h-5" />
-                <span>{tProfile('export_data')}</span>
+                <span>{loadingStates.export ? tProfile('exporting') : tProfile('export_data')}</span>
               </button>
 
               {/* Logout */}
               <button
                 onClick={handleLogout}
-                disabled={isLoading}
+                disabled={loadingStates.logout}
                 className="w-full flex items-center justify-center space-x-3 bg-gray-600 hover:bg-gray-700 text-white rounded-lg px-6 py-3 transition-colors disabled:opacity-50"
               >
                 <LogOut className="w-5 h-5" />
-                <span>{t('header.logout')}</span>
+                <span>{loadingStates.logout ? tProfile('logging_out') : t('header.logout')}</span>
               </button>
 
               {/* Delete Account */}
               <button
                 onClick={handleDeleteAccount}
-                disabled={isLoading}
+                disabled={loadingStates.delete}
                 className="w-full flex items-center justify-center space-x-3 bg-red-600 hover:bg-red-700 text-white rounded-lg px-6 py-3 transition-colors disabled:opacity-50"
               >
                 <Trash2 className="w-5 h-5" />
-                <span>{tProfile('delete_account')}</span>
+                <span>{loadingStates.delete ? tProfile('deleting') : tProfile('delete_account')}</span>
               </button>
             </div>
 

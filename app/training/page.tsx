@@ -20,7 +20,7 @@ export default function TrainingPage() {
   const { supabase, user } = useSupabase()
   const [currentStep, setCurrentStep] = useState<TrainingStep>('breathing')
   const [reflectionAnswers, setReflectionAnswers] = useState<Record<string, boolean>>({})
-  const [finalMood, setFinalMood] = useState<number | null>(null)
+  const [finalMood, setFinalMood] = useState<number>(3)
   const [gratitudeText, setGratitudeText] = useState('')
   const router = useRouter()
   const [isListening, setIsListening] = useState(false)
@@ -403,6 +403,10 @@ export default function TrainingPage() {
         audioRef.current.pause();
         audioRef.current = null;
       }
+      // ブラウザのSpeech Synthesis APIも停止
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
       setIsPlaying(false);
       setCurrentPlayingQuestion(null);
       return;
@@ -411,6 +415,8 @@ export default function TrainingPage() {
     try {
       setIsPlaying(true);
       setCurrentPlayingQuestion(questionId);
+
+      console.log('TTS request for text:', text);
 
       const response = await fetch('/api/openai', {
         method: 'POST',
@@ -424,8 +430,51 @@ export default function TrainingPage() {
         }),
       });
 
+      console.log('TTS response status:', response.status);
+
+      if (response.status === 503) {
+        // フォールバック：ブラウザのSpeech Synthesis APIを使用
+        console.log('Using browser Speech Synthesis API as fallback');
+        
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+          const utterance = new SpeechSynthesisUtterance(text);
+          
+          // 言語設定
+          const speechLang = language === 'ja' ? 'ja-JP' : 
+                           language === 'en' ? 'en-US' :
+                           language === 'zh' ? 'zh-CN' :
+                           language === 'ko' ? 'ko-KR' :
+                           language === 'es' ? 'es-ES' :
+                           language === 'fr' ? 'fr-FR' :
+                           language === 'de' ? 'de-DE' :
+                           language === 'hi' ? 'hi-IN' :
+                           language === 'ar' ? 'ar-SA' : 'ja-JP';
+          
+          utterance.lang = speechLang;
+          utterance.rate = 0.9;
+          utterance.pitch = 1.1;
+          utterance.volume = 0.8;
+          
+          utterance.onend = () => {
+            setIsPlaying(false);
+            setCurrentPlayingQuestion(null);
+          };
+          
+          utterance.onerror = (error) => {
+            console.error('Speech synthesis error:', error);
+            setIsPlaying(false);
+            setCurrentPlayingQuestion(null);
+          };
+          
+          window.speechSynthesis.speak(utterance);
+        } else {
+          throw new Error('Speech synthesis not supported');
+        }
+        return;
+      }
+
       if (!response.ok) {
-        throw new Error('TTS API request failed');
+        throw new Error(`TTS API request failed: ${response.status}`);
       }
 
       const audioBlob = await response.blob();
@@ -450,8 +499,48 @@ export default function TrainingPage() {
       await audioRef.current.play();
     } catch (error) {
       console.error('Failed to play TTS:', error);
-      setIsPlaying(false);
-      setCurrentPlayingQuestion(null);
+      
+      // エラー時のフォールバック：ブラウザのSpeech Synthesis API
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        console.log('Using browser Speech Synthesis API due to error');
+        try {
+          const utterance = new SpeechSynthesisUtterance(text);
+          
+          const speechLang = language === 'ja' ? 'ja-JP' : 
+                           language === 'en' ? 'en-US' :
+                           language === 'zh' ? 'zh-CN' :
+                           language === 'ko' ? 'ko-KR' :
+                           language === 'es' ? 'es-ES' :
+                           language === 'fr' ? 'fr-FR' :
+                           language === 'de' ? 'de-DE' :
+                           language === 'hi' ? 'hi-IN' :
+                           language === 'ar' ? 'ar-SA' : 'ja-JP';
+          
+          utterance.lang = speechLang;
+          utterance.rate = 0.9;
+          utterance.pitch = 1.1;
+          utterance.volume = 0.8;
+          
+          utterance.onend = () => {
+            setIsPlaying(false);
+            setCurrentPlayingQuestion(null);
+          };
+          
+          utterance.onerror = () => {
+            setIsPlaying(false);
+            setCurrentPlayingQuestion(null);
+          };
+          
+          window.speechSynthesis.speak(utterance);
+        } catch (fallbackError) {
+          console.error('Speech synthesis fallback failed:', fallbackError);
+          setIsPlaying(false);
+          setCurrentPlayingQuestion(null);
+        }
+      } else {
+        setIsPlaying(false);
+        setCurrentPlayingQuestion(null);
+      }
     }
   };
 
@@ -531,6 +620,8 @@ export default function TrainingPage() {
 
   // 音声認識の初期化
   useEffect(() => {
+    console.log('音声認識初期化開始:', { language, windowSpeech: typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) })
+    
     if (typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
@@ -542,27 +633,33 @@ export default function TrainingPage() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (recognitionRef.current as any).lang = language === 'ja' ? 'ja-JP' : 'en-US';
       setIsSpeechSupported(true);
+      console.log('音声認識初期化完了:', { lang: (recognitionRef.current as any).lang });
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (recognitionRef.current as any).onresult = (event: any) => {
+        console.log('音声認識結果:', event.results[0][0].transcript);
         const transcript = event.results[0][0].transcript;
         setGratitudeText(transcript);
         setIsListening(false);
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (recognitionRef.current as any).onerror = () => {
+      (recognitionRef.current as any).onerror = (error: any) => {
+        console.error('音声認識エラー:', error);
         setIsListening(false);
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (recognitionRef.current as any).onend = () => {
+        console.log('音声認識終了');
         setIsListening(false);
       };
+    } else {
+      console.warn('音声認識は利用できません');
     }
   }, [language]);
 
   const toggleSpeechRecognition = () => {
     if (!isSpeechSupported) {
-      alert('お使いのブラウザは音声認識をサポートしていません。');
+      alert(t('speech.not_supported') || 'お使いのブラウザは音声認識をサポートしていません。');
       return;
     }
     if (isListening) {
@@ -570,9 +667,14 @@ export default function TrainingPage() {
       (recognitionRef.current as any)?.stop();
       setIsListening(false);
     } else {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (recognitionRef.current as any)?.start();
-      setIsListening(true);
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (recognitionRef.current as any)?.start();
+        setIsListening(true);
+      } catch (error) {
+        console.error('音声認識の開始に失敗:', error);
+        setIsListening(false);
+      }
     }
   };
 

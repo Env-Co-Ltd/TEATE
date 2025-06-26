@@ -16,6 +16,8 @@ export default function LoginPage() {
   const searchParams = useSearchParams()
   const [isClient, setIsClient] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fromOnboarding, setFromOnboarding] = useState(false)
+  const [isReturningUser, setIsReturningUser] = useState(false)
 
   useEffect(() => {
     setIsClient(true)
@@ -23,6 +25,13 @@ export default function LoginPage() {
     // URLパラメータからエラーを取得
     const errorParam = searchParams.get('error')
     const messageParam = searchParams.get('message')
+    
+    // オンボーディングからの遷移を検出
+    const fromParam = searchParams.get('from')
+    const returningParam = searchParams.get('returning')
+    
+    setFromOnboarding(fromParam === 'onboarding')
+    setIsReturningUser(returningParam === 'true')
     
     if (errorParam && messageParam) {
       setError(decodeURIComponent(messageParam))
@@ -91,11 +100,31 @@ export default function LoginPage() {
               </motion.div>
               
               <h1 className="text-2xl font-bold text-text mb-2">
-                {t('login.welcome')}
+                {fromOnboarding && isReturningUser 
+                  ? t('login.returning_user_title')
+                  : t('login.welcome')
+                }
               </h1>
               <p className="text-text/70">
-                {t('login.subtitle')}
+                {fromOnboarding && isReturningUser 
+                  ? t('login.returning_user_subtitle')
+                  : t('login.subtitle')
+                }
               </p>
+              
+              {/* 返却ユーザー向けの追加説明 */}
+              {fromOnboarding && isReturningUser && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.5 }}
+                  className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg"
+                >
+                  <p className="text-sm text-blue-700">
+                    {t('login.returning_user_explanation')}
+                  </p>
+                </motion.div>
+              )}
             </div>
 
             {/* Error Message */}
@@ -160,8 +189,8 @@ export default function LoginPage() {
                 </motion.div>
               )}
 
-              {/* Divider - Supabase接続時のみ表示 */}
-              {isConnected && (
+              {/* Divider - Supabase接続時かつ返却ユーザーでない場合のみ表示 */}
+              {isConnected && !(fromOnboarding && isReturningUser) && (
                 <div className="relative">
                   <div className="absolute inset-0 flex items-center">
                     <div className="w-full border-t border-gray-300" />
@@ -172,16 +201,18 @@ export default function LoginPage() {
                 </div>
               )}
 
-              {/* Guest Login Button */}
-              <motion.button
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 }}
-                onClick={handleGuestLogin}
-                className="w-full bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium py-3 px-4 rounded-lg transition-colors duration-200"
-              >
-                {t('login.continue_as_guest')}
-              </motion.button>
+              {/* Guest Login Button - 返却ユーザーの場合は非表示 */}
+              {!(fromOnboarding && isReturningUser) && (
+                <motion.button
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.5 }}
+                  onClick={handleGuestLogin}
+                  className="w-full bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium py-3 px-4 rounded-lg transition-colors duration-200"
+                >
+                  {t('login.continue_as_guest')}
+                </motion.button>
+              )}
             </div>
 
             {/* Features */}

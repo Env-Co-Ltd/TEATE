@@ -101,7 +101,7 @@ export function QuickSetup() {
               <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
                 completedSteps.includes(step.id) ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-600'
               }`}>
-                {completedSteps.includes(step.id) ? '✓' : step.icon}
+                {completedSteps.includes(step.id) ? '✓' : <step.icon className="w-4 h-4" />}
                 </div>
                 <div className="flex-1">
                 <h3 className="font-medium text-gray-800">{step.title}</h3>

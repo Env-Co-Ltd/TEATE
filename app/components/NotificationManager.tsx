@@ -10,6 +10,15 @@ declare global {
   interface Window {
     bedtimeNotificationTimer?: NodeJS.Timeout;
   }
+  
+  interface BeforeInstallPromptEvent extends Event {
+    readonly platforms: string[];
+    readonly userChoice: Promise<{
+      outcome: 'accepted' | 'dismissed';
+      platform: string;
+    }>;
+    prompt(): Promise<void>;
+  }
 }
 
 interface Notification {

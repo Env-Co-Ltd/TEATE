@@ -4,7 +4,8 @@ import OpenAI from 'openai'
 // 翻訳関数
 async function translateText(text: string, targetLanguage: string) {
   if (!process.env.OPENAI_API_KEY) {
-    throw new Error('OpenAI API key is not configured')
+    // APIキーがない場合は元のテキストをそのまま返す
+    return text
     }
 
     const openai = new OpenAI({

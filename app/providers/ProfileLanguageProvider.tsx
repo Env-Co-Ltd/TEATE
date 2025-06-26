@@ -157,6 +157,61 @@ const profileTranslations: any = {
     de: 'Datenexport fehlgeschlagen.',
     hi: 'डेटा निर्यात करने में विफल।',
     ar: 'فشل في تصدير البيانات.'
+  },
+  final_delete_confirmation: {
+    ja: '本当にアカウントを削除しますか？この操作は取り消せません。',
+    en: 'Are you really sure you want to delete your account? This action cannot be undone.',
+    zh: '您真的确定要删除账户吗？此操作无法撤销。',
+    ko: '정말로 계정을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
+    es: '¿Realmente estás seguro de que quieres eliminar tu cuenta? Esta acción no se puede deshacer.',
+    fr: 'Êtes-vous vraiment sûr de vouloir supprimer votre compte ? Cette action ne peut pas être annulée.',
+    de: 'Sind Sie wirklich sicher, dass Sie Ihr Konto löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.',
+    hi: 'क्या आप वास्तव में अपना खाता हटाना चाहते हैं? यह क्रिया पूर्ववत नहीं की जा सकती।',
+    ar: 'هل أنت متأكد حقًا من أنك تريد حذف حسابك؟ لا يمكن التراجع عن هذا الإجراء.'
+  },
+  account_deleted_success: {
+    ja: 'アカウントが正常に削除されました。ご利用いただきありがとうございました。',
+    en: 'Account deleted successfully. Thank you for using our service.',
+    zh: '账户已成功删除。感谢您使用我们的服务。',
+    ko: '계정이 성공적으로 삭제되었습니다. 서비스를 이용해 주셔서 감사합니다.',
+    es: 'Cuenta eliminada exitosamente. Gracias por usar nuestro servicio.',
+    fr: 'Compte supprimé avec succès. Merci d\'avoir utilisé notre service.',
+    de: 'Konto erfolgreich gelöscht. Vielen Dank, dass Sie unseren Service genutzt haben.',
+    hi: 'खाता सफलतापूर्वक हटा दिया गया। हमारी सेवा का उपयोग करने के लिए धन्यवाद।',
+    ar: 'تم حذف الحساب بنجاح. شكرًا لاستخدام خدمتنا.'
+  },
+  exporting: {
+    ja: 'エクスポート中...',
+    en: 'Exporting...',
+    zh: '导出中...',
+    ko: '내보내는 중...',
+    es: 'Exportando...',
+    fr: 'Exportation...',
+    de: 'Exportiere...',
+    hi: 'निर्यात कर रहे हैं...',
+    ar: 'جاري التصدير...'
+  },
+  logging_out: {
+    ja: 'ログアウト中...',
+    en: 'Logging out...',
+    zh: '退出中...',
+    ko: '로그아웃 중...',
+    es: 'Cerrando sesión...',
+    fr: 'Déconnexion...',
+    de: 'Abmelden...',
+    hi: 'लॉग आउट कर रहे हैं...',
+    ar: 'جاري تسجيل الخروج...'
+  },
+  deleting: {
+    ja: '削除中...',
+    en: 'Deleting...',
+    zh: '删除中...',
+    ko: '삭제 중...',
+    es: 'Eliminando...',
+    fr: 'Suppression...',
+    de: 'Löschen...',
+    hi: 'हटा रहे हैं...',
+    ar: 'جاري الحذف...'
   }
 };
 

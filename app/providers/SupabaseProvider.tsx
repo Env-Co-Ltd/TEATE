@@ -19,6 +19,7 @@ type SupabaseContextType = {
   isConnected: boolean
   authState: AuthState
   checkAuthState: () => void
+  syncLocalData: (userId: string) => Promise<void>
 };
 
 const SupabaseContext = createContext<SupabaseContextType | undefined>(undefined)
@@ -48,6 +49,10 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
     const authMethod = localStorage.getItem('auth_method')
     let isOnboardingCompleted = !!localStorage.getItem('onboarding_completed')
     
+    // 現在のURLを確認
+    const currentUrl = typeof window !== 'undefined' ? window.location.href : ''
+    const isReturningUserLogin = currentUrl.includes('/login') && currentUrl.includes('from=onboarding&returning=true')
+    
     // Supabaseユーザーの場合、オンボーディングを完了済みとして扱う
     if (user && !isOnboardingCompleted) {
       localStorage.setItem('onboarding_completed', 'true')
@@ -58,8 +63,17 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
     let shouldRedirect = false
     let redirectTo: string | null = null
     
+    // 返却ユーザーのログインページの場合は、オンボーディング完了チェックをスキップ
+    if (isReturningUserLogin) {
+      console.log('Returning user login detected, staying on login page')
+      // ログイン画面に留まらせる（リダイレクトしない）
+      isAuthenticated = false
+      shouldRedirect = false
+      redirectTo = null
+    }
     // オンボーディング未完了の場合は、認証方法に関係なくオンボーディングにリダイレクト
-    if (!isOnboardingCompleted) {
+    else if (!isOnboardingCompleted) {
+      console.log('Onboarding not completed, redirecting to onboarding')
       shouldRedirect = true
       redirectTo = '/onboarding'
       // オンボーディング中は認証済みとして扱う（リダイレクトループを防ぐため）
@@ -110,9 +124,57 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
   }, [supabase])
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       setUser(session?.user ?? null)
       setLoading(false)
+      
+      // 返却ユーザーのログイン時のみローカルデータを自動同期
+      if (event === 'SIGNED_IN' && session?.user) {
+        // URLを確認して返却ユーザーからのログインかチェック
+        const currentUrl = typeof window !== 'undefined' ? window.location.href : ''
+        const isReturningUserLogin = currentUrl.includes('from=onboarding&returning=true')
+        
+        if (isReturningUserLogin) {
+          const hasLocalData = Object.keys(localStorage).some(key => 
+            key.startsWith('mood_') || 
+            key.startsWith('gratitude_') || 
+            key === 'panic_attack_logs'
+          )
+          
+          if (hasLocalData) {
+            // より安全なデータ同期：以前のユーザーIDと一致するかチェック
+            const previousUserId = localStorage.getItem('previous_supabase_user_id')
+            
+            if (previousUserId === session.user.id) {
+              console.log('Auto-syncing local data for returning user (user ID verified)')
+              try {
+                await syncLocalData(session.user.id)
+              } catch (error) {
+                console.error('Auto-sync failed:', error)
+              }
+            } else {
+              console.log('Different user detected, clearing local data to prevent mix-up')
+              // 違うユーザーの場合はローカルデータをクリア
+              const keysToRemove = Object.keys(localStorage).filter(key => 
+                key.startsWith('mood_') || 
+                key.startsWith('gratitude_') || 
+                key === 'panic_attack_logs' ||
+                key.startsWith('mood_time_') ||
+                key.startsWith('mood_source_') ||
+                key.startsWith('training_moods_')
+              )
+              keysToRemove.forEach(key => localStorage.removeItem(key))
+            }
+            
+            // 現在のユーザーIDを保存
+            localStorage.setItem('previous_supabase_user_id', session.user.id)
+          }
+        } else {
+          console.log('Regular login detected, skipping auto-sync')
+          // 通常ログインでもユーザーIDは保存しておく
+          localStorage.setItem('previous_supabase_user_id', session.user.id)
+        }
+      }
     })
 
     return () => subscription.unsubscribe()
@@ -218,7 +280,7 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
   };
 
   return (
-    <SupabaseContext.Provider value={{ supabase, user, loading, isConnected, authState, checkAuthState }}>
+    <SupabaseContext.Provider value={{ supabase, user, loading, isConnected, authState, checkAuthState, syncLocalData }}>
       {children}
     </SupabaseContext.Provider>
   )

@@ -447,6 +447,28 @@ ar: 'أدخل الاسم'
     hi: 'आज का लॉग समय',
     ar: 'وقت التسجيل اليوم'
   },
+  'home.auth_success_returning': {
+    ja: 'ログイン成功！データが引き継がれました',
+    en: 'Login successful! Your data has been transferred',
+    zh: '登录成功！您的数据已转移',
+    ko: '로그인 성공! 데이터가 이어받기되었습니다',
+    es: '¡Inicio de sesión exitoso! Sus datos han sido transferidos',
+    fr: 'Connexion réussie ! Vos données ont été transférées',
+    de: 'Anmeldung erfolgreich! Ihre Daten wurden übertragen',
+    hi: 'लॉगिन सफल! आपका डेटा स्थानांतरित किया गया है',
+    ar: 'تسجيل الدخول ناجح! تم نقل بياناتك'
+  },
+  'home.auth_success_new': {
+    ja: 'ログイン成功！アカウントが作成されました',
+    en: 'Login successful! Account has been created',
+    zh: '登录成功！账户已创建',
+    ko: '로그인 성공! 계정이 생성되었습니다',
+    es: '¡Inicio de sesión exitoso! La cuenta ha sido creada',
+    fr: 'Connexion réussie ! Le compte a été créé',
+    de: 'Anmeldung erfolgreich! Konto wurde erstellt',
+    hi: 'लॉगिन सफल! खाता बनाया गया है',
+    ar: 'تسجيل الدخول ناجح! تم إنشاء الحساب'
+  },
   'header.settings': {
     ja: '設定',
     en: 'Settings',
@@ -2902,6 +2924,39 @@ ar: 'أدخل الاسم'
     hi: 'त्रुटि बंद करें',
     ar: 'إغلاق الخطأ'
   },
+  'login.returning_user_title': {
+    ja: 'データを引き継いでログイン',
+    en: 'Login to Transfer Data',
+    zh: '登录以转移数据',
+    ko: '데이터를 이어받기 위해 로그인',
+    es: 'Iniciar sesión para transferir datos',
+    fr: 'Se connecter pour transférer les données',
+    de: 'Anmelden, um Daten zu übertragen',
+    hi: 'डेटा स्थानांतरित करने के लिए लॉगिन करें',
+    ar: 'تسجيل الدخول لنقل البيانات'
+  },
+  'login.returning_user_subtitle': {
+    ja: '以前のデータを新しいアカウントに引き継ぎます',
+    en: 'Transfer your previous data to a new account',
+    zh: '将您的先前数据转移到新账户',
+    ko: '이전 데이터를 새 계정으로 이전합니다',
+    es: 'Transfiere tus datos anteriores a una nueva cuenta',
+    fr: 'Transférez vos données précédentes vers un nouveau compte',
+    de: 'Übertragen Sie Ihre vorherigen Daten auf ein neues Konto',
+    hi: 'अपने पिछले डेटा को नए खाते में स्थानांतरित करें',
+    ar: 'انقل بياناتك السابقة إلى حساب جديد'
+  },
+  'login.returning_user_explanation': {
+    ja: 'ログイン後、既存のデータがある場合は引き継がれ、ない場合は初回設定を行います。',
+    en: 'After login, existing data will be transferred if available, or initial setup will be performed.',
+    zh: '登录后，如果有现有数据将被转移，否则将进行初始设置。',
+    ko: '로그인 후 기존 데이터가 있으면 이전되고, 없으면 초기 설정을 진행합니다.',
+    es: 'Después del inicio de sesión, los datos existentes se transferirán si están disponibles, o se realizará la configuración inicial.',
+    fr: 'Après la connexion, les données existantes seront transférées si disponibles, ou la configuration initiale sera effectuée.',
+    de: 'Nach der Anmeldung werden vorhandene Daten übertragen, falls verfügbar, oder die Ersteinrichtung wird durchgeführt.',
+    hi: 'लॉगिन के बाद, मौजूदा डेटा उपलब्ध होने पर स्थानांतरित किया जाएगा, या प्रारंभिक सेटअप किया जाएगा।',
+    ar: 'بعد تسجيل الدخول، سيتم نقل البيانات الموجودة إذا كانت متاحة، أو سيتم إجراء الإعداد الأولي.'
+  },
   // プライバシーポリシー関連の翻訳
   'privacy.title': {
     ja: 'プライバシーポリシー',
@@ -3371,7 +3426,7 @@ ar: 'أدخل الاسم'
     en: 'Breathing exercises',
     zh: '呼吸练习',
     ko: '호흡 운동',
-    es: 'Ejercicios de respiración',
+    es: 'Ejercicio de respiración',
     fr: 'Exercices de respiration',
     de: 'Atemübungen',
     hi: 'श्वास व्यायाम',
@@ -3750,7 +3805,7 @@ ar: 'أدخل الاسم'
     fr: "Installez sur l'écran d'accueil pour une expérience complète.",
     de: 'Installiere auf dem Startbildschirm für das volle App-Erlebnis.',
     hi: 'बेहतर अनुभव के लिए ऐप इंस्टॉल करें',
-    ar: 'قم بتثبيت التطبيق لتجربة أفضل'
+    ar: 'قم بتثبيت التطبيق لتجربة التطبيق الكاملة.'
   },
   'header.install_button': {
     ja: 'インストール',
@@ -3839,6 +3894,127 @@ ar: 'أدخل الاسم'
     de: 'Audio wird initialisiert...',
     hi: 'ऑडियो प्रारंभ कर रहे हैं...',
     ar: 'تهيئة الصوت...'
+  },
+  'speech.not_supported': {
+    ja: 'お使いのブラウザは音声認識をサポートしていません。',
+    en: 'Your browser does not support speech recognition.',
+    zh: '您的浏览器不支持语音识别。',
+    ko: '사용 중인 브라우저는 음성 인식을 지원하지 않습니다.',
+    es: 'Su navegador no admite el reconocimiento de voz.',
+    fr: 'Votre navigateur ne prend pas en charge la reconnaissance vocale.',
+    de: 'Ihr Browser unterstützt keine Spracherkennung.',
+    hi: 'आपका ब्राउज़र भाषण पहचान का समर्थन नहीं करता।',
+    ar: 'المتصفح الخاص بك لا يدعم التعرف على الكلام.'
+  },
+  'speech.input': {
+    ja: '音声入力',
+    en: 'Voice input',
+    zh: '语音输入',
+    ko: '음성 입력',
+    es: 'Entrada de voz',
+    fr: 'Saisie vocale',
+    de: 'Spracheingabe',
+    hi: 'आवाज़ इनपुट',
+    ar: 'إدخال صوتي'
+  },
+  'speech.stop_input': {
+    ja: '音声入力を停止',
+    en: 'Stop voice input',
+    zh: '停止语音输入',
+    ko: '음성 입력 중지',
+    es: 'Detener entrada de voz',
+    fr: 'Arrêter la saisie vocale',
+    de: 'Spracheingabe stoppen',
+    hi: 'आवाज़ इनपुट रोकें',
+    ar: 'إيقاف الإدخال الصوتي'
+  },
+  'onboarding.user_check.title': {
+    ja: 'おかえりなさい',
+    en: 'Welcome back',
+    zh: '欢迎回来',
+    ko: '다시 오신 것을 환영합니다',
+    es: 'Bienvenido de vuelta',
+    fr: 'Bon retour',
+    de: 'Willkommen zurück',
+    hi: 'वापसी पर स्वागत है',
+    ar: 'مرحبا بعودتك'
+  },
+  'onboarding.user_check.description': {
+    ja: 'TE・A・TEを以前にご利用いただいたことはありますか？',
+    en: 'Have you used TE・A・TE before?',
+    zh: '您以前使用过 TE・A・TE 吗？',
+    ko: '이전에 TE・A・TE를 사용해 보신 적이 있나요？',
+    es: '¿Has usado TE・A・TE antes?',
+    fr: 'Avez-vous déjà utilisé TE・A・TE?',
+    de: 'Haben Sie TE・A・TE schon einmal verwendet?',
+    hi: 'क्या आपने पहले TE・A・TE का उपयोग किया है?',
+    ar: 'هل استخدمت TE・A・TE من قبل؟'
+  },
+  'onboarding.user_check.new_user': {
+    ja: '初めて利用します',
+    en: 'First time using',
+    zh: '第一次使用',
+    ko: '처음 사용합니다',
+    es: 'Primera vez usando',
+    fr: 'Première utilisation',
+    de: 'Erste Nutzung',
+    hi: 'पहली बार उपयोग कर रहे हैं',
+    ar: 'أول مرة أستخدم'
+  },
+  'onboarding.user_check.returning_user': {
+    ja: '以前に使ったことがあります',
+    en: 'I\'ve used it before',
+    zh: '我以前用过',
+    ko: '이전에 사용해 본 적이 있습니다',
+    es: 'Lo he usado antes',
+    fr: 'Je l\'ai déjà utilisé',
+    de: 'Ich habe es schon einmal verwendet',
+    hi: 'मैंने इसे पहले इस्तेमाल किया है',
+    ar: 'لقد استخدمته من قبل'
+  },
+  'onboarding.user_check.help_text': {
+    ja: 'データの引継ぎができます',
+    en: 'Data migration is available',
+    zh: '可以进行数据迁移',
+    ko: '데이터 이전이 가능합니다',
+    es: 'La migración de datos está disponible',
+    fr: 'La migration des données est disponible',
+    de: 'Datenmigration ist verfügbar',
+    hi: 'डेटा माइग्रेशन उपलब्ध है',
+    ar: 'نقل البيانات متاح'
+  },
+  'settings.reset_onboarding': {
+    ja: '最初からやり直す',
+    en: 'Start over from beginning',
+    zh: '从头开始',
+    ko: '처음부터 다시 시작',
+    es: 'Empezar desde el principio',
+    fr: 'Recommencer depuis le début',
+    de: 'Von vorne anfangen',
+    hi: 'शुरुआत से फिर से शुरू करें',
+    ar: 'البدء من جديد'
+  },
+  'settings.reset_onboarding_description': {
+    ja: '言語選択から最初にやり直します。紹介ムービーも再度ご覧いただけます。',
+    en: 'Start over from language selection. You can watch the introduction video again.',
+    zh: '从语言选择重新开始。您可以再次观看介绍视频。',
+    ko: '언어 선택부터 다시 시작합니다. 소개 영상을 다시 볼 수 있습니다.',
+    es: 'Empezar desde la selección de idioma. Puedes ver el video de introducción de nuevo.',
+    fr: 'Recommencer depuis la sélection de la langue. Vous pouvez revoir la vidéo d\'introduction.',
+    de: 'Von der Sprachauswahl neu starten. Sie können das Einführungsvideo erneut ansehen.',
+    hi: 'भाषा चयन से फिर से शुरू करें। आप परिचय वीडियो फिर से देख सकते हैं।',
+    ar: 'البدء من جديد من اختيار اللغة. يمكنك مشاهدة الفيديو التعريفي مرة أخرى.'
+  },
+  'settings.confirm_reset_onboarding': {
+    ja: '本当に最初からやり直しますか？現在の設定（うさぎの名前、ユーザー名）がリセットされます。',
+    en: 'Are you sure you want to start over? Current settings (rabbit name, user name) will be reset.',
+    zh: '您确定要重新开始吗？当前设置（兔子名称、用户名称）将被重置。',
+    ko: '정말로 처음부터 다시 시작하시겠습니까? 현재 설정 (토끼 이름, 사용자 이름)이 재설정됩니다.',
+    es: '¿Estás seguro de que quieres empezar de nuevo? La configuración actual (nombre del conejo, nombre de usuario) se restablecerá.',
+    fr: 'Êtes-vous sûr de vouloir recommencer? Les paramètres actuels (nom du lapin, nom d\'utilisateur) seront réinitialisés.',
+    de: 'Sind Sie sicher, dass Sie von vorne anfangen möchten? Die aktuellen Einstellungen (Hasenname, Benutzername) werden zurückgesetzt.',
+    hi: 'क्या आप वाकई शुरुआत से फिर से शुरू करना चाहते हैं? वर्तमान सेटिंग्स (खरगोश का नाम, उपयोगकर्ता नाम) रीसेट हो जाएंगी।',
+    ar: 'هل أنت متأكد من أنك تريد البدء من جديد؟ ستتم إعادة تعيين الإعدادات الحالية (اسم الأرنب، اسم المستخدم).'
   },
 };
 

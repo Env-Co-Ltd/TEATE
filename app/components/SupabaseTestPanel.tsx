@@ -172,9 +172,7 @@ export function SupabaseTestPanel() {
     }
   }
 
-  const addTestResult = (test: string, success: boolean, message: string) => {
-    setTestResults(prev => [...prev, { test, success, message, timestamp: new Date() }])
-  }
+
 
   return (
     <motion.div
