@@ -152,6 +152,13 @@ export default function LogPage() {
 
       const userId = user?.id || localStorage.getItem('userId') || 'anonymous'
 
+      console.log('Current user info for log page:', { 
+        hasUser: !!user, 
+        userId: userId, 
+        userIdSource: user?.id ? 'supabase' : 'localStorage',
+        localStorageUserId: localStorage.getItem('userId')
+      })
+
       if (userId && userId !== 'anonymous') {
         const createQuery = (table: string) => {
           let query = supabase.from(table).select('*').eq('user_id', userId);
@@ -184,6 +191,7 @@ export default function LogPage() {
       
       try {
         // 日付別のローカルストレージから取得
+        console.log('Scanning localStorage for mood data...')
         for (let i = 0; i < 365; i++) {
           const date = new Date();
           date.setDate(date.getDate() - i);
@@ -195,6 +203,7 @@ export default function LogPage() {
           const moodSource = localStorage.getItem(`mood_source_${dateStr}`);
           
           if (moodValue && moodTime) {
+            console.log('Found local mood for', dateStr, ':', { moodValue, moodTime, moodSource })
             localMoodLogs.push({
               mood: parseInt(moodValue),
               created_at: moodTime,
