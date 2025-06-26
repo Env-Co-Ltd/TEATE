@@ -406,7 +406,12 @@ export default function CalmModePage() {
           const updatedLogs = localLogs.filter((l: { id: string }) => l.id !== log.id);
           localStorage.setItem('panic_attack_logs', JSON.stringify(updatedLogs));
         } else {
-          console.error('Error syncing log:', log.id, error);
+          // テーブルが存在しない場合のエラーは無視
+          if (error.code === '42P01' || error.message.includes('relation') || error.message.includes('does not exist')) {
+            console.log('panic_attack_logs table does not exist, keeping log in localStorage:', log.id);
+          } else {
+            console.error('Error syncing log:', log.id, error);
+          }
         }
       }
     } catch (error) {
@@ -457,6 +462,12 @@ export default function CalmModePage() {
 
       if (error) {
         console.error('Error saving panic attack log:', error);
+        
+        // テーブルが存在しない場合のエラー (42P01) をチェック
+        if (error.code === '42P01' || error.message.includes('relation') || error.message.includes('does not exist')) {
+          console.log('panic_attack_logs table does not exist, saving to localStorage');
+        }
+        
         // Supabaseでの保存に失敗した場合、ローカルストレージに保存
         const success = saveToLocalStorage(logData);
         
@@ -468,7 +479,7 @@ export default function CalmModePage() {
           setTookMedication(false);
           setRecoveryTime(15);
         } else {
-        alert(t('error.save_failed'));
+          alert(t('error.save_failed'));
         }
       } else {
         alert(t('log.save_success'));
@@ -494,7 +505,7 @@ export default function CalmModePage() {
         setTookMedication(false);
         setRecoveryTime(15);
       } else {
-      alert(t('error.save_failed'));
+        alert(t('error.save_failed'));
       }
     }
   };

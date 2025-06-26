@@ -343,6 +343,13 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
           if (!error) {
             const updatedLogs = localPanicLogs.filter((l: any) => l.id !== log.id);
             localStorage.setItem('panic_attack_logs', JSON.stringify(updatedLogs));
+          } else {
+            // テーブルが存在しない場合のエラーは無視
+            if (error.code === '42P01' || error.message.includes('relation') || error.message.includes('does not exist')) {
+              console.log('panic_attack_logs table does not exist, keeping log in localStorage');
+            } else {
+              console.error('Error syncing panic logs:', error);
+            }
           }
         } catch (error) {
           console.error('Error syncing panic logs:', error);
