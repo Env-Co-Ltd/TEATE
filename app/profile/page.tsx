@@ -147,6 +147,8 @@ function ProfileContent() {
 
     setLoadingStates(prev => ({ ...prev, delete: true }))
     try {
+      console.log('Starting account deletion process...')
+      
       // サーバーサイドのAPIエンドポイントを呼び出し
       const response = await fetch('/api/delete-user', {
         method: 'DELETE',
@@ -155,27 +157,62 @@ function ProfileContent() {
         },
       })
 
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to delete account')
+      let result
+      try {
+        result = await response.json()
+      } catch (parseError) {
+        console.error('Failed to parse response:', parseError)
+        throw new Error('Server response was not valid JSON')
       }
 
-      const result = await response.json()
-      console.log('Account deletion result:', result)
+      console.log('Account deletion response:', {
+        status: response.status,
+        ok: response.ok,
+        result
+      })
+
+      if (!response.ok) {
+        const errorMessage = result.error || `HTTP ${response.status}: ${response.statusText}`
+        const errorDetails = result.details ? ` (${result.details})` : ''
+        throw new Error(`${errorMessage}${errorDetails}`)
+      }
+
+      // 削除の詳細情報をログに出力
+      if (result.summary) {
+        console.log('Deletion summary:', result.summary)
+      }
 
       // ローカルストレージをクリア
       if (typeof window !== 'undefined') {
+        console.log('Clearing local storage...')
         localStorage.clear()
       }
 
-      // 成功メッセージを表示
-      alert(tProfile('account_deleted_success') || 'アカウントが削除されました。')
+      // 成功メッセージを表示（詳細情報含む）
+      let successMessage = tProfile('account_deleted_success') || 'アカウントが削除されました。'
+      if (result.summary && !result.summary.adminDeletion) {
+        successMessage += '\n\n注意: データは削除されましたが、アカウント自体の削除は管理者権限が必要です。'
+      }
+      
+      alert(successMessage)
       
       // ホームページにリダイレクト
+      console.log('Redirecting to home page...')
       window.location.href = '/'
+      
     } catch (error) {
       console.error('Delete account error:', error)
-      alert(tProfile('delete_account_failed') || 'アカウントの削除に失敗しました。')
+      
+      // 詳細なエラーメッセージを作成
+      let errorMessage = tProfile('delete_account_failed') || 'アカウントの削除に失敗しました。'
+      
+      if (error instanceof Error) {
+        errorMessage += '\n\n詳細: ' + error.message
+      }
+      
+      errorMessage += '\n\n管理者にお問い合わせください。'
+      
+      alert(errorMessage)
     } finally {
       setLoadingStates(prev => ({ ...prev, delete: false }))
     }

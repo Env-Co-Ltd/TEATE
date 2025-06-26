@@ -39,16 +39,34 @@ export function createClient() {
 // Admin client for server-side operations requiring elevated permissions
 export function createAdminClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+
+  console.log('Admin client creation attempt:', {
+    hasUrl: !!supabaseUrl,
+    hasServiceKey: !!supabaseServiceKey,
+    urlDomain: supabaseUrl ? new URL(supabaseUrl).hostname : 'missing',
+    serviceKeyLength: supabaseServiceKey ? supabaseServiceKey.length : 0,
+    environment: process.env.NODE_ENV
+  })
 
   if (!supabaseServiceKey) {
-    throw new Error('SUPABASE_SERVICE_ROLE_KEY is required for admin operations')
+    const errorMessage = 'SUPABASE_SERVICE_ROLE_KEY is required for admin operations but is not set in environment variables'
+    console.error(errorMessage)
+    throw new Error(errorMessage)
   }
 
-  return createSupabaseClient(supabaseUrl, supabaseServiceKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false
-    }
-  })
+  try {
+    const adminClient = createSupabaseClient(supabaseUrl, supabaseServiceKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false
+      }
+    })
+    
+    console.log('Admin client created successfully')
+    return adminClient
+  } catch (error) {
+    console.error('Failed to create admin client:', error)
+    throw error
+  }
 } 
