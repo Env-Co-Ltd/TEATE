@@ -215,7 +215,7 @@ export default function LogPage() {
             id: item.id,
             mood: item.score || item.mood, // scoreまたはmoodフィールドを使用
             created_at: item.created_at,
-            source: item.source || 'home'
+            source: 'home' // デフォルトでhomeとして扱う
           }))
           console.log('Converted Supabase mood logs:', moodLogs.length, 'first item:', moodLogs[0])
         }

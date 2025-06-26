@@ -124,7 +124,7 @@ export function MoodSlider({
     // Supabaseから今日の「ホーム」のログをチェック
     if (isConnected) {
       try {
-        const { data } = await supabase.from('mood_logs').select('score, created_at').eq('user_id', userId).eq('date', today).eq('source', 'home').limit(1)
+        const { data } = await supabase.from('mood_logs').select('score, created_at').eq('user_id', userId).eq('date', today).limit(1)
         console.log('Supabase mood check result:', data)
         if (data && data.length > 0) {
           todaysMood = data[0].score
@@ -220,7 +220,6 @@ export function MoodSlider({
         .select('id')
         .eq('user_id', userId)
         .eq('date', today)
-        .eq('source', 'home')
         .limit(1);
 
       if (checkError) {
@@ -242,10 +241,16 @@ export function MoodSlider({
           user_id: userId,
           date: today,
           score: mood,
-          created_at: now,
-          source: 'home'
+          created_at: now
         })
-        if (error) throw error
+        if (error) {
+          console.error('Supabase mood save error:', error)
+          // テーブルが存在しない場合のエラーをチェック
+          if (error.code === '42P01' || error.message.includes('relation') || error.message.includes('does not exist')) {
+            console.log('mood_logs table does not exist, saving to localStorage')
+          }
+          throw error
+        }
         console.log('Mood saved to Supabase successfully')
         setHasLoggedToday(true)
         setTodayLogTime(now)
@@ -254,9 +259,15 @@ export function MoodSlider({
         window.dispatchEvent(new CustomEvent('refreshLogData'))
       } catch (error) {
         console.error('Error saving to Supabase, saving to localStorage:', error)
+        console.log('Saving mood to localStorage:', { today, mood, now })
         localStorage.setItem(`mood_${today}`, mood.toString())
         localStorage.setItem(`mood_time_${today}`, now)
         localStorage.setItem(`mood_source_${today}`, 'home')
+        console.log('localStorage save completed, verifying:', {
+          mood: localStorage.getItem(`mood_${today}`),
+          time: localStorage.getItem(`mood_time_${today}`),
+          source: localStorage.getItem(`mood_source_${today}`)
+        })
         setHasLoggedToday(true)
         setTodayLogTime(now)
         // ログページにデータ更新を通知
@@ -264,9 +275,15 @@ export function MoodSlider({
       }
     } else {
       console.log('Supabase not connected, saving to localStorage')
+      console.log('Saving mood to localStorage:', { today, mood, now })
       localStorage.setItem(`mood_${today}`, mood.toString())
       localStorage.setItem(`mood_time_${today}`, now)
       localStorage.setItem(`mood_source_${today}`, 'home')
+      console.log('localStorage save completed, verifying:', {
+        mood: localStorage.getItem(`mood_${today}`),
+        time: localStorage.getItem(`mood_time_${today}`),
+        source: localStorage.getItem(`mood_source_${today}`)
+      })
       setHasLoggedToday(true)
       setTodayLogTime(now)
       // ログページにデータ更新を通知
@@ -289,8 +306,7 @@ export function MoodSlider({
         await supabase.from('mood_logs')
           .delete()
           .eq('user_id', userId)
-          .eq('date', today)
-          .eq('source', 'home');
+          .eq('date', today);
       } catch (e) {
         // エラーは無視
       }

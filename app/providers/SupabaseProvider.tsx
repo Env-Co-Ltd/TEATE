@@ -277,8 +277,7 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
               user_id: userId,
               date: date,
               score: parseInt(moodValue),
-              created_at: moodTime || new Date().toISOString(),
-              source: moodSource
+              created_at: moodTime || new Date().toISOString()
             });
 
             if (!error) {
