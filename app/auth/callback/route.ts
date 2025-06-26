@@ -31,14 +31,8 @@ export async function GET(request: Request) {
           console.log('Mobile authentication successful')
         }
         
-        // ユーザーがオンボーディングを完了しているかチェック
-        // オンボーディング完了フラグはクライアントサイドで管理されているため、
-        // 認証成功後はオンボーディングページにリダイレクトして、
-        // オンボーディングページ側で完了チェックを行う
-        const redirectUrl = authIntent 
-          ? `${origin}/onboarding?authIntent=${authIntent}${isMobile ? '&mobile=true' : ''}`
-          : `${origin}/onboarding${isMobile ? '?mobile=true' : ''}`
-        return NextResponse.redirect(redirectUrl)
+        // 認証成功後はホームページに直接リダイレクト
+        return NextResponse.redirect(`${origin}/`)
       }
     } catch (error) {
       console.error('Unexpected error in auth callback:', error)

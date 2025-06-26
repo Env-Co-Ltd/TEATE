@@ -46,7 +46,13 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
   
   const checkAuthState = () => {
     const authMethod = localStorage.getItem('auth_method')
-    const isOnboardingCompleted = !!localStorage.getItem('onboarding_completed')
+    let isOnboardingCompleted = !!localStorage.getItem('onboarding_completed')
+    
+    // Supabaseユーザーの場合、オンボーディングを完了済みとして扱う
+    if (user && !isOnboardingCompleted) {
+      localStorage.setItem('onboarding_completed', 'true')
+      isOnboardingCompleted = true
+    }
     
     let isAuthenticated = false
     let shouldRedirect = false
@@ -79,7 +85,7 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
     
     setAuthState({
       isAuthenticated,
-      authMethod: authMethod as 'supabase' | 'guest' | null,
+      authMethod: user ? 'supabase' : (authMethod as 'supabase' | 'guest' | null),
       isOnboardingCompleted,
       shouldRedirect,
       redirectTo
