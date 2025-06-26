@@ -3,6 +3,9 @@
 import React, { createContext, useContext } from 'react';
 import { useLanguage } from './LanguageProvider';
 
+type TranslationKey = keyof typeof profileTranslations;
+type Language = 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi' | 'ar';
+
 const profileTranslations = {
   stats_title: {
     ja: '利用統計',
@@ -113,17 +116,77 @@ const profileTranslations = {
     de: 'Ihre Daten sind verschlüsselt und sicher gespeichert. Sie können Ihr Konto jederzeit exportieren oder löschen.',
     hi: 'आपका डेटा एन्क्रिप्टेड और सुरक्षित रूप से संग्रहीत है। आप कभी भी अपना खाता निर्यात या हटा सकते हैं।',
     ar: 'يتم تشفير بياناتك وتخزينها بأمان. يمكنك تصدير أو حذف حسابك في أي وقت.'
+  },
+  member_since: {
+    ja: 'から利用',
+    en: 'Member since',
+    zh: '注册于',
+    ko: '가입일',
+    es: 'Miembro desde',
+    fr: 'Membre depuis',
+    de: 'Mitglied seit',
+    hi: 'सदस्य बनने की तारीख',
+    ar: 'عضو منذ'
+  },
+  confirm_delete_account: {
+    ja: '本当にアカウントを削除しますか？この操作は取り消せません。',
+    en: 'Are you sure you want to delete your account? This action cannot be undone.',
+    zh: '您确定要删除账户吗？此操作无法撤销。',
+    ko: '정말로 계정을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.',
+    es: '¿Estás seguro de que quieres eliminar tu cuenta? Esta acción no se puede deshacer.',
+    fr: 'Êtes-vous sûr de vouloir supprimer votre compte ? Cette action ne peut pas être annulée.',
+    de: 'Sind Sie sicher, dass Sie Ihr Konto löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.',
+    hi: 'क्या आप वाकई अपना खाता हटाना चाहते हैं? यह क्रिया पूर्ववत नहीं की जा सकती।',
+    ar: 'هل أنت متأكد من أنك تريد حذف حسابك؟ لا يمكن التراجع عن هذا الإجراء.'
+  },
+  delete_account_failed: {
+    ja: 'アカウントの削除に失敗しました。',
+    en: 'Failed to delete account.',
+    zh: '删除账户失败。',
+    ko: '계정 삭제에 실패했습니다.',
+    es: 'Error al eliminar la cuenta.',
+    fr: 'Échec de la suppression du compte.',
+    de: 'Konto konnte nicht gelöscht werden.',
+    hi: 'खाता हटाने में विफल।',
+    ar: 'فشل في حذف الحساب.'
+  },
+  export_data_failed: {
+    ja: 'データのエクスポートに失敗しました。',
+    en: 'Failed to export data.',
+    zh: '导出数据失败。',
+    ko: '데이터 내보내기에 실패했습니다.',
+    es: 'Error al exportar datos.',
+    fr: 'Échec de l\'exportation des données.',
+    de: 'Datenexport fehlgeschlagen.',
+    hi: 'डेटा निर्यात करने में विफल।',
+    ar: 'فشل في تصدير البيانات.'
   }
-};
+} as const;
 
-const ProfileLanguageContext = createContext({
+interface ProfileLanguageContextType {
+  language: string;
+  t: (key: string) => string;
+}
+
+const ProfileLanguageContext = createContext<ProfileLanguageContextType>({
   language: 'ja',
   t: (key: string) => key,
 });
 
 export function ProfileLanguageProvider({ children }: { children: React.ReactNode }) {
   const { language } = useLanguage();
-  const t = (key: string) => profileTranslations[key]?.[language] || profileTranslations[key]?.ja || key;
+  
+  const t = (key: string): string => {
+    const translation = profileTranslations[key as TranslationKey];
+    if (!translation) {
+      console.warn(`Translation key not found: ${key}`);
+      return key;
+    }
+    
+    const langKey = language as Language;
+    return translation[langKey] || translation.ja || key;
+  };
+
   return (
     <ProfileLanguageContext.Provider value={{ language, t }}>
       {children}

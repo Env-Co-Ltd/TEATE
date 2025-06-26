@@ -21,7 +21,7 @@ export default function ProfilePage() {
     joinDate: null as string | null,
     streakDays: 0
   })
-  const { t: tProfile } = useProfileLanguage()
+  const { t: tProfile, language } = useProfileLanguage()
 
   useEffect(() => {
     if (!loading && !user) {
@@ -111,7 +111,7 @@ export default function ProfilePage() {
   }
 
   const handleDeleteAccount = async () => {
-    if (!confirm('本当にアカウントを削除しますか？この操作は取り消せません。')) {
+    if (!confirm(tProfile('confirm_delete_account'))) {
       return
     }
 
@@ -125,7 +125,7 @@ export default function ProfilePage() {
       router.push('/')
     } catch (error) {
       console.error('Delete account error:', error)
-      alert('アカウントの削除に失敗しました。')
+      alert(tProfile('delete_account_failed'))
     } finally {
       setIsLoading(false)
     }
@@ -169,7 +169,7 @@ export default function ProfilePage() {
       URL.revokeObjectURL(url)
     } catch (error) {
       console.error('Export data error:', error)
-      alert('データのエクスポートに失敗しました。')
+      alert(tProfile('export_data_failed'))
     } finally {
       setIsLoading(false)
     }
@@ -225,11 +225,11 @@ export default function ProfilePage() {
                     <div className="flex items-center justify-center space-x-2 text-sm text-text/70">
                       <Calendar className="w-4 h-4" />
                       <span>
-                        {new Date(userStats.joinDate).toLocaleDateString('ja-JP', {
+                        {new Date(userStats.joinDate).toLocaleDateString(language === 'ja' ? 'ja-JP' : 'en-US', {
                           year: 'numeric',
                           month: 'long',
                           day: 'numeric'
-                        })} から利用
+                        })} {tProfile('member_since')}
                       </span>
                     </div>
                   )}
