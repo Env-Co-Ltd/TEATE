@@ -481,12 +481,31 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
       
       console.log('Deleting user:', user.id)
       
+      // 認証セッションを取得
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
+      
+      if (sessionError || !session) {
+        console.error('Failed to get session:', sessionError)
+        alert(t('error.no_user_found'))
+        return false
+      }
+      
+      console.log('Session obtained, access token length:', session.access_token.length)
+      
       // APIエンドポイントを呼び出してアカウントを削除
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      }
+      
+      // アクセストークンをAuthorizationヘッダーに追加
+      if (session.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`
+        console.log('Added Authorization header to request')
+      }
+      
       const response = await fetch('/api/delete-user', {
         method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers,
       })
       
       console.log('API response status:', response.status)

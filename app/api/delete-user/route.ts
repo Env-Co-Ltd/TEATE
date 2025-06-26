@@ -101,54 +101,71 @@ export async function DELETE(request: NextRequest) {
     // 複数の認証方法を試行
     let user = null
     let authError = null
+    const authHeader = request.headers.get('authorization')
     
-    // 方法1: Route Handler Client
-    try {
-      const cookieStore = cookies()
-      const supabase = createRouteHandlerClient({ cookies: () => cookieStore })
-      const { data: { user: user1 }, error: error1 } = await supabase.auth.getUser()
-      if (user1 && !error1) {
-        user = user1
-        console.log('User authenticated via Route Handler Client:', user.id)
-      } else {
-        authError = error1
-      }
-    } catch (err) {
-      console.log('Route Handler Client auth failed:', err)
-    }
+    console.log('Starting authentication process...')
+    console.log('Has Authorization header:', !!authHeader)
+    console.log('Cookies available:', cookies().getAll().length)
     
-    // 方法2: Authorization Header
-    if (!user) {
+    // 方法1: Authorization Header（優先）
+    if (authHeader) {
       try {
-        const authHeader = request.headers.get('authorization')
-        if (authHeader) {
-          const token = authHeader.replace('Bearer ', '')
-          const supabase = createClient(
-            process.env.NEXT_PUBLIC_SUPABASE_URL!,
-            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-          )
-          const { data: { user: user2 }, error: error2 } = await supabase.auth.getUser(token)
-          if (user2 && !error2) {
-            user = user2
-            console.log('User authenticated via Authorization Header:', user.id)
-          } else {
-            authError = error2
-          }
+        const token = authHeader.replace('Bearer ', '')
+        console.log('Token length:', token.length)
+        
+        const supabase = createClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!,
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+        )
+        const { data: { user: user1 }, error: error1 } = await supabase.auth.getUser(token)
+        
+        if (user1 && !error1) {
+          user = user1
+          console.log('User authenticated via Authorization Header:', user.id)
+        } else {
+          console.log('Authorization Header auth failed:', error1?.message)
+          authError = error1
         }
       } catch (err) {
-        console.log('Authorization Header auth failed:', err)
+        console.log('Authorization Header auth error:', err)
+        authError = err instanceof Error ? err : new Error(String(err))
+      }
+    }
+    
+    // 方法2: Route Handler Client（フォールバック）
+    if (!user) {
+      try {
+        const cookieStore = cookies()
+        const supabase = createRouteHandlerClient({ cookies: () => cookieStore })
+        const { data: { user: user2 }, error: error2 } = await supabase.auth.getUser()
+        
+        if (user2 && !error2) {
+          user = user2
+          console.log('User authenticated via Route Handler Client:', user.id)
+        } else {
+          console.log('Route Handler Client auth failed:', error2?.message)
+          if (!authError) authError = error2
+        }
+      } catch (err) {
+        console.log('Route Handler Client auth error:', err)
+        if (!authError) authError = err instanceof Error ? err : new Error(String(err))
       }
     }
     
     if (!user) {
-      console.error('Authentication failed:', authError)
+      console.error('All authentication methods failed')
+      const errorDetails = authError?.message || 'No valid authentication found'
+      console.error('Final auth error:', errorDetails)
+      
       return NextResponse.json(
         { 
           error: 'Authentication required', 
-          details: authError?.message || 'No valid authentication found',
+          details: errorDetails,
           debug: {
-            hasAuthHeader: !!request.headers.get('authorization'),
-            cookieCount: cookies().getAll().length
+            hasAuthHeader: !!authHeader,
+            authHeaderLength: authHeader?.length || 0,
+            cookieCount: cookies().getAll().length,
+            cookieNames: cookies().getAll().map(c => c.name)
           }
         },
         { status: 401 }
