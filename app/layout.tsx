@@ -4,6 +4,7 @@ import './globals.css'
 import { SupabaseProvider } from './providers/SupabaseProvider'
 import { LanguageProvider } from './providers/LanguageProvider'
 import { Footer } from './components/Footer'
+import { NavigationHandler } from './components/NavigationHandler'
 
 const inter = Inter({ subsets: ['latin'] })
 const notoSansJP = Noto_Sans_JP({
@@ -82,6 +83,7 @@ export default function RootLayout({
       >
         <SupabaseProvider>
           <LanguageProvider>
+            <NavigationHandler />
             <div className="flex-1">
               {children}
             </div>

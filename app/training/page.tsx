@@ -41,13 +41,29 @@ export default function TrainingPage() {
     isAudioInitialized,
     toggleBgm,
     initializeAudio,
+    stopBgm,
   } = useBgmPlayer();
+
+  // BGM初期化状態をデバッグ
+  useEffect(() => {
+    console.log('Training BGM state:', { bgmEnabled, isAudioInitialized, selectedBgm });
+  }, [bgmEnabled, isAudioInitialized, selectedBgm]);
+
+  // Training ページではCalmページと同様にユーザーの操作を待つ
+  // 自動でBGMを開始しない
+
+  // Calmページと同じシンプルなBGMトグル
+  const handleBgmToggle = () => {
+    console.log('handleBgmToggle called in Training page');
+    toggleBgm();
+  };
 
   const {
     breathingPhase,
     isActive,
     startBreathingSession,
     stopBreathingSession,
+    resetBreathingSession,
     cycle: sessionCycle,
     totalTime,
     setCycle: setSessionCycle,
@@ -82,13 +98,17 @@ export default function TrainingPage() {
 
   const handleReflectionComplete = () => {
     if (Object.keys(reflectionAnswers).length === reflectionQuestions.length) {
-      setCurrentStep('mood')
+      stopBgm();
+      setCurrentStep('mood');
     }
   }
 
   const handleTrainingComplete = async () => {
     // トレーニング完了時に呼吸セッションを停止
     stopBreathingSession();
+    
+    // BGM音楽を確実に停止
+    stopBgm();
     
     const userId = localStorage.getItem('user_id') || 'anonymous'
     const today = getLocalDateString(new Date())
@@ -212,10 +232,8 @@ export default function TrainingPage() {
   }
 
   const handleReset = () => {
-    stopBreathingSession();
-    setSessionCycle(0);
-    setTotalTime(0);
-    setBreathingPhase('inhale');
+    resetBreathingSession();
+    stopBgm();
   };
 
   const renderBreathingStep = () => {
@@ -354,7 +372,7 @@ export default function TrainingPage() {
                 bgmVolume={bgmVolume}
                 setBgmVolume={setBgmVolume}
                 onResetAudio={initializeAudio}
-                toggleBgm={toggleBgm}
+                toggleBgm={handleBgmToggle}
                 isAudioInitialized={isAudioInitialized}
               />
             </div>
@@ -362,7 +380,10 @@ export default function TrainingPage() {
           {/* 次へボタンをグリッド内・下部に配置 */}
           <div className="col-span-1 md:col-span-2 flex flex-col items-center mt-8 gap-4">
             <button
-              onClick={() => setCurrentStep('reflection')}
+              onClick={() => {
+                stopBgm();
+                setCurrentStep('reflection');
+              }}
               className="w-1/2 bg-primary text-white px-8 py-3 rounded-full font-medium hover:bg-primary/80 transition-colors text-lg shadow-md mx-auto block"
       >
               {t('training.next')}
@@ -657,6 +678,14 @@ export default function TrainingPage() {
     }
   }, [language]);
 
+  // コンポーネントアンマウント時にBGMを停止
+  useEffect(() => {
+    return () => {
+      console.log('Training page: component unmounting, stopping BGM');
+      stopBgm();
+    };
+  }, []);
+
   const toggleSpeechRecognition = () => {
     if (!isSpeechSupported) {
       alert(t('speech.not_supported') || 'お使いのブラウザは音声認識をサポートしていません。');
@@ -791,7 +820,10 @@ export default function TrainingPage() {
       </div>
 
       <button
-        onClick={() => router.push('/')}
+        onClick={() => {
+          stopBgm();
+          router.push('/');
+        }}
         className="bg-primary text-white px-8 py-3 rounded-full font-medium hover:bg-primary/80 transition-colors"
       >
         {t('training.back_to_home')}

@@ -122,7 +122,7 @@ export function Header() {
         </div>
       )}
 
-      <header className="sticky top-0 z-50 bg-[#3a4664] text-white w-full py-0 flex items-center justify-between shadow-lg">
+      <header className="sticky top-0 z-[100] bg-[#3a4664] text-white w-full py-0 flex items-center justify-between shadow-lg">
         <div className="flex items-center h-full p-0 m-0">
           {/* Logo */}
           <Link href="/" aria-label="ホームへ戻る" className="h-full p-0 m-0 flex items-center">
@@ -171,7 +171,7 @@ export function Header() {
                   <ChevronDown size={12} className="ml-3 sm:w-5 sm:h-5"/>
                 </button>
                 {isLanguageMenuOpen && (
-                  <div className="absolute top-full right-0 mt-2 min-w-[140px] bg-[#3a4664] border border-[#2d3548] rounded-lg shadow-lg z-50 max-h-[300px] overflow-y-auto">
+                  <div className="absolute top-full right-0 mt-2 min-w-[140px] bg-[#3a4664] border border-[#2d3548] rounded-lg shadow-lg z-[110] max-h-[300px] overflow-y-auto">
                     {languages.map((lang) => (
                       <button
                         key={lang.code}

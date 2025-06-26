@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 
 interface UseBgmPlayerReturn {
   bgmEnabled: boolean;
@@ -21,10 +21,16 @@ interface UseBgmPlayerReturn {
 export const useBgmPlayer = (): UseBgmPlayerReturn => {
   const [selectedBgm, setSelectedBgm] = useState('1');
   const [bgmVolume, setBgmVolume] = useState(0.3);
-  const [bgmEnabled, setBgmEnabled] = useState(false);
+  const [bgmEnabled, setBgmEnabledState] = useState(false);
   const [isAudioInitialized, setIsAudioInitialized] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [isPaused, setIsPaused] = useState(false);
+  
+  // setBgmEnabledをラップしてログを追加
+  const setBgmEnabled = (enabled: boolean) => {
+    console.log('setBgmEnabled called with:', enabled, 'from:', new Error().stack?.split('\n')[2]);
+    setBgmEnabledState(enabled);
+  };
   
   const bgmRef = useRef<HTMLAudioElement | null>(null);
 
@@ -89,51 +95,63 @@ export const useBgmPlayer = (): UseBgmPlayerReturn => {
     }
   }, [selectedBgm, isAudioInitialized, bgmVolume]);
 
-  // BGMの再生/一時停止の状態管理
-  useEffect(() => {
-    if (bgmRef.current && isAudioInitialized) {
-      if (bgmEnabled && !isPaused) {
-        bgmRef.current.play().catch(e => {
-          console.error('BGM play error:', e);
-        });
-      } else {
-        bgmRef.current.pause();
-      }
-    }
-  }, [bgmEnabled, isPaused, isAudioInitialized]);
+  // BGMの再生/一時停止の状態管理は手動のplayBgm/pauseBgmのみで行う
+  // useEffectでの自動再生は削除して、二重実行を防ぐ
 
   const playBgm = () => {
-    if (bgmRef.current && isAudioInitialized) {
+    if (bgmRef.current && isAudioInitialized && bgmRef.current.paused) {
       bgmRef.current.play().catch(e => {
-        console.error('BGM play error:', e);
+        if (e.name !== 'AbortError') {
+          console.error('BGM play error:', e);
+        }
       });
-      setBgmEnabled(true);
+      // setBgmEnabledは呼ばない - toggleBgmから呼ばれる
       setIsPaused(false);
     }
   };
 
   const pauseBgm = () => {
-    if (bgmRef.current && isAudioInitialized) {
+    if (bgmRef.current && isAudioInitialized && !bgmRef.current.paused) {
       bgmRef.current.pause();
-      setBgmEnabled(false);
+      // setBgmEnabledは呼ばない - toggleBgmから呼ばれる
       setIsPaused(true);
     }
   };
 
-  const stopBgm = () => {
-    if (bgmRef.current && isAudioInitialized) {
+  const stopBgm = useCallback(() => {
+    console.log('stopBgm called');
+    if (bgmRef.current) {
       bgmRef.current.pause();
       bgmRef.current.currentTime = 0;
       setBgmEnabled(false);
       setIsPaused(false);
     }
-  };
+  }, []);
+
+  // グローバルBGM停止機能
+  useEffect(() => {
+    const handleGlobalStopBgm = () => {
+      console.log('Global BGM stop triggered');
+      stopBgm();
+    };
+
+    window.addEventListener('globalStopBgm', handleGlobalStopBgm);
+    
+    return () => {
+      window.removeEventListener('globalStopBgm', handleGlobalStopBgm);
+    };
+  }, [stopBgm]);
 
   const toggleBgm = () => {
+    console.log('toggleBgm called, current bgmEnabled:', bgmEnabled);
     if (bgmEnabled) {
+      console.log('Pausing BGM');
       pauseBgm();
+      setBgmEnabled(false);
     } else {
+      console.log('Playing BGM');
       playBgm();
+      setBgmEnabled(true);
     }
   };
 

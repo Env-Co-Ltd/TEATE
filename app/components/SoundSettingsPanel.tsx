@@ -74,7 +74,14 @@ const SoundSettingsPanel: React.FC<SoundSettingsPanelProps> = ({
       <div className="flex items-center gap-2 sm:gap-4 w-full justify-center flex-wrap">
         <span className="text-xs text-[#3a4664] min-w-[28px] sm:min-w-[40px] text-right font-medium">{t('sound_settings.play')}</span>
         <button
-          onClick={toggleBgm || (() => setBgmEnabled(!bgmEnabled))}
+          onClick={() => {
+            console.log('SoundSettingsPanel BGM button clicked, bgmEnabled:', bgmEnabled);
+            if (toggleBgm) {
+              toggleBgm();
+            } else {
+              setBgmEnabled(!bgmEnabled);
+            }
+          }}
           className={`p-1.5 sm:p-2 rounded-lg ${bgmEnabled ? 'bg-primary text-white' : 'bg-gray-200 text-[#3a4664]'} border-none ml-1 sm:ml-2`}
           aria-label={t('sound_settings.toggle_bgm')}
           disabled={!isAudioInitialized}

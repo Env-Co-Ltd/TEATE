@@ -9,6 +9,7 @@ import BreathingCircle from '../components/BreathingCircle'
 import { motion, useScroll, useSpring } from "framer-motion"
 import SoundSettingsPanel from '../components/SoundSettingsPanel'
 import { useBgmPlayer } from '../components/useBgmPlayer'
+import { useRouter } from 'next/navigation'
 
 // Web Audio API用の変数
 let audioCtx: AudioContext | null = null;
@@ -30,6 +31,7 @@ interface AudioElements {
 export default function CalmModePage() {
   const { t, language } = useLanguage()
   const { supabase, user } = useSupabase()
+  const router = useRouter()
 
   useEffect(() => {
     console.log('Current language in CalmModePage:', language);
@@ -56,6 +58,7 @@ export default function CalmModePage() {
     setAudioError,
     toggleBgm,
     initializeAudio,
+    stopBgm,
   } = useBgmPlayer();
   
   // 発作記録用の状態
@@ -197,6 +200,14 @@ export default function CalmModePage() {
     }
   }, []);
 
+  // コンポーネントアンマウント時にBGMを停止
+  useEffect(() => {
+    return () => {
+      console.log('Calm page: component unmounting, stopping BGM');
+      stopBgm();
+    };
+  }, []);
+
   // ミュート時に全てのbeep音をstop/disconnect
   useEffect(() => {
     if (getCountVolume() === 0) {
@@ -308,6 +319,7 @@ export default function CalmModePage() {
   const handleStop = async () => {
     setIsActive(false)
     stopBreathingSession()
+    stopBgm() // BGMを停止
     // アニメーションを完全にリセット
     setCycle(0)
     setTotalTime(0)
@@ -515,6 +527,7 @@ export default function CalmModePage() {
     setCycle(0);
     setBreathingPhase('initial');
     setIsActive(false);
+    stopBgm(); // BGMを停止
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);
     }
@@ -539,7 +552,7 @@ export default function CalmModePage() {
 
   return (
     <>
-      <motion.div className="fixed top-0 left-0 right-0 h-1 bg-primary z-50" style={{ scaleX }}></motion.div>
+      <motion.div className="fixed top-0 left-0 right-0 h-1 bg-primary z-[90]" style={{ scaleX }}></motion.div>
       <div className="bg-gradient-to-br from-[#dce6f2] via-[#f9eef2] to-[#e8f3f8] text-text min-h-screen">
       <Header />
  

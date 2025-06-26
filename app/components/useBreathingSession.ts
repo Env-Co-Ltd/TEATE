@@ -96,6 +96,16 @@ export const useBreathingSession = (config: BreathingConfig) => {
   const stopBreathingSession = useCallback(() => {
     setIsActive(false)
     setBreathingPhase('initial')
+    phaseTimeRef.current = 0
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current)
+      intervalRef.current = null
+    }
+  }, [])
+
+  const resetBreathingSession = useCallback(() => {
+    setIsActive(false)
+    setBreathingPhase('initial')
     setCycle(0)
     setTotalTime(0)
     phaseTimeRef.current = 0
@@ -191,6 +201,7 @@ export const useBreathingSession = (config: BreathingConfig) => {
     isActive,
     startBreathingSession,
     stopBreathingSession,
+    resetBreathingSession,
     cycle,
     totalTime,
     setCycle,
