@@ -176,10 +176,16 @@ export default function LogPage() {
           return query;
         };
 
-        // パニック発作ログのAPIエラーハンドリングを追加
+        // 各テーブルに対してエラーハンドリングを追加
         const { data: moodData, error: moodError } = await createQuery('mood_logs')
         const { data: gratitudeData, error: gratitudeError } = await createQuery('gratitude_logs')
         const { data: breathingData, error: breathingError } = await createQuery('breathing_sessions')
+        
+        console.log('Database query errors:', {
+          moodError: moodError?.message,
+          gratitudeError: gratitudeError?.message,
+          breathingError: breathingError?.message
+        })
         
         // パニック発作ログは404エラーを考慮して個別処理
         let panicData = null;
@@ -222,12 +228,28 @@ export default function LogPage() {
       try {
         // 日付別のローカルストレージから取得
         console.log('Scanning localStorage for mood data...')
+        
+        // まず全てのlocalStorageキーを表示
+        const allKeys = Object.keys(localStorage);
+        const moodKeys = allKeys.filter(key => key.includes('mood'));
+        const trainingKeys = allKeys.filter(key => key.includes('training'));
+        console.log('All localStorage keys with mood:', moodKeys);
+        console.log('All localStorage keys with training:', trainingKeys);
+        
         let foundMoodCount = 0;
         
         for (let i = 0; i < 365; i++) {
           const date = new Date();
           date.setDate(date.getDate() - i);
           const dateStr = getLocalDateString(date);
+          
+          // 今日と昨日の詳細ログ
+          if (i < 2) {
+            console.log(`Checking date ${dateStr} (${i === 0 ? 'today' : 'yesterday'}):`);
+            console.log('  mood_' + dateStr + ':', localStorage.getItem(`mood_${dateStr}`));
+            console.log('  mood_time_' + dateStr + ':', localStorage.getItem(`mood_time_${dateStr}`));
+            console.log('  training_moods_' + dateStr + ':', localStorage.getItem(`training_moods_${dateStr}`));
+          }
           
           // ホームの気分ログ
           const moodValue = localStorage.getItem(`mood_${dateStr}`);
@@ -236,7 +258,9 @@ export default function LogPage() {
           
           if (moodValue && moodTime) {
             foundMoodCount++;
-            console.log('Found local mood for', dateStr, ':', { moodValue, moodTime, moodSource })
+            if (foundMoodCount <= 3) { // 最初の3件のみ詳細ログ
+              console.log('Found local mood for', dateStr, ':', { moodValue, moodTime, moodSource })
+            }
             localMoodLogs.push({
               mood: parseInt(moodValue),
               created_at: moodTime,
@@ -258,7 +282,9 @@ export default function LogPage() {
                     source: 'training'
                   });
                 });
-                console.log('Found training moods for', dateStr, ':', trainingMoodArray.length, 'items')
+                if (foundMoodCount <= 3) {
+                  console.log('Found training moods for', dateStr, ':', trainingMoodArray.length, 'items')
+                }
               }
             } catch (e) {
               console.error('Error parsing training moods for', dateStr, ':', e);
