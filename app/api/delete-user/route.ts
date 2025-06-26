@@ -98,44 +98,119 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const supabase = createClient()
+    // 複数の認証方法を試行
+    let user = null
+    let authError = null
     
-    // 現在認証されているユーザーを取得
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    // 方法1: Route Handler Client
+    try {
+      const cookieStore = cookies()
+      const supabase = createRouteHandlerClient({ cookies: () => cookieStore })
+      const { data: { user: user1 }, error: error1 } = await supabase.auth.getUser()
+      if (user1 && !error1) {
+        user = user1
+        console.log('User authenticated via Route Handler Client:', user.id)
+      } else {
+        authError = error1
+      }
+    } catch (err) {
+      console.log('Route Handler Client auth failed:', err)
+    }
     
-    if (userError || !user) {
+    // 方法2: Authorization Header
+    if (!user) {
+      try {
+        const authHeader = request.headers.get('authorization')
+        if (authHeader) {
+          const token = authHeader.replace('Bearer ', '')
+          const supabase = createClient(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+          )
+          const { data: { user: user2 }, error: error2 } = await supabase.auth.getUser(token)
+          if (user2 && !error2) {
+            user = user2
+            console.log('User authenticated via Authorization Header:', user.id)
+          } else {
+            authError = error2
+          }
+        }
+      } catch (err) {
+        console.log('Authorization Header auth failed:', err)
+      }
+    }
+    
+    if (!user) {
+      console.error('Authentication failed:', authError)
       return NextResponse.json(
-        { error: 'Authentication required' },
+        { 
+          error: 'Authentication required', 
+          details: authError?.message || 'No valid authentication found',
+          debug: {
+            hasAuthHeader: !!request.headers.get('authorization'),
+            cookieCount: cookies().getAll().length
+          }
+        },
         { status: 401 }
       )
     }
 
     console.log('Deleting user account:', user.id)
 
+    // Admin クライアントを作成
+    let adminSupabase
+    try {
+      adminSupabase = createAdminClient()
+      console.log('Admin client created successfully')
+    } catch (adminError) {
+      console.error('Failed to create admin client:', adminError)
+      return NextResponse.json(
+        { 
+          error: 'Admin client creation failed', 
+          details: adminError instanceof Error ? adminError.message : String(adminError),
+          hint: 'SUPABASE_SERVICE_ROLE_KEY may not be configured'
+        },
+        { status: 500 }
+      )
+    }
+
     // 1. まず関連するすべてのデータを削除
     try {
+      const supabase = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+      )
+      
+      console.log('Deleting user data...')
+      
       // ユーザープロファイルを削除
-      await supabase.from('user_profiles').delete().eq('user_id', user.id)
+      const { error: profileError } = await supabase.from('user_profiles').delete().eq('user_id', user.id)
+      if (profileError) console.log('Profile deletion error:', profileError)
       
       // 気分ログを削除
-      await supabase.from('mood_logs').delete().eq('user_id', user.id)
+      const { error: moodError } = await supabase.from('mood_logs').delete().eq('user_id', user.id)
+      if (moodError) console.log('Mood logs deletion error:', moodError)
       
       // 感謝ログを削除
-      await supabase.from('gratitude_logs').delete().eq('user_id', user.id)
+      const { error: gratitudeError } = await supabase.from('gratitude_logs').delete().eq('user_id', user.id)
+      if (gratitudeError) console.log('Gratitude logs deletion error:', gratitudeError)
       
       // 呼吸セッションを削除
-      await supabase.from('breathing_sessions').delete().eq('user_id', user.id)
+      const { error: breathingError } = await supabase.from('breathing_sessions').delete().eq('user_id', user.id)
+      if (breathingError) console.log('Breathing sessions deletion error:', breathingError)
       
       // パニック発作ログを削除（テーブルが存在する場合）
       try {
-        await supabase.from('panic_attack_logs').delete().eq('user_id', user.id)
+        const { error: panicError } = await supabase.from('panic_attack_logs').delete().eq('user_id', user.id)
+        if (panicError) console.log('Panic logs deletion error:', panicError)
       } catch (error) {
         console.log('panic_attack_logs table not found, skipping')
       }
       
       // チャットログを削除
       try {
-        await supabase.from('chat_logs').delete().eq('user_id', user.id)
+        const { error: chatError } = await supabase.from('chat_logs').delete().eq('user_id', user.id)
+        if (chatError) console.log('Chat logs deletion error:', chatError)
       } catch (error) {
         console.log('chat_logs table not found, skipping')
       }
@@ -147,12 +222,17 @@ export async function DELETE(request: NextRequest) {
     }
 
     // 2. ユーザーアカウントを削除
-    const { error: deleteError } = await supabase.auth.admin.deleteUser(user.id)
+    console.log('Deleting user account from auth...')
+    const { error: deleteError } = await adminSupabase.auth.admin.deleteUser(user.id)
     
     if (deleteError) {
       console.error('Error deleting user account:', deleteError)
       return NextResponse.json(
-        { error: 'Failed to delete user account', details: deleteError.message },
+        { 
+          error: 'Failed to delete user account', 
+          details: deleteError.message,
+          code: deleteError.code || 'unknown'
+        },
         { status: 500 }
       )
     }
@@ -166,7 +246,11 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     console.error('Delete user error:', error)
     return NextResponse.json(
-      { error: 'Internal server error', details: error.message },
+      { 
+        error: 'Internal server error', 
+        details: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined
+      },
       { status: 500 }
     )
   }

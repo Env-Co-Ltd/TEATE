@@ -523,37 +523,37 @@ export default function SettingsPage() {
 
   const handleDeleteAccount = async () => {
     if (!user) {
-      alert('アカウントにログインしていません')
+      alert(t('error.no_user_found'))
       return
     }
 
     // 二重確認
     const firstConfirm = confirm(
-      '⚠️ 警告: アカウントを削除すると、すべてのデータが永久に失われます。\n\n本当にアカウントを削除しますか？'
+      t('settings.delete_account_warning')
     )
     
     if (!firstConfirm) return
 
     const secondConfirm = confirm(
-      '最終確認: この操作は取り消せません。\n\n• すべての気分記録\n• すべての呼吸セッション\n• すべてのチャット履歴\n• プロフィール情報\n\nが完全に削除されます。\n\n本当に削除しますか？'
+      t('settings.delete_account_final_confirm')
     )
     
     if (!secondConfirm) return
 
     try {
       console.log('Starting account deletion...')
-      const success = await deleteUserAccount()
+      const success = await deleteUserAccount(t)
       
       if (success) {
-        alert('✅ アカウントが正常に削除されました。TEATEをご利用いただき、ありがとうございました。')
+        alert(t('settings.delete_account_success'))
         // オンボーディングページにリダイレクト
         router.push('/onboarding')
       } else {
-        alert('❌ アカウントの削除に失敗しました。しばらく後にもう一度お試しください。')
+        alert(t('settings.delete_account_failed'))
       }
     } catch (error) {
       console.error('Error deleting account:', error)
-      alert('❌ アカウントの削除中にエラーが発生しました。')
+      alert(t('settings.delete_account_error'))
     }
   }
 

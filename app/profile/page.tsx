@@ -162,7 +162,7 @@ function ProfileContent() {
       }
       
       // 新しいdeleteUserAccount関数を使用
-      const success = await deleteUserAccount()
+      const success = await deleteUserAccount(t)
       
       if (success) {
         alert(tProfile('account_deleted_success') || '✅ アカウントが正常に削除されました。TEATEをご利用いただき、ありがとうございました。')

@@ -228,6 +228,107 @@ export const translations: { [key: string]: { [key in Language]: string } } = {
     hi: 'हम आपको नाम सेटअप और ऐप उपयोग के माध्यम से मार्गदर्शन करेंगे',
     ar: 'سنوجهك عبر إعداد الاسم واستخدام التطبيق'
   },
+  // アカウント削除関連のエラーメッセージ
+  'error.no_user_found': {
+    ja: 'ユーザーが見つかりません。ログインしてください。',
+    en: 'User not found. Please log in.',
+    zh: '未找到用户。请登录。',
+    ko: '사용자를 찾을 수 없습니다. 로그인해주세요.',
+    es: 'Usuario no encontrado. Por favor, inicie sesión.',
+    fr: 'Utilisateur non trouvé. Veuillez vous connecter.',
+    de: 'Benutzer nicht gefunden. Bitte melden Sie sich an.',
+    hi: 'उपयोगकर्ता नहीं मिला। कृपया लॉग इन करें।',
+    ar: 'المستخدم غير موجود. يرجى تسجيل الدخول.'
+  },
+  'error.deletion_failed': {
+    ja: '削除に失敗しました',
+    en: 'Deletion failed',
+    zh: '删除失败',
+    ko: '삭제에 실패했습니다',
+    es: 'Error al eliminar',
+    fr: 'Échec de la suppression',
+    de: 'Löschen fehlgeschlagen',
+    hi: 'हटाना विफल',
+    ar: 'فشل في الحذف'
+  },
+  'error.deletion_process_error': {
+    ja: '削除処理でエラーが発生しました',
+    en: 'An error occurred during the deletion process',
+    zh: '删除过程中发生错误',
+    ko: '삭제 처리 중 오류가 발생했습니다',
+    es: 'Se produjo un error durante el proceso de eliminación',
+    fr: 'Une erreur s\'est produite lors du processus de suppression',
+    de: 'Während des Löschvorgangs ist ein Fehler aufgetreten',
+    hi: 'हटाने की प्रक्रिया के दौरान एक त्रुटि हुई',
+    ar: 'حدث خطأ أثناء عملية الحذف'
+  },
+  'error.account_deletion_failed': {
+    ja: 'アカウント削除に失敗しました',
+    en: 'Account deletion failed',
+    zh: '账户删除失败',
+    ko: '계정 삭제에 실패했습니다',
+    es: 'Error al eliminar la cuenta',
+    fr: 'Échec de la suppression du compte',
+    de: 'Kontolöschung fehlgeschlagen',
+    hi: 'खाता हटाना विफल',
+    ar: 'فشل في حذف الحساب'
+  },
+  // 設定ページのアカウント削除関連メッセージ
+  'settings.delete_account_warning': {
+    ja: '⚠️ 警告: アカウントを削除すると、すべてのデータが永久に失われます。\n\n本当にアカウントを削除しますか？',
+    en: '⚠️ Warning: Deleting your account will permanently lose all data.\n\nDo you really want to delete your account?',
+    zh: '⚠️ 警告：删除您的账户将永久丢失所有数据。\n\n您真的要删除您的账户吗？',
+    ko: '⚠️ 경고: 계정을 삭제하면 모든 데이터가 영구적으로 손실됩니다.\n\n정말로 계정을 삭제하시겠습니까？',
+    es: '⚠️ Advertencia: Eliminar tu cuenta perderá permanentemente todos los datos.\n\n¿Realmente quieres eliminar tu cuenta?',
+    fr: '⚠️ Avertissement : Supprimer votre compte perdra définitivement toutes les données.\n\nVoulez-vous vraiment supprimer votre compte ?',
+    de: '⚠️ Warnung: Das Löschen Ihres Kontos führt zum permanenten Verlust aller Daten.\n\nMöchten Sie Ihr Konto wirklich löschen?',
+    hi: '⚠️ चेतावनी: आपका खाता हटाने से सभी डेटा स्थायी रूप से खो जाएगा।\n\nक्या आप वास्तव में अपना खाता हटाना चाहते हैं?',
+    ar: '⚠️ تحذير: حذف حسابك سيفقد جميع البيانات نهائياً.\n\nهل تريد حقاً حذف حسابك؟'
+  },
+  'settings.delete_account_final_confirm': {
+    ja: '最終確認: この操作は取り消せません。\n\n• すべての気分記録\n• すべての呼吸セッション\n• すべてのチャット履歴\n• プロフィール情報\n\nが完全に削除されます。\n\n本当に削除しますか？',
+    en: 'Final confirmation: This operation cannot be undone.\n\n• All mood records\n• All breathing sessions\n• All chat history\n• Profile information\n\nwill be completely deleted.\n\nDo you really want to delete?',
+    zh: '最终确认：此操作无法撤销。\n\n• 所有心情记录\n• 所有呼吸会话\n• 所有聊天历史\n• 个人资料信息\n\n将被完全删除。\n\n您真的要删除吗？',
+    ko: '최종 확인: 이 작업은 취소할 수 없습니다.\n\n• 모든 기분 기록\n• 모든 호흡 세션\n• 모든 채팅 기록\n• 프로필 정보\n\n가 완전히 삭제됩니다.\n\n정말로 삭제하시겠습니까？',
+    es: 'Confirmación final: Esta operación no se puede deshacer.\n\n• Todos los registros de estado de ánimo\n• Todas las sesiones de respiración\n• Todo el historial de chat\n• Información del perfil\n\nserán eliminados completamente.\n\n¿Realmente quieres eliminar?',
+    fr: 'Confirmation finale : Cette opération ne peut pas être annulée.\n\n• Tous les enregistrements d\'humeur\n• Toutes les sessions de respiration\n• Tout l\'historique de chat\n• Informations de profil\n\nseront complètement supprimés.\n\nVoulez-vous vraiment supprimer ?',
+    de: 'Endgültige Bestätigung: Diese Operation kann nicht rückgängig gemacht werden.\n\n• Alle Stimmungsaufzeichnungen\n• Alle Atemsitzungen\n• Alle Chat-Verläufe\n• Profilinformationen\n\nwerden vollständig gelöscht.\n\nMöchten Sie wirklich löschen?',
+    hi: 'अंतिम पुष्टि: यह ऑपरेशन पूर्ववत नहीं किया जा सकता।\n\n• सभी मूड रिकॉर्ड\n• सभी सांस लेने के सत्र\n• सभी चैट इतिहास\n• प्रोफ़ाइल जानकारी\n\nपूरी तरह से हटा दिए जाएंगे।\n\nक्या आप वास्तव में हटाना चाहते हैं?',
+    ar: 'التأكيد النهائي: لا يمكن التراجع عن هذه العملية.\n\n• جميع سجلات المزاج\n• جميع جلسات التنفس\n• جميع تاريخ المحادثة\n• معلومات الملف الشخصي\n\nسيتم حذفها نهائياً.\n\nهل تريد حقاً الحذف؟'
+  },
+  'settings.delete_account_success': {
+    ja: '✅ アカウントが正常に削除されました。TEATEをご利用いただき、ありがとうございました。',
+    en: '✅ Account has been successfully deleted. Thank you for using TEATE.',
+    zh: '✅ 账户已成功删除。感谢您使用TEATE。',
+    ko: '✅ 계정이 성공적으로 삭제되었습니다. TEATE를 이용해 주셔서 감사합니다.',
+    es: '✅ La cuenta ha sido eliminada exitosamente. Gracias por usar TEATE.',
+    fr: '✅ Le compte a été supprimé avec succès. Merci d\'avoir utilisé TEATE.',
+    de: '✅ Das Konto wurde erfolgreich gelöscht. Vielen Dank für die Nutzung von TEATE.',
+    hi: '✅ खाता सफलतापूर्वक हटा दिया गया है। TEATE का उपयोग करने के लिए धन्यवाद।',
+    ar: '✅ تم حذف الحساب بنجاح. شكراً لاستخدام TEATE.'
+  },
+  'settings.delete_account_failed': {
+    ja: '❌ アカウントの削除に失敗しました。しばらく後にもう一度お試しください。',
+    en: '❌ Failed to delete account. Please try again later.',
+    zh: '❌ 删除账户失败。请稍后再试。',
+    ko: '❌ 계정 삭제에 실패했습니다. 나중에 다시 시도해주세요.',
+    es: '❌ Error al eliminar la cuenta. Por favor, inténtelo de nuevo más tarde.',
+    fr: '❌ Échec de la suppression du compte. Veuillez réessayer plus tard.',
+    de: '❌ Kontolöschung fehlgeschlagen. Bitte versuchen Sie es später erneut.',
+    hi: '❌ खाता हटाने में विफल। कृपया बाद में पुनः प्रयास करें।',
+    ar: '❌ فشل في حذف الحساب. يرجى المحاولة مرة أخرى لاحقاً.'
+  },
+  'settings.delete_account_error': {
+    ja: '❌ アカウントの削除中にエラーが発生しました。',
+    en: '❌ An error occurred while deleting the account.',
+    zh: '❌ 删除账户时发生错误。',
+    ko: '❌ 계정 삭제 중 오류가 발생했습니다.',
+    es: '❌ Ocurrió un error al eliminar la cuenta.',
+    fr: '❌ Une erreur s\'est produite lors de la suppression du compte.',
+    de: '❌ Beim Löschen des Kontos ist ein Fehler aufgetreten.',
+    hi: '❌ खाता हटाते समय एक त्रुटि हुई।',
+    ar: '❌ حدث خطأ أثناء حذف الحساب.'
+  },
   'onboarding.rabbit_name_title': {
     ja: 'あなたのうさぎに名前をつけよう',
     en: 'Name your rabbit',

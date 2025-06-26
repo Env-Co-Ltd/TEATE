@@ -22,7 +22,7 @@ type SupabaseContextType = {
   syncLocalData: (userId: string) => Promise<void>
   loadUserProfile: (userId: string) => Promise<{ userName: string; rabbitName: string } | null>
   saveUserProfile: (userId: string, userName: string, rabbitName: string) => Promise<boolean>
-  deleteUserAccount: () => Promise<boolean>
+  deleteUserAccount: (t: (key: string) => string) => Promise<boolean>
   checkIsFirstTimeUser: (userId: string) => Promise<boolean>
 };
 
@@ -468,9 +468,18 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
   };
 
   // アカウント削除機能
-  const deleteUserAccount = async () => {
+  const deleteUserAccount = async (t: (key: string) => string) => {
     try {
       console.log('Starting account deletion process...')
+      
+      // 現在のユーザーを確認
+      if (!user) {
+        console.error('No user found for deletion')
+        alert(t('error.no_user_found'))
+        return false
+      }
+      
+      console.log('Deleting user:', user.id)
       
       // APIエンドポイントを呼び出してアカウントを削除
       const response = await fetch('/api/delete-user', {
@@ -480,10 +489,15 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
         },
       })
       
+      console.log('API response status:', response.status)
+      
       const result = await response.json()
+      console.log('API response:', result)
       
       if (!response.ok) {
         console.error('Account deletion failed:', result)
+        const errorMessage = result.details || result.error || t('error.account_deletion_failed')
+        alert(`${t('error.deletion_failed')}: ${errorMessage}`)
         return false
       }
       
@@ -500,6 +514,7 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
       
     } catch (error) {
       console.error('Error during account deletion:', error)
+      alert(`${t('error.deletion_process_error')}: ${error instanceof Error ? error.message : String(error)}`)
       return false
     }
   };
