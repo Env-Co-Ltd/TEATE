@@ -12,6 +12,7 @@ interface Message {
   sender: 'user' | 'assistant';
   timestamp: string;
   isTyping?: boolean;
+  isDangerous?: boolean;
 }
 
 interface ChatSession {
@@ -233,6 +234,23 @@ export default function ChatPage() {
     }
   }, []);
 
+  // ログイン時にユーザー名をSupabaseから同期
+  useEffect(() => {
+    if (user) {
+      let userName = ''
+      if (user.user_metadata?.full_name) {
+        userName = user.user_metadata.full_name
+      } else if (user.email) {
+        userName = user.email.split('@')[0]
+      }
+      
+      if (userName) {
+        console.log('Syncing user name from Supabase:', userName)
+        localStorage.setItem('userName', userName)
+      }
+    }
+  }, [user]);
+
   useEffect(() => {
     console.log('チャットページ初期化:', { user, language, rabbitName })
   }, [user, language, rabbitName])
@@ -443,7 +461,8 @@ export default function ChatPage() {
       const assistantMessage: Message = {
         text: data.response,
         sender: 'assistant',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isDangerous: data.isDangerous // 危険な内容フラグを追加
       };
 
       // Replace typing indicator with the actual message
@@ -504,11 +523,11 @@ export default function ChatPage() {
                 )}
                 
                 <div 
-                  className={`px-4 py-2 rounded-2xl max-w-[70%] text-white ${msg.sender === 'user' ? 'rounded-br-none' : 'rounded-bl-none'}`}
+                  className={`px-4 py-2 rounded-2xl max-w-[70%] text-white ${msg.sender === 'user' ? 'rounded-br-none' : 'rounded-bl-none'} ${msg.isDangerous ? 'border-2 border-red-400 shadow-lg' : ''}`}
                   style={{ 
-                    backgroundColor: msg.sender === 'user' ? 'rgb(58, 70, 100)' : 'white',
-                    color: msg.sender === 'user' ? 'white' : 'rgb(58, 70, 100)',
-                    border: msg.sender === 'assistant' ? '1px solid #e5e7eb' : 'none'
+                    backgroundColor: msg.sender === 'user' ? 'rgb(58, 70, 100)' : msg.isDangerous ? '#fef2f2' : 'white',
+                    color: msg.sender === 'user' ? 'white' : msg.isDangerous ? '#dc2626' : 'rgb(58, 70, 100)',
+                    border: msg.sender === 'assistant' && !msg.isDangerous ? '1px solid #e5e7eb' : 'none'
                   }}
                 >
                   {msg.isTyping ? (
@@ -519,7 +538,28 @@ export default function ChatPage() {
                     </div>
                   ) : (
                     <div className="flex items-start gap-2">
-                      <p className="text-sm leading-relaxed flex-1">{msg.textKey ? t(msg.textKey) : msg.text}</p>
+                      <div className="text-sm leading-relaxed flex-1">
+                        {msg.isDangerous ? (
+                          // 危険な内容の場合は改行を適切に表示
+                          <div className="space-y-2">
+                            {(msg.textKey ? t(msg.textKey) : msg.text || '').split('\n').map((line, lineIndex) => (
+                              <div key={lineIndex}>
+                                {line.startsWith('📞 **') ? (
+                                  <div className="font-semibold text-red-700 mt-2">{line}</div>
+                                ) : line.startsWith('⚠️') ? (
+                                  <div className="font-semibold text-red-800 mt-3 p-2 bg-red-100 rounded">{line}</div>
+                                ) : line.startsWith('🚨') ? (
+                                  <div className="font-bold text-red-800 text-lg">{line}</div>
+                                ) : (
+                                  <div>{line}</div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p>{msg.textKey ? t(msg.textKey) : msg.text}</p>
+                        )}
+                      </div>
                       {msg.sender === 'assistant' && (
                         <button 
                           onClick={() => playTTS(msg.textKey ? t(msg.textKey) : msg.text || '')}

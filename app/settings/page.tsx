@@ -159,7 +159,7 @@ function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v:
 export default function SettingsPage() {
   const router = useRouter()
   const { language, setLanguage, t } = useLanguage()
-  const { supabase, isConnected } = useSupabase()
+  const { supabase, isConnected, user } = useSupabase()
   const [settings, setSettings] = useState({
     userName: '',
     rabbitName: '',
@@ -288,8 +288,20 @@ export default function SettingsPage() {
   }
 
   const loadSettings = () => {
+    // ユーザー名の優先順位: Supabaseユーザー情報 > ローカルストレージ > 空文字
+    let userName = ''
+    if (user?.user_metadata?.full_name) {
+      userName = user.user_metadata.full_name
+      localStorage.setItem('userName', userName)
+    } else if (user?.email) {
+      userName = user.email.split('@')[0]
+      localStorage.setItem('userName', userName)
+    } else {
+      userName = localStorage.getItem('userName') || ''
+    }
+
     const savedSettings = {
-      userName: localStorage.getItem('userName') || '',
+      userName: userName,
       rabbitName: localStorage.getItem('rabbitName') || 'ぴょん',
       bedtime: localStorage.getItem('bedtime') || '20:00',
       notifications: localStorage.getItem('notifications') !== 'false',

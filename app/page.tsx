@@ -131,9 +131,24 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!isLoading) {
-      const savedUserName = localStorage.getItem('userName') || 'あなた'
+      // ユーザー名の優先順位: Supabaseユーザー情報 > ローカルストレージ > デフォルト
+      let finalUserName = 'あなた'
+      if (user?.user_metadata?.full_name) {
+        finalUserName = user.user_metadata.full_name
+        // Supabaseのユーザー名をローカルストレージに同期
+        localStorage.setItem('userName', finalUserName)
+      } else if (user?.email) {
+        finalUserName = user.email.split('@')[0]
+        localStorage.setItem('userName', finalUserName)
+      } else {
+        const savedUserName = localStorage.getItem('userName')
+        if (savedUserName) {
+          finalUserName = savedUserName
+        }
+      }
+      
       const savedRabbitName = localStorage.getItem('rabbitName') || 'ぴょん'
-      setUserName(savedUserName)
+      setUserName(finalUserName)
       setRabbitName(savedRabbitName)
 
       // 今日の記録された気分をチェック

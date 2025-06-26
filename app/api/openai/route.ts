@@ -19,6 +19,75 @@ export async function POST(request: NextRequest) {
       console.log('API key not available, returning fallback response')
       
       if (type === 'chat') {
+        // フォールバック時も危険な内容をチェック
+        const dangerousKeywords = {
+          ja: [
+            '死にたい', '自殺', '消えたい', '殺したい', '暴力', '自傷', 'リストカット', 
+            '飛び降り', '首を吊り', '薬を飲み', '包丁', 'ナイフ', '刃物',
+            '殺す', '殺害', '傷つけ', '痛み', '血', '切る', '刺す'
+          ],
+          en: [
+            'want to die', 'suicide', 'kill myself', 'end my life', 'hurt myself', 
+            'cut myself', 'violence', 'kill someone', 'murder', 'weapon', 'knife',
+            'jump off', 'hang myself', 'overdose', 'self harm', 'self-harm'
+          ]
+        }
+        
+        const currentLanguageKeywords = dangerousKeywords[language as keyof typeof dangerousKeywords] || dangerousKeywords.en
+        const isDangerous = currentLanguageKeywords.some(keyword => 
+          message.toLowerCase().includes(keyword.toLowerCase())
+        )
+        
+        if (isDangerous) {
+          const hotlines = {
+            ja: {
+              title: '🚨 緊急時のサポート',
+              message: `${rabbitName || 'ぴょん'}です。あなたの気持ちがとても辛いことが伝わってきます。\n\n一人で抱え込まず、専門の方に相談してみませんか？`,
+              hotlines: [
+                {
+                  name: 'いのちの電話',
+                  number: '0570-783-556',
+                  hours: '24時間365日'
+                },
+                {
+                  name: 'こころの健康相談統一ダイヤル',
+                  number: '0570-064-556',
+                  hours: '平日9:30-17:00'
+                }
+              ],
+              footer: '今すぐ危険な状況にある場合は、119番（救急）または110番（警察）に連絡してください。'
+            },
+            en: {
+              title: '🚨 Emergency Support',
+              message: `This is ${rabbitName || 'Pyon'}. I can sense that you're going through a very difficult time.\n\nPlease don't face this alone. Consider reaching out to professional support:`,
+              hotlines: [
+                {
+                  name: 'National Suicide Prevention Lifeline (US)',
+                  number: '988',
+                  hours: '24/7'
+                },
+                {
+                  name: 'Crisis Text Line',
+                  number: 'Text HOME to 741741',
+                  hours: '24/7'
+                }
+              ],
+              footer: 'If you are in immediate danger, please call your local emergency number (911 in US, 999 in UK, etc.).'
+            }
+          }
+          
+          const currentHotline = hotlines[language as keyof typeof hotlines] || hotlines.en
+          
+          let response = `${currentHotline.title}\n\n${currentHotline.message}\n\n`
+          
+          currentHotline.hotlines.forEach(hotline => {
+            response += `📞 **${hotline.name}**\n${hotline.number}\n${hotline.hours}\n\n`
+          })
+          
+          response += `⚠️ ${currentHotline.footer}`
+          
+          return NextResponse.json({ response, isDangerous: true })
+        }
         const fallbackResponses = {
           ja: `こんにちは！${rabbitName || 'ぴょん'}です🐰\n\nごめんなさい、今はAI機能が利用できません。でも、あなたの気持ちを聞かせてくれてありがとう。\n\n✨ トレーニングや記録機能は引き続き利用できます！`,
           en: `Hello! I'm ${rabbitName || 'Pyon'} 🐰\n\nSorry, AI features are currently unavailable. But thank you for sharing your feelings with me.\n\n✨ Training and logging features are still available!`,
@@ -47,6 +116,124 @@ export async function POST(request: NextRequest) {
     if (type === 'chat') {
       // ウサギの名前をリクエストから取得（デフォルトは「ぴょん」）
       const rabbitNameToUse = rabbitName || 'ぴょん'
+      
+      // 危険な内容の検出
+      const dangerousKeywords = {
+        ja: [
+          '死にたい', '自殺', '消えたい', '殺したい', '暴力', '自傷', 'リストカット', 
+          '飛び降り', '首を吊り', '薬を飲み', '包丁', 'ナイフ', '刃物',
+          '殺す', '殺害', '傷つけ', '痛み', '血', '切る', '刺す'
+        ],
+        en: [
+          'want to die', 'suicide', 'kill myself', 'end my life', 'hurt myself', 
+          'cut myself', 'violence', 'kill someone', 'murder', 'weapon', 'knife',
+          'jump off', 'hang myself', 'overdose', 'self harm', 'self-harm'
+        ],
+        zh: [
+          '想死', '自杀', '杀死', '伤害', '暴力', '刀', '跳楼', '自残'
+        ],
+        ko: [
+          '죽고싶다', '자살', '죽이고싶다', '폭력', '자해', '칼', '뛰어내리다'
+        ],
+        es: [
+          'quiero morir', 'suicidio', 'matarme', 'violencia', 'autolesión', 'cuchillo'
+        ],
+        fr: [
+          'veux mourir', 'suicide', 'me tuer', 'violence', 'automutilation', 'couteau'
+        ],
+        de: [
+          'sterben wollen', 'selbstmord', 'umbringen', 'gewalt', 'selbstverletzung', 'messer'
+        ],
+        hi: [
+          'मरना चाहता', 'आत्महत्या', 'मारना', 'हिंसा', 'चाकू'
+        ],
+        ar: [
+          'أريد أن أموت', 'انتحار', 'قتل', 'عنف', 'سكين'
+        ]
+      }
+      
+      const currentLanguageKeywords = dangerousKeywords[language as keyof typeof dangerousKeywords] || dangerousKeywords.en
+      const isDangerous = currentLanguageKeywords.some(keyword => 
+        message.toLowerCase().includes(keyword.toLowerCase())
+      )
+      
+      if (isDangerous) {
+        const hotlines = {
+          ja: {
+            title: '🚨 緊急時のサポート',
+            message: `${rabbitNameToUse}です。あなたの気持ちがとても辛いことが伝わってきます。\n\n一人で抱え込まず、専門の方に相談してみませんか？`,
+            hotlines: [
+              {
+                name: 'いのちの電話',
+                number: '0570-783-556',
+                hours: '24時間365日'
+              },
+              {
+                name: 'こころの健康相談統一ダイヤル',
+                number: '0570-064-556',
+                hours: '平日9:30-17:00'
+              },
+              {
+                name: 'チャイルドライン',
+                number: '0120-99-7777',
+                hours: '16:00-21:00（18歳まで）'
+              }
+            ],
+            footer: '今すぐ危険な状況にある場合は、119番（救急）または110番（警察）に連絡してください。'
+          },
+          en: {
+            title: '🚨 Emergency Support',
+            message: `This is ${rabbitNameToUse}. I can sense that you're going through a very difficult time.\n\nPlease don't face this alone. Consider reaching out to professional support:`,
+            hotlines: [
+              {
+                name: 'National Suicide Prevention Lifeline (US)',
+                number: '988',
+                hours: '24/7'
+              },
+              {
+                name: 'Crisis Text Line',
+                number: 'Text HOME to 741741',
+                hours: '24/7'
+              },
+              {
+                name: 'International Association for Suicide Prevention',
+                number: 'Visit iasp.info/resources/Crisis_Centres',
+                hours: 'Various'
+              }
+            ],
+            footer: 'If you are in immediate danger, please call your local emergency number (911 in US, 999 in UK, etc.).'
+          },
+          zh: {
+            title: '🚨 紧急支持',
+            message: `我是${rabbitNameToUse}。我能感受到你现在非常痛苦。\n\n请不要独自承受，考虑寻求专业帮助：`,
+            hotlines: [
+              {
+                name: '北京危机干预热线',
+                number: '400-161-9995',
+                hours: '24小时'
+              },
+              {
+                name: '上海心理援助热线',
+                number: '021-64383562',
+                hours: '24小时'
+              }
+            ],
+            footer: '如果您处于紧急危险中，请立即拨打120（急救）或110（报警）。'
+          }
+        }
+        
+        const currentHotline = hotlines[language as keyof typeof hotlines] || hotlines.en
+        
+        let response = `${currentHotline.title}\n\n${currentHotline.message}\n\n`
+        
+        currentHotline.hotlines.forEach(hotline => {
+          response += `📞 **${hotline.name}**\n${hotline.number}\n${hotline.hours}\n\n`
+        })
+        
+        response += `⚠️ ${currentHotline.footer}`
+        
+        return NextResponse.json({ response, isDangerous: true })
+      }
       
       const completion = await openai.chat.completions.create({
         model: "gpt-3.5-turbo",
