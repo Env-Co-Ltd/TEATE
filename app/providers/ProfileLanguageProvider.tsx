@@ -168,12 +168,21 @@ const ProfileLanguageContext = createContext<any>({
 export function ProfileLanguageProvider({ children }: { children: React.ReactNode }) {
   const { language } = useLanguage();
   
+  console.log('ProfileLanguageProvider - Current language:', language);
+  
   const t = (key: string): string => {
+    console.log(`ProfileLanguageProvider - Translating key: ${key} for language: ${language}`);
     const translation = profileTranslations[key];
+    console.log('ProfileLanguageProvider - Translation object:', translation);
+    
     if (!translation) {
+      console.log(`ProfileLanguageProvider - No translation found for key: ${key}`);
       return key;
     }
-    return translation[language] || translation['ja'] || key;
+    
+    const result = translation[language] || translation['ja'] || key;
+    console.log(`ProfileLanguageProvider - Translation result: ${result}`);
+    return result;
   };
 
   return (
