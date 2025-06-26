@@ -48,6 +48,7 @@ interface MoodLog {
 interface GratitudeLog {
   id?: string
   created_at: string
+  text?: string
 }
 
 interface BreathingSession {
@@ -167,9 +168,63 @@ export default function LogPage() {
         supabaseBreathingSessions = breathingData || []
       }
 
+      // ローカルストレージから日付別のデータを取得
+      let localMoodLogs: MoodLog[] = []
+      let localGratitudeLogs: GratitudeLog[] = []
+      
+      try {
+        // 日付別のローカルストレージから取得
+        for (let i = 0; i < 365; i++) {
+          const date = new Date();
+          date.setDate(date.getDate() - i);
+          const dateStr = getLocalDateString(date);
+          
+          // ホームの気分ログ
+          const moodValue = localStorage.getItem(`mood_${dateStr}`);
+          const moodTime = localStorage.getItem(`mood_time_${dateStr}`);
+          const moodSource = localStorage.getItem(`mood_source_${dateStr}`);
+          
+          if (moodValue && moodTime) {
+            localMoodLogs.push({
+              mood: parseInt(moodValue),
+              created_at: moodTime,
+              source: (moodSource as 'home' | 'training') || 'home'
+            });
+          }
+          
+          // トレーニングの気分ログ（複数対応）
+          const trainingMoods = localStorage.getItem(`training_moods_${dateStr}`);
+          if (trainingMoods) {
+            try {
+              const trainingMoodArray = JSON.parse(trainingMoods);
+              trainingMoodArray.forEach((moodEntry: any) => {
+                localMoodLogs.push({
+                  mood: moodEntry.mood,
+                  created_at: moodEntry.created_at,
+                  source: 'training'
+                });
+              });
+            } catch (e) {
+              console.error('Error parsing training moods:', e);
+            }
+          }
+          
+          // 感謝ログ
+          const gratitudeText = localStorage.getItem(`gratitude_${dateStr}`);
+          if (gratitudeText) {
+            localGratitudeLogs.push({
+              created_at: moodTime || new Date(dateStr).toISOString(),
+              text: gratitudeText
+            });
+          }
+        }
+      } catch (error) {
+        console.error("Failed to parse local logs:", error);
+      }
+
       // 全データを統合
-      const allMoodLogs = [...moodLogs]
-      const allGratitudeLogs = [...gratitudeLogs]
+      const allMoodLogs = [...moodLogs, ...localMoodLogs]
+      const allGratitudeLogs = [...gratitudeLogs, ...localGratitudeLogs]
       const allBreathingSessions = [...supabaseBreathingSessions]
       const allPanicLogs = [...localPanicLogs, ...supabasePanicLogs]
 
@@ -216,6 +271,9 @@ export default function LogPage() {
         }
         const dayData = dataMap.get(date)!
         dayData.gratitude = true
+        if (log.text) {
+          dayData.diaryText = log.text
+        }
       })
 
       // パニック発作データを処理
@@ -241,8 +299,6 @@ export default function LogPage() {
 
       // 呼吸トレーニングデータを処理（Supabase）
       allBreathingSessions.forEach((session: BreathingSession) => {
-        // meditationは気分集計から除外
-        if (session.activityType === 'meditation') return;
         const date = session.date ? getLocalDateString(session.date) : getLocalDateString(session.created_at);
         if (!dataMap.has(date)) {
           dataMap.set(date, {
@@ -349,7 +405,7 @@ export default function LogPage() {
 
       setLogData(sortedData)
       setPanicLogs(allPanicLogs)
-
+      
       // 統計を計算
       const validMoods = sortedData.filter(day => day.averageMood !== null)
       const averageMood = validMoods.length > 0 

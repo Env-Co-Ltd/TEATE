@@ -85,7 +85,10 @@ export default function TrainingPage() {
   }
 
   const handleTrainingComplete = async () => {
-    const userId = localStorage.getItem('userId') || 'anonymous'
+    // トレーニング完了時に呼吸セッションを停止
+    stopBreathingSession();
+    
+    const userId = localStorage.getItem('user_id') || 'anonymous'
     const today = getLocalDateString(new Date())
     const now = new Date().toISOString()
     const currentTime = new Date().toLocaleTimeString('ja-JP', { 
@@ -93,32 +96,27 @@ export default function TrainingPage() {
       minute: '2-digit' 
     })
 
-    // console.log('Training completion started:', { userId, today, currentTime, finalMood, gratitudeText });
-
     // 1. 常にローカルストレージに保存する
     try {
       // --- 気分ログの保存 ---
       if (finalMood && finalMood > 0) {
-        const moodLogEntry = {
-          score: finalMood,
+        // トレーニングごとに個別保存（複数回のトレーニングに対応）
+        const trainingMoodKey = `training_moods_${today}`;
+        const existingTrainingMoods = JSON.parse(localStorage.getItem(trainingMoodKey) || '[]');
+        existingTrainingMoods.push({
+          mood: finalMood,
           created_at: now,
-          source: 'training',
-          user_id: userId,
-          date: today
-        };
-        const moodLogsKey = `training_mood_${today}`;
-        const existingMoodLogs = JSON.parse(localStorage.getItem(moodLogsKey) || '[]');
-        existingMoodLogs.push(moodLogEntry);
-        localStorage.setItem(moodLogsKey, JSON.stringify(existingMoodLogs));
+          time: currentTime,
+          source: 'training'
+        });
+        localStorage.setItem(trainingMoodKey, JSON.stringify(existingTrainingMoods));
       }
 
       // --- 日記(Gratitude)の保存 ---
       if (gratitudeText) {
         const diaryWithTime = `[${currentTime}] ${gratitudeText}`;
-        const gratitudeKey = `gratitude_${today}`;
-        const existingGratitude = localStorage.getItem(gratitudeKey) || '';
-        const finalDiaryText = existingGratitude ? `${existingGratitude}\n\n${diaryWithTime}` : diaryWithTime;
-        localStorage.setItem(gratitudeKey, finalDiaryText);
+        // 当日の記録のみ保存（重複を避けるため）
+        localStorage.setItem(`gratitude_${today}`, diaryWithTime);
       }
 
       // --- 呼吸トレーニング合計時間の保存 ---
@@ -129,7 +127,7 @@ export default function TrainingPage() {
         created_at: now,
         user_id: userId,
         date: today,
-        activityType: (!finalMood || finalMood === 0) ? 'meditation' : 'training'
+        activityType: (finalMood && finalMood > 0) ? 'training' : 'meditation'
       };
       // 既存のセッションがあれば合計
       const existingSessions = JSON.parse(localStorage.getItem(breathingSessionKey) || '[]');

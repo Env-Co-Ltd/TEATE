@@ -72,13 +72,9 @@ export const useBreathingSession = (config: BreathingConfig) => {
 
   // カウント音再生
   const playSoundSafely = async () => {
-    console.log('playSoundSafely called, countSoundLevel:', countSoundLevel);
     await initWebAudio();
     if (getCountVolume() > 0) {
-      console.log('Playing beep sound');
       playBeepWebAudio();
-    } else {
-      console.log('Sound muted, countSoundLevel:', countSoundLevel);
     }
   };
 

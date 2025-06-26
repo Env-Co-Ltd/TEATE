@@ -41,8 +41,10 @@ export default function LoginPage() {
     localStorage.setItem('user_id', `guest_${Date.now()}`)
     // ゲストログイン時はオンボーディングを完了済みとしてマーク
     localStorage.setItem('onboarding_completed', 'true')
-    // ホームページに直接リダイレクト
-    router.push('/')
+    // 認証状態を再チェックしてからリダイレクト
+    setTimeout(() => {
+      window.location.href = '/'
+    }, 100)
   }
 
   const clearError = () => {
