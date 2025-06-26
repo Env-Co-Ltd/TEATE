@@ -1,28 +1,19 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useLanguage } from '../providers/LanguageProvider'
-import { useSupabase } from '../providers/SupabaseProvider'
-import { Play, Pause, RotateCcw, Volume2, VolumeX, Music, Volume1, Volume, ArrowDown, Heart, Brain, Zap, Users, Star, ArrowRight, Award, Globe, LucideIcon } from 'lucide-react'
-
-interface DemoSection {
-  id: string
-  title: string
-  description: string
-  icon: LucideIcon
-  color: string
-  duration: number
-  component: React.ReactNode
-}
+import { Play, Pause, Clock, Globe, Star, TrendingUp, Heart, Shield } from 'lucide-react'
 
 export function DevPostDemo() {
+  const [demoPhase, setDemoPhase] = useState<number>(0)
+  const [isAutoPlaying, setIsAutoPlaying] = useState(false)
+  const [selectedFeature, setSelectedFeature] = useState<number>(0)
   const [currentSection, setCurrentSection] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [progress, setProgress] = useState(0)
   const [totalTime, setTotalTime] = useState(0)
 
-  const [demoSections] = useState<DemoSection[]>([
+  const [demoSections] = useState([
     {
       id: 'breathing',
       title: 'Breathing Exercise',
@@ -36,7 +27,7 @@ export function DevPostDemo() {
       id: 'chat',
       title: 'AI Chat Support',
       description: '24/7 mental health support with AI',
-      icon: Brain,
+      icon: Heart,
       color: 'bg-green-500',
       duration: 45,
       component: <div>AI Chat Demo</div>
@@ -113,7 +104,6 @@ export function DevPostDemo() {
             </div>
             <div className="text-right">
               <div className="flex items-center space-x-2 mb-2">
-                <Award className="w-6 h-6" />
                 <span className="text-xl font-bold">DevPost Submission</span>
               </div>
               <div className="text-blue-100">AI-Powered Mental Health Companion</div>
@@ -138,7 +128,7 @@ export function DevPostDemo() {
                 onClick={handleReset}
                 className="flex items-center space-x-2 bg-gray-600 text-white px-6 py-3 rounded-lg hover:bg-gray-700 transition-colors"
               >
-                <RotateCcw className="w-5 h-5" />
+                <Clock className="w-5 h-5" />
                 <span>Reset</span>
               </button>
             </div>
@@ -203,12 +193,12 @@ export function DevPostDemo() {
 
         {/* Main Demo Area */}
         <div className="bg-white rounded-2xl p-8 shadow-xl border">
-          <div className="mb-6">
-            <h2 className="text-3xl font-bold text-gray-800 mb-2">
-              {demoSections[currentSection].title}
-            </h2>
-            <p className="text-lg text-gray-600">
-              {demoSections[currentSection].description}
+          <div className="text-center mb-8">
+            <h1 className="text-4xl font-bold text-text mb-4">
+              TE・A・TE デモンストレーション
+            </h1>
+            <p className="text-xl text-text/70">
+              メンタルヘルス支援のための包括的なPWAアプリケーション - &apos;完全な&apos; ソリューション
             </p>
           </div>
 
@@ -228,13 +218,13 @@ export function DevPostDemo() {
         {/* DevPost Highlights */}
         <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <HighlightCard
-            icon={Zap}
+            icon={TrendingUp}
             title="Innovation"
             description="First offline-capable mental health PWA with AI"
             color="bg-yellow-500"
           />
           <HighlightCard
-            icon={Brain}
+            icon={Heart}
             title="Technical Excellence"
             description="Next.js 15, Supabase, OpenAI integration"
             color="bg-blue-500"

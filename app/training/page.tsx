@@ -634,7 +634,7 @@ export default function TrainingPage() {
       (recognitionRef.current as any).lang = language === 'ja' ? 'ja-JP' : 'en-US';
       setIsSpeechSupported(true);
       console.log('音声認識初期化完了:', { lang: (recognitionRef.current as any).lang });
-
+    
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (recognitionRef.current as any).onresult = (event: any) => {
         console.log('音声認識結果:', event.results[0][0].transcript);

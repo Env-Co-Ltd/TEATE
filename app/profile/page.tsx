@@ -149,12 +149,22 @@ function ProfileContent() {
     try {
       console.log('Starting account deletion process...')
       
+      // 認証トークンを取得
+      const { data: { session } } = await supabase.auth.getSession()
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      }
+      
+      // アクセストークンがある場合はAuthorizationヘッダーに追加
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`
+        console.log('Adding Authorization header to request')
+      }
+      
       // サーバーサイドのAPIエンドポイントを呼び出し
       const response = await fetch('/api/delete-user', {
         method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers,
       })
 
       let result
@@ -406,6 +416,36 @@ function ProfileContent() {
                 <LogOut className="w-5 h-5" />
                 <span>{loadingStates.logout ? tProfile('logging_out') : t('header.logout')}</span>
               </button>
+
+              {/* Diagnostic Button (Development only) */}
+              {process.env.NODE_ENV === 'development' && (
+                <button
+                  onClick={async () => {
+                    try {
+                      const { data: { session } } = await supabase.auth.getSession()
+                      const headers: Record<string, string> = {}
+                      
+                      if (session?.access_token) {
+                        headers['Authorization'] = `Bearer ${session.access_token}`
+                      }
+                      
+                      const response = await fetch('/api/delete-user', {
+                        method: 'GET',
+                        headers,
+                      })
+                      const data = await response.json()
+                      console.log('Diagnostic result:', data)
+                      alert('診断結果をコンソールで確認してください')
+                    } catch (error) {
+                      console.error('Diagnostic error:', error)
+                      alert('診断に失敗しました')
+                    }
+                  }}
+                  className="w-full flex items-center justify-center space-x-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-6 py-3 transition-colors"
+                >
+                  <span>🔍 アカウント削除診断</span>
+                </button>
+              )}
 
               {/* Delete Account */}
               <button

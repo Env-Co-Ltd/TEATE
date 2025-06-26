@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useLanguage } from '../providers/LanguageProvider'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { Header } from '../components/Header'
@@ -23,6 +23,15 @@ interface ChatSession {
   is_local?: boolean;
 }
 
+interface ChatMessage {
+  id: string;
+  text: string;
+  isUser: boolean;
+  timestamp: Date;
+}
+
+
+
 // Web Speech API の型定義
 declare global {
   interface Window {
@@ -35,7 +44,7 @@ declare global {
 // グローバル宣言の下に以下を追加
 // 型がなければ window.SpeechRecognition を any で扱う
 
-type MySpeechRecognition = typeof window extends { webkitSpeechRecognition: infer T } ? T : any;
+type MySpeechRecognition = any;
 type MySpeechRecognitionEvent = Event & { results: { [key: number]: { [key: number]: { transcript: string } } } }
 type MySpeechRecognitionErrorEvent = Event & { error: string };
 
@@ -82,18 +91,12 @@ export default function ChatPage() {
     setSessionId(newSessionId);
   }, []);
 
-  // 過去のチャット履歴を読み込み
-  useEffect(() => {
-    loadChatHistory();
-    loadChatSessions();
-  }, [user, sessionId]);
-
   // チャット履歴を読み込む関数
-  const loadChatHistory = async () => {
+  const loadChatHistory = useCallback(async () => {
     if (!user || !sessionId) {
       // ユーザーがログインしていない場合は初期メッセージのみ表示
       setMessages([{
-        text: t('chat.initialMessage'),
+        text: t('chat.initialMessage') || 'こんにちは！何でもお話しください。',
         sender: 'assistant',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }]);
@@ -102,6 +105,7 @@ export default function ChatPage() {
     }
 
     try {
+      setIsLoadingHistory(true);
       const { data, error } = await supabase
         .from('chat_logs')
         .select('*')
@@ -112,7 +116,7 @@ export default function ChatPage() {
       if (error) {
         console.error('Error loading chat history:', error);
       } else {
-        const historyMessages: Message[] = data.map(log => ({
+        const historyMessages: Message[] = data.map((log: any) => ({
           text: log.message,
           sender: log.sender as 'user' | 'assistant',
           timestamp: new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -121,7 +125,7 @@ export default function ChatPage() {
         // 履歴がない場合は初期メッセージを表示
         if (historyMessages.length === 0) {
           setMessages([{
-            text: t('chat.initialMessage'),
+            text: t('chat.initialMessage') || 'こんにちは！何でもお話しください。',
             sender: 'assistant',
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
           }]);
@@ -132,17 +136,17 @@ export default function ChatPage() {
     } catch (error) {
       console.error('Error loading chat history:', error);
       setMessages([{
-        text: t('chat.initialMessage'),
+        text: t('chat.initialMessage') || 'こんにちは！何でもお話しください。',
         sender: 'assistant',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }]);
     } finally {
       setIsLoadingHistory(false);
     }
-  };
+  }, [user, sessionId, supabase, t]);
 
   // チャットセッション一覧を読み込む関数
-  const loadChatSessions = async (): Promise<void> => {
+  const loadChatSessions = useCallback(async (): Promise<void> => {
     if (!user) {
       // ローカルストレージからセッションを読み込み
       try {
@@ -161,7 +165,7 @@ export default function ChatPage() {
                 is_local: true
               })
             }
-            const session = localSessionMap.get(log.session_id)
+            const session = localSessionMap.get(log.session_id)!
             session.message_count++
             session.messages.push(log)
             if (new Date(log.created_at) < new Date(session.first_message)) {
@@ -188,7 +192,7 @@ export default function ChatPage() {
 
       if (chatData) {
         const sessionMap = new Map<string, ChatSession>()
-        chatData.forEach(log => {
+        chatData.forEach((log: any) => {
           if (!sessionMap.has(log.session_id)) {
             sessionMap.set(log.session_id, {
               session_id: log.session_id,
@@ -198,7 +202,7 @@ export default function ChatPage() {
               messages: []
             })
           }
-          const session = sessionMap.get(log.session_id)
+          const session = sessionMap.get(log.session_id)!
           session.message_count++
           session.messages.push(log)
           if (new Date(log.created_at) < new Date(session.first_message)) {
@@ -213,7 +217,30 @@ export default function ChatPage() {
     } catch (error) {
       console.error('Error loading chat sessions:', error)
     }
-  };
+  }, [user, supabase]);
+
+  // 過去のチャット履歴を読み込み
+  useEffect(() => {
+    loadChatHistory()
+    loadChatSessions()
+  }, [loadChatHistory, loadChatSessions])
+
+  // ウサギの名前をlocalStorageから取得
+  useEffect(() => {
+    const storedRabbitName = localStorage.getItem('rabbitName');
+    if (storedRabbitName) {
+      setRabbitName(storedRabbitName);
+    }
+  }, []);
+
+  useEffect(() => {
+    console.log('チャットページ初期化:', { user, language, rabbitName })
+  }, [user, language, rabbitName])
+
+  useEffect(() => {
+    console.log('スクロール位置調整')
+    scrollToBottom()
+  }, [messages])
 
   // メッセージをデータベースに保存する関数
   const saveMessageToDatabase = async (message: string, sender: 'user' | 'assistant') => {
@@ -299,14 +326,6 @@ export default function ChatPage() {
     }
   }, [language]);
 
-  // ウサギの名前をlocalStorageから取得
-  useEffect(() => {
-    const storedRabbitName = localStorage.getItem('rabbitName');
-    if (storedRabbitName) {
-      setRabbitName(storedRabbitName);
-    }
-  }, []);
-
   // 音声認識を開始/停止
   const toggleSpeechRecognition = () => {
     if (!isSpeechSupported) {
@@ -328,154 +347,49 @@ export default function ChatPage() {
   };
 
   // TTSで音声を再生する関数
-  const playTTS = async (text: string, messageIndex: number) => {
-    if (isPlaying) {
-      // 既に再生中の場合は停止
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-      // ブラウザのSpeech Synthesis APIも停止
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-      }
-      setIsPlaying(false);
-      setCurrentPlayingMessage(null);
-      return;
-    }
+  const playTTS = async (text: string) => {
+    if (!isSpeechSupported) return
 
     try {
-      setIsPlaying(true);
-      setCurrentPlayingMessage(messageIndex);
-
-      console.log('TTS request for text:', text);
-
       const response = await fetch('/api/openai', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ 
-          message: text, 
-          type: 'tts', 
-          language: language 
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: text,
+          type: 'tts',
+          language,
+          rabbitName
         }),
-      });
+      })
 
-      console.log('TTS response status:', response.status);
-
-      if (response.status === 503) {
-        // フォールバック：ブラウザのSpeech Synthesis APIを使用
-        console.log('Using browser Speech Synthesis API as fallback');
-        
-        if (typeof window !== 'undefined' && window.speechSynthesis) {
-          const utterance = new SpeechSynthesisUtterance(text);
-          
-          // 言語設定
-          const speechLang = language === 'ja' ? 'ja-JP' : 
-                           language === 'en' ? 'en-US' :
-                           language === 'zh' ? 'zh-CN' :
-                           language === 'ko' ? 'ko-KR' :
-                           language === 'es' ? 'es-ES' :
-                           language === 'fr' ? 'fr-FR' :
-                           language === 'de' ? 'de-DE' :
-                           language === 'hi' ? 'hi-IN' :
-                           language === 'ar' ? 'ar-SA' : 'ja-JP';
-          
-          utterance.lang = speechLang;
-          utterance.rate = 0.9;
-          utterance.pitch = 1.1;
-          utterance.volume = 0.8;
-          
-          utterance.onend = () => {
-            setIsPlaying(false);
-            setCurrentPlayingMessage(null);
-          };
-          
-          utterance.onerror = (error) => {
-            console.error('Speech synthesis error:', error);
-            setIsPlaying(false);
-            setCurrentPlayingMessage(null);
-          };
-          
-          window.speechSynthesis.speak(utterance);
-        } else {
-          throw new Error('Speech synthesis not supported');
-        }
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error(`TTS API request failed: ${response.status}`);
-      }
-
-      const audioBlob = await response.blob();
-      const audioUrl = URL.createObjectURL(audioBlob);
-      
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-      
-      audioRef.current = new Audio(audioUrl);
-      audioRef.current.onended = () => {
-        setIsPlaying(false);
-        setCurrentPlayingMessage(null);
-        URL.revokeObjectURL(audioUrl);
-      };
-      audioRef.current.onerror = () => {
-        setIsPlaying(false);
-        setCurrentPlayingMessage(null);
-        URL.revokeObjectURL(audioUrl);
-      };
-      
-      await audioRef.current.play();
-
-    } catch (error) {
-      console.error('Failed to play TTS:', error);
-      
-      // エラー時のフォールバック：ブラウザのSpeech Synthesis API
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
-        console.log('Using browser Speech Synthesis API due to error');
-        try {
-          const utterance = new SpeechSynthesisUtterance(text);
-          
-          const speechLang = language === 'ja' ? 'ja-JP' : 
-                           language === 'en' ? 'en-US' :
-                           language === 'zh' ? 'zh-CN' :
-                           language === 'ko' ? 'ko-KR' :
-                           language === 'es' ? 'es-ES' :
-                           language === 'fr' ? 'fr-FR' :
-                           language === 'de' ? 'de-DE' :
-                           language === 'hi' ? 'hi-IN' :
-                           language === 'ar' ? 'ar-SA' : 'ja-JP';
-          
-          utterance.lang = speechLang;
-          utterance.rate = 0.9;
-          utterance.pitch = 1.1;
-          utterance.volume = 0.8;
-          
-          utterance.onend = () => {
-            setIsPlaying(false);
-            setCurrentPlayingMessage(null);
-          };
-          
-          utterance.onerror = () => {
-            setIsPlaying(false);
-            setCurrentPlayingMessage(null);
-          };
-          
-          window.speechSynthesis.speak(utterance);
-        } catch (fallbackError) {
-          console.error('Speech synthesis fallback failed:', fallbackError);
-          setIsPlaying(false);
-          setCurrentPlayingMessage(null);
-        }
+      if (response.ok) {
+        const audioBlob = await response.blob()
+        const audioUrl = URL.createObjectURL(audioBlob)
+        const audio = new Audio(audioUrl)
+        await audio.play()
       } else {
-        setIsPlaying(false);
-        setCurrentPlayingMessage(null);
+        // Fallback to browser speech synthesis
+        if ('speechSynthesis' in window) {
+          const utterance = new SpeechSynthesisUtterance(text)
+          const voices = speechSynthesis.getVoices()
+          const voice = voices.find(v => v.lang.startsWith(language)) || voices[0]
+          if (voice) {
+            utterance.voice = voice
+          }
+          utterance.rate = 0.9
+          utterance.pitch = 1.1
+          speechSynthesis.speak(utterance)
+        }
+      }
+    } catch (error) {
+      console.error('TTS error:', error)
+      // Fallback to browser speech synthesis
+      if ('speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(text)
+        speechSynthesis.speak(utterance)
       }
     }
-  };
+  }
 
   const handleSendMessage = async () => {
     if (inputValue.trim() === '' || isLoading) return;
@@ -608,7 +522,7 @@ export default function ChatPage() {
                       <p className="text-sm leading-relaxed flex-1">{msg.textKey ? t(msg.textKey) : msg.text}</p>
                       {msg.sender === 'assistant' && (
                         <button 
-                          onClick={() => playTTS(msg.textKey ? t(msg.textKey) : msg.text || '', index)}
+                          onClick={() => playTTS(msg.textKey ? t(msg.textKey) : msg.text || '')}
                           className="flex-shrink-0 p-2 rounded-full bg-blue-100 hover:bg-blue-200 transition-colors text-blue-600"
                           title={isPlaying && currentPlayingMessage === index ? '音声を停止' : '音声で再生'}
                         >

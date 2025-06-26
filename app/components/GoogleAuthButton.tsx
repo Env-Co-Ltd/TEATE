@@ -12,10 +12,10 @@ interface GoogleAuthButtonProps {
   className?: string
 }
 
-export function GoogleAuthButton({ mode }: { mode: 'signin' | 'signup' }) {
+export function GoogleAuthButton() {
+  const [isLoading, setIsLoading] = useState(false)
   const { supabase } = useSupabase()
   const { t } = useLanguage()
-  const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const handleGoogleAuth = async () => {
@@ -100,9 +100,7 @@ export function GoogleAuthButton({ mode }: { mode: 'signin' | 'signup' }) {
         <span className="text-gray-700 font-medium">
           {isLoading 
             ? 'ログイン中...' 
-            : mode === 'signin' 
-              ? 'Googleでログイン' 
-              : 'Googleでアカウント作成'
+            : 'Googleでログイン'
           }
         </span>
       </motion.button>

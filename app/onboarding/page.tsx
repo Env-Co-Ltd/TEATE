@@ -263,8 +263,9 @@ export default function OnboardingPage() {
     if (userName.trim()) {
       localStorage.setItem('userName', userName.trim())
       localStorage.setItem('onboarding_completed', 'true')
+      localStorage.setItem('auth_method', 'guest')
       setTimeout(() => {
-      router.push('/')
+        window.location.href = '/'
       }, 100)
     }
   }

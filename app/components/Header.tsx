@@ -11,8 +11,13 @@ import { UserMenu } from './UserMenu'
 import { NotificationManager } from './NotificationManager'
 import type { Language } from '../providers/LanguageProvider'
 
+interface User {
+  id: string;
+  email?: string;
+}
+
 export function Header() {
-  const { isConnected } = useSupabase()
+  const { isConnected, user } = useSupabase()
   const { t, language, setLanguage } = useLanguage()
   const router = useRouter()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -71,12 +76,9 @@ export function Header() {
     setDeferredPrompt(null)
   }
 
-  const handleBackClick = () => {
-    if (window.history.length > 1) {
-      router.back()
-    } else {
-      router.push('/')
-    }
+  const handleReturnHome = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault()
+    window.location.href = '/'
   }
 
   const handleLanguageChange = (newLanguage: Language) => {
@@ -137,7 +139,7 @@ export function Header() {
           {/* Back Button - ホームページ以外で表示 */}
           {showBackButton && (
             <button
-              onClick={handleBackClick}
+              onClick={handleReturnHome}
               className="flex items-center text-white p-2 rounded-md hover:bg-black/20 transition-colors"
               aria-label="戻る"
             >

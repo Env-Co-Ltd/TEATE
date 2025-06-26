@@ -28,15 +28,35 @@ export function UserMenu() {
   const handleLogout = async () => {
     try {
       if (isConnected && user) {
+        // Supabaseユーザーの場合は通常のサインアウト
         await supabase.auth.signOut()
-      }
       // ローカルストレージもクリア
       localStorage.removeItem('auth_method')
       localStorage.removeItem('user_id')
       setIsUserDropdownOpen(false)
       router.push('/')
+      } else {
+        // ゲストユーザーの場合は即座にリダイレクト
+        console.log('Guest logout: clearing localStorage and redirecting immediately')
+        
+        // ローカルストレージをクリア
+        localStorage.removeItem('auth_method')
+        localStorage.removeItem('user_id')
+        localStorage.removeItem('onboarding_completed')
+        
+        // ドロップダウンを閉じる
+        setIsUserDropdownOpen(false)
+        
+        // 即座にオンボーディングページへリダイレクト（認証チェックを回避）
+        window.location.href = '/onboarding'
+      }
     } catch (error) {
       console.error('Error logging out:', error)
+      // エラーが発生した場合も安全にオンボーディングにリダイレクト
+      localStorage.removeItem('auth_method')
+      localStorage.removeItem('user_id')
+      localStorage.removeItem('onboarding_completed')
+      window.location.href = '/onboarding'
     }
   }
 

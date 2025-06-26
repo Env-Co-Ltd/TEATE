@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import type { User, SupabaseClient } from '@supabase/supabase-js'
 
@@ -45,23 +45,27 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
     redirectTo: null
   })
   
-  const checkAuthState = () => {
-    const authMethod = localStorage.getItem('auth_method')
-    let isOnboardingCompleted = !!localStorage.getItem('onboarding_completed')
-    
-    // 現在のURLを確認
-    const currentUrl = typeof window !== 'undefined' ? window.location.href : ''
-    const isReturningUserLogin = currentUrl.includes('/login') && currentUrl.includes('from=onboarding&returning=true')
-    
-    // Supabaseユーザーの場合、オンボーディングを完了済みとして扱う
-    if (user && !isOnboardingCompleted) {
-      localStorage.setItem('onboarding_completed', 'true')
-      isOnboardingCompleted = true
-    }
-    
+  const checkAuthState = useCallback(() => {
+    console.log('Checking auth state...')
+    const authMethod = (typeof window !== 'undefined') ? localStorage.getItem('auth_method') : null
+    const isOnboardingCompleted = (typeof window !== 'undefined') ? localStorage.getItem('onboarding_completed') === 'true' : false
+
+    // 現在のパスを確認（クライアントサイドでのみ）
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : ''
+    const isReturningUserLogin = typeof window !== 'undefined' ? 
+      window.location.search.includes('from=onboarding&returning=true') : false
+
     let isAuthenticated = false
     let shouldRedirect = false
     let redirectTo: string | null = null
+    
+    console.log('Auth state check:', { 
+      user: !!user, 
+      authMethod, 
+      isOnboardingCompleted, 
+      currentPath,
+      isReturningUserLogin 
+    })
     
     // 返却ユーザーのログインページの場合は、オンボーディング完了チェックをスキップ
     if (isReturningUserLogin) {
@@ -89,11 +93,34 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
       else if (authMethod === 'guest') {
         isAuthenticated = true
       }
-      // 未認証の場合
+      // 未認証の場合（ゲスト終了直後を含む）
       else {
+        console.log('User not authenticated, checking if logout in progress...')
         isAuthenticated = false
-        shouldRedirect = true
-        redirectTo = '/login'
+        
+        // ゲスト終了直後の場合は即座にオンボーディングにリダイレクト
+        if (!authMethod && !user && isOnboardingCompleted) {
+          console.log('Guest logout detected, redirecting to onboarding immediately')
+          
+          // ローディング状態をすぐに解除して即座にリダイレクト（状態更新をせずに）
+          if (typeof window !== 'undefined') {
+            // オンボーディング完了状態をクリアしてリダイレクト
+            localStorage.removeItem('onboarding_completed')
+            localStorage.removeItem('auth_method')
+            window.location.href = '/onboarding'
+          }
+          return
+        } 
+        // オンボーディング完了済みで認証方法が未設定の場合（完了直後など）
+        else if (!authMethod && isOnboardingCompleted) {
+          console.log('Onboarding completed but auth method not set, setting as guest')
+          localStorage.setItem('auth_method', 'guest')
+          isAuthenticated = true
+        }
+        else {
+          shouldRedirect = true
+          redirectTo = '/login'
+        }
       }
     }
     
@@ -109,7 +136,7 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
     if (loading) {
       setLoading(false)
     }
-  }
+  }, [user, loading])
   
   useEffect(() => {
   const testConnection = async () => {
@@ -126,7 +153,11 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       setUser(session?.user ?? null)
-      setLoading(false)
+      
+      // 認証状態の変更時は常にローディング状態を解除
+      if (loading) {
+        setLoading(false)
+      }
       
       // 返却ユーザーのログイン時のみローカルデータを自動同期
       if (event === 'SIGNED_IN' && session?.user) {
@@ -184,7 +215,36 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
     if (!loading) {
       checkAuthState()
     }
-  }, [user, loading])
+  }, [user, loading, checkAuthState])
+  
+  // ローディングタイムアウト機能を追加
+  useEffect(() => {
+    // 3秒後にローディングを強制終了
+    const loadingTimeout = setTimeout(() => {
+      if (loading) {
+        console.warn('Loading timeout - forcing loading to false')
+        setLoading(false)
+        
+        // ゲスト終了後と思われる場合は強制的にオンボーディングにリダイレクト
+        const authMethod = localStorage.getItem('auth_method')
+        const isOnboardingCompleted = localStorage.getItem('onboarding_completed') === 'true'
+        
+        if (!authMethod && !user && isOnboardingCompleted) {
+          console.log('Forcing redirect to onboarding due to loading timeout')
+          // オンボーディング完了状態をクリアしてリダイレクト
+          localStorage.removeItem('onboarding_completed')
+          window.location.href = '/onboarding'
+        }
+      }
+    }, 3000)
+
+    // ローディングが正常に終了した場合はタイムアウトをクリア
+    if (!loading) {
+      clearTimeout(loadingTimeout)
+    }
+
+    return () => clearTimeout(loadingTimeout)
+  }, [loading, user])
   
   const syncLocalData = async (userId: string) => {
     try {

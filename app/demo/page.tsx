@@ -1,7 +1,7 @@
 'use client'
 
-import { HackathonDemo } from '../components/HackathonDemo'
+import { DevPostDemo } from '../components/DevPostDemo'
 
 export default function DemoPage() {
-  return <HackathonDemo />
+  return <DevPostDemo />
 }
