@@ -50,7 +50,7 @@ const localeMap: { [key in 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi'
 
 export default function HomePage() {
   const { t, language } = useLanguage()
-  const { user, isConnected, authState, loading, loadUserProfile, checkIsFirstTimeUser } = useSupabase()
+  const { user, isConnected, authState, loading, loadUserProfile, checkIsFirstTimeUser, supabase } = useSupabase()
   const router = useRouter()
   const [currentTime, setCurrentTime] = useState(new Date())
   const [userName, setUserName] = useState('')
@@ -153,10 +153,61 @@ export default function HomePage() {
           }
         }
         
+        // データの存在をより包括的にチェック
+        const checkUserData = () => {
+          // ローカルストレージのデータをチェック
+          const localDataExists = !!(
+            savedUserName || 
+            savedRabbitName ||
+            localStorage.getItem('onboarding_completed') === 'true' ||
+            // 気分ログの存在をチェック
+            Object.keys(localStorage).some(key => key.startsWith('mood_')) ||
+            // 感謝ログの存在をチェック
+            Object.keys(localStorage).some(key => key.startsWith('gratitude_')) ||
+            // 呼吸セッションの存在をチェック
+            localStorage.getItem('breathing_sessions') ||
+            // パニック発作ログの存在をチェック
+            localStorage.getItem('panic_attack_logs') ||
+            // トレーニング気分の存在をチェック
+            Object.keys(localStorage).some(key => key.startsWith('training_moods_'))
+          )
+          
+          return localDataExists
+        }
+        
         if (user && loadUserProfile) {
           // Supabaseからプロファイルを読み込み
           try {
             const profile = await loadUserProfile(user.id)
+            
+            // Supabaseのデータベースからデータ存在をチェック
+            const checkSupabaseData = async () => {
+              try {
+                // 各テーブルからデータの存在をチェック
+                const [moodCount, breathingCount, gratitudeCount] = await Promise.all([
+                  supabase.from('mood_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
+                  supabase.from('breathing_sessions').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
+                  supabase.from('gratitude_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
+                ])
+                
+                const hasSupabaseData = (moodCount.count || 0) > 0 || 
+                                      (breathingCount.count || 0) > 0 || 
+                                      (gratitudeCount.count || 0) > 0
+                
+                console.log('Supabase data check:', {
+                  moodLogs: moodCount.count || 0,
+                  breathingSessions: breathingCount.count || 0,
+                  gratitudeLogs: gratitudeCount.count || 0,
+                  hasData: hasSupabaseData
+                })
+                
+                return hasSupabaseData
+              } catch (error) {
+                console.error('Error checking Supabase data:', error)
+                return false
+              }
+            }
+            
             if (profile) {
               console.log('Loaded profile from Supabase:', profile)
               finalUserName = profile.userName || savedUserName || 'あなた'
@@ -167,42 +218,55 @@ export default function HomePage() {
               localStorage.setItem('userName', finalUserName)
               localStorage.setItem('rabbitName', finalRabbitName)
             } else {
-              // Supabaseにプロファイルがない場合
-              if (savedUserName || savedRabbitName) {
-                // ローカルにデータがある場合
+              // Supabaseにプロファイルがない場合でも、他のデータをチェック
+              const hasLocalData = checkUserData()
+              const hasSupabaseData = await checkSupabaseData()
+              
+              hasData = hasLocalData || hasSupabaseData
+              
+              if (hasData) {
                 finalUserName = savedUserName || 'あなた'
                 finalRabbitName = savedRabbitName || 'ぴょん'
-                hasData = true
-              } else {
-                // 完全にデータがない場合
-                hasData = false
               }
+              
+              console.log('Data existence check:', {
+                hasLocalData,
+                hasSupabaseData,
+                finalHasData: hasData
+              })
             }
           } catch (error) {
             console.error('Error loading user profile:', error)
-            // エラーの場合はローカルストレージをチェック
-            if (savedUserName || savedRabbitName) {
+            // エラーの場合はローカルデータをチェック
+            hasData = checkUserData()
+            if (hasData) {
               finalUserName = savedUserName || 'あなた'
               finalRabbitName = savedRabbitName || 'ぴょん'
-              hasData = true
-            } else {
-              hasData = false
             }
           }
         } else {
           // ログインしていない場合はローカルストレージから取得
-          if (savedUserName || savedRabbitName) {
+          hasData = checkUserData()
+          if (hasData) {
             finalUserName = savedUserName || 'あなた'
             finalRabbitName = savedRabbitName || 'ぴょん'
-            hasData = true
-          } else {
-            hasData = false
           }
         }
         
         setUserName(finalUserName)
         setRabbitName(finalRabbitName)
         setHasUserData(hasData)
+        
+        // デバッグ情報をログ出力
+        console.log('User data loading result:', {
+          user: !!user,
+          finalUserName,
+          finalRabbitName,
+          hasData,
+          authState,
+          isOnboardingCompleted: authState.isOnboardingCompleted,
+          shouldShowFirstTimeSetup: !hasData && !authState.isOnboardingCompleted
+        })
 
         // 今日の記録された気分をチェック
         const today = new Date().toDateString()
@@ -307,6 +371,9 @@ export default function HomePage() {
     )
   }
 
+  // データがない場合の初回セットアップ画面を表示する条件
+  const shouldShowFirstTimeSetup = !hasUserData && !authState.isOnboardingCompleted
+  
   // データがない場合の初回セットアップ画面
   const renderFirstTimeSetup = () => (
     <div className="min-h-screen bg-gradient-to-br from-[#e6f3ff] via-[#f0f8ff] to-[#f5f0ff] text-text flex items-center justify-center">
@@ -401,7 +468,7 @@ export default function HomePage() {
   )
 
   // データがない場合は初回セットアップ画面を表示
-  if (!hasUserData) {
+  if (shouldShowFirstTimeSetup) {
     return renderFirstTimeSetup()
   }
 
