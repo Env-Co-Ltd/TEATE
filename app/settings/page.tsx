@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Bell, User, ArrowLeft, LogOut, Download, Database, Wifi, WifiOff, AlertTriangle, Trash2, Settings } from 'lucide-react'
+import { Bell, User, ArrowLeft, LogOut, Download, Database, Wifi, WifiOff, AlertTriangle, Trash2, Settings, Shield } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useLanguage } from '../providers/LanguageProvider'
 import { Header } from '../components/Header'
@@ -159,7 +159,7 @@ function TimeDropdown({ value, onChange, label }: { value: string, onChange: (v:
 export default function SettingsPage() {
   const router = useRouter()
   const { language, setLanguage, t } = useLanguage()
-  const { supabase, isConnected, user } = useSupabase()
+  const { supabase, isConnected, user, loadUserProfile, saveUserProfile, deleteUserAccount } = useSupabase()
   const [settings, setSettings] = useState({
     userName: '',
     rabbitName: '',
@@ -190,7 +190,10 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
-    loadSettings()
+    const loadData = async () => {
+      await loadSettings()
+    }
+    loadData()
 
     const checkAppInstalled = () => {
       const isStandalone =
@@ -287,24 +290,40 @@ export default function SettingsPage() {
     }
   }
 
-  const loadSettings = () => {
-    // ユーザー名の優先順位: ローカルストレージ > Supabaseユーザー情報 > 空文字
-    let userName = localStorage.getItem('userName') || ''
+  const loadSettings = async () => {
+    let userName = ''
+    let rabbitName = 'ぴょん'
     
-    // ローカルストレージに名前がない場合のみSupabaseから取得
-    if (!userName) {
-      if (user?.user_metadata?.full_name) {
-        userName = user.user_metadata.full_name
-        localStorage.setItem('userName', userName)
-      } else if (user?.email) {
-        userName = user.email.split('@')[0]
-        localStorage.setItem('userName', userName)
+    if (user && loadUserProfile) {
+      // Supabaseからプロファイルを読み込み
+      try {
+        const profile = await loadUserProfile(user.id)
+        if (profile) {
+          userName = profile.userName
+          rabbitName = profile.rabbitName
+          // ローカルストレージも更新
+          localStorage.setItem('userName', userName)
+          localStorage.setItem('rabbitName', rabbitName)
+        } else {
+          // Supabaseにプロファイルがない場合はローカルから取得
+          userName = localStorage.getItem('userName') || ''
+          rabbitName = localStorage.getItem('rabbitName') || 'ぴょん'
+        }
+      } catch (error) {
+        console.error('Error loading user profile:', error)
+        // エラーの場合はローカルストレージを使用
+        userName = localStorage.getItem('userName') || ''
+        rabbitName = localStorage.getItem('rabbitName') || 'ぴょん'
       }
+    } else {
+      // ログインしていない場合はローカルストレージから取得
+      userName = localStorage.getItem('userName') || ''
+      rabbitName = localStorage.getItem('rabbitName') || 'ぴょん'
     }
 
     const savedSettings = {
       userName: userName,
-      rabbitName: localStorage.getItem('rabbitName') || 'ぴょん',
+      rabbitName: rabbitName,
       bedtime: localStorage.getItem('bedtime') || '20:00',
       notifications: localStorage.getItem('notifications') !== 'false',
       localMode: localStorage.getItem('localMode') === 'true'
@@ -330,9 +349,26 @@ export default function SettingsPage() {
     }
   }
 
-  const saveSettings = (key: string, value: any) => {
+  const saveSettings = async (key: string, value: any) => {
     localStorage.setItem(key, value.toString())
     setSettings(prev => ({ ...prev, [key]: value }))
+    
+    // ユーザー名またはウサギ名が変更された場合はSupabaseにも同期
+    if ((key === 'userName' || key === 'rabbitName') && user && saveUserProfile) {
+      try {
+        const userName = key === 'userName' ? value : settings.userName
+        const rabbitName = key === 'rabbitName' ? value : settings.rabbitName
+        
+        const success = await saveUserProfile(user.id, userName, rabbitName)
+        if (success) {
+          console.log(`${key} synced to Supabase successfully`)
+        } else {
+          console.error(`Failed to sync ${key} to Supabase`)
+        }
+      } catch (error) {
+        console.error(`Error syncing ${key} to Supabase:`, error)
+      }
+    }
     
     // ベッドタイム設定が変更された場合、通知のスケジュールを更新
     if (key === 'bedtime' && settings.notifications) {
@@ -485,6 +521,42 @@ export default function SettingsPage() {
     }
   }
 
+  const handleDeleteAccount = async () => {
+    if (!user) {
+      alert('アカウントにログインしていません')
+      return
+    }
+
+    // 二重確認
+    const firstConfirm = confirm(
+      '⚠️ 警告: アカウントを削除すると、すべてのデータが永久に失われます。\n\n本当にアカウントを削除しますか？'
+    )
+    
+    if (!firstConfirm) return
+
+    const secondConfirm = confirm(
+      '最終確認: この操作は取り消せません。\n\n• すべての気分記録\n• すべての呼吸セッション\n• すべてのチャット履歴\n• プロフィール情報\n\nが完全に削除されます。\n\n本当に削除しますか？'
+    )
+    
+    if (!secondConfirm) return
+
+    try {
+      console.log('Starting account deletion...')
+      const success = await deleteUserAccount()
+      
+      if (success) {
+        alert('✅ アカウントが正常に削除されました。TEATEをご利用いただき、ありがとうございました。')
+        // オンボーディングページにリダイレクト
+        router.push('/onboarding')
+      } else {
+        alert('❌ アカウントの削除に失敗しました。しばらく後にもう一度お試しください。')
+      }
+    } catch (error) {
+      console.error('Error deleting account:', error)
+      alert('❌ アカウントの削除中にエラーが発生しました。')
+    }
+  }
+
   const settingSections: SettingSection[] = [
     ...(
       !isStandalone ? [
@@ -568,6 +640,22 @@ export default function SettingsPage() {
         }
       ]
     },
+    ...(user ? [
+      {
+        title: 'アカウント管理',
+        icon: Shield,
+        items: [
+          {
+            label: '⚠️ アカウント削除',
+            type: 'button' as const,
+            value: '',
+            onChange: handleDeleteAccount,
+            description: '⚠️ 警告: この操作は取り消せません。すべてのデータが永久に削除されます。',
+            disabled: false
+          }
+        ]
+      }
+    ] : []),
     {
       title: t('settings.notifications'),
       icon: Bell,

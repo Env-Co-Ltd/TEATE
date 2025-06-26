@@ -10,7 +10,7 @@ import { ArrowLeft, User, Mail, Calendar, Shield, LogOut, Trash2, Download } fro
 import { ProfileLanguageProvider, useProfileLanguage } from '../providers/ProfileLanguageProvider'
 
 function ProfileContent() {
-  const { user, supabase, loading } = useSupabase()
+  const { user, supabase, loading, deleteUserAccount } = useSupabase()
   const { t, language: mainLanguage } = useLanguage()
   const router = useRouter()
   const [loadingStates, setLoadingStates] = useState({
@@ -161,54 +161,16 @@ function ProfileContent() {
         console.log('Adding Authorization header to request')
       }
       
-      // サーバーサイドのAPIエンドポイントを呼び出し
-      const response = await fetch('/api/delete-user', {
-        method: 'DELETE',
-        headers,
-      })
-
-      let result
-      try {
-        result = await response.json()
-      } catch (parseError) {
-        console.error('Failed to parse response:', parseError)
-        throw new Error('Server response was not valid JSON')
-      }
-
-      console.log('Account deletion response:', {
-        status: response.status,
-        ok: response.ok,
-        result
-      })
-
-      if (!response.ok) {
-        const errorMessage = result.error || `HTTP ${response.status}: ${response.statusText}`
-        const errorDetails = result.details ? ` (${result.details})` : ''
-        throw new Error(`${errorMessage}${errorDetails}`)
-      }
-
-      // 削除の詳細情報をログに出力
-      if (result.summary) {
-        console.log('Deletion summary:', result.summary)
-      }
-
-      // ローカルストレージをクリア
-      if (typeof window !== 'undefined') {
-        console.log('Clearing local storage...')
-        localStorage.clear()
-      }
-
-      // 成功メッセージを表示（詳細情報含む）
-      let successMessage = tProfile('account_deleted_success') || 'アカウントが削除されました。'
-      if (result.summary && !result.summary.adminDeletion) {
-        successMessage += '\n\n注意: データは削除されましたが、アカウント自体の削除は管理者権限が必要です。'
-      }
+      // 新しいdeleteUserAccount関数を使用
+      const success = await deleteUserAccount()
       
-      alert(successMessage)
-      
-      // ホームページにリダイレクト
-      console.log('Redirecting to home page...')
-      window.location.href = '/'
+      if (success) {
+        alert(tProfile('account_deleted_success') || '✅ アカウントが正常に削除されました。TEATEをご利用いただき、ありがとうございました。')
+        // オンボーディングページにリダイレクト
+        router.push('/onboarding')
+      } else {
+        throw new Error('アカウントの削除に失敗しました')
+      }
       
     } catch (error) {
       console.error('Delete account error:', error)

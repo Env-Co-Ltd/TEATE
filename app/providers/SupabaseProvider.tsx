@@ -20,6 +20,10 @@ type SupabaseContextType = {
   authState: AuthState
   checkAuthState: () => void
   syncLocalData: (userId: string) => Promise<void>
+  loadUserProfile: (userId: string) => Promise<{ userName: string; rabbitName: string } | null>
+  saveUserProfile: (userId: string, userName: string, rabbitName: string) => Promise<boolean>
+  deleteUserAccount: () => Promise<boolean>
+  checkIsFirstTimeUser: (userId: string) => Promise<boolean>
 };
 
 const SupabaseContext = createContext<SupabaseContextType | undefined>(undefined)
@@ -262,6 +266,54 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
   }, [loading, user])
   
   const syncLocalData = async (userId: string) => {
+    // まずユーザープロファイルを同期
+    try {
+      const userName = localStorage.getItem('userName') || '';
+      const rabbitName = localStorage.getItem('rabbitName') || 'ぴょん';
+      
+      // 既存のプロファイルを確認
+      const { data: existingProfile } = await supabase
+        .from('user_profiles')
+        .select('*')
+        .eq('user_id', userId)
+        .single();
+      
+      if (existingProfile) {
+        // プロファイルが存在する場合は更新
+        const { error } = await supabase
+          .from('user_profiles')
+          .update({
+            user_name: userName,
+            rabbit_name: rabbitName
+          })
+          .eq('user_id', userId);
+        
+        if (error) {
+          console.error('Error updating user profile:', error);
+        } else {
+          console.log('User profile updated successfully');
+        }
+      } else {
+        // プロファイルが存在しない場合は作成
+        const { error } = await supabase
+          .from('user_profiles')
+          .insert({
+            user_id: userId,
+            user_name: userName,
+            rabbit_name: rabbitName
+          });
+        
+        if (error) {
+          console.error('Error creating user profile:', error);
+        } else {
+          console.log('User profile created successfully');
+        }
+      }
+    } catch (error) {
+      console.error('Error syncing user profile:', error);
+    }
+
+    // 既存の気分ログ同期
     try {
       const moodKeys = Object.keys(localStorage).filter(key => key.startsWith('mood_'));
       
@@ -360,8 +412,133 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
     }
   };
 
+  // ユーザープロファイルを読み込む関数
+  const loadUserProfile = async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('user_profiles')
+        .select('user_name, rabbit_name')
+        .eq('user_id', userId)
+        .single();
+      
+      if (error) {
+        console.error('Error loading user profile:', error);
+        return null;
+      }
+      
+      return {
+        userName: data.user_name || '',
+        rabbitName: data.rabbit_name || 'ぴょん'
+      };
+    } catch (error) {
+      console.error('Error loading user profile:', error);
+      return null;
+    }
+  };
+
+  // ユーザープロファイルを保存する関数
+  const saveUserProfile = async (userId: string, userName: string, rabbitName: string) => {
+    try {
+      // upsert（存在しない場合は挿入、存在する場合は更新）
+      const { error } = await supabase
+        .from('user_profiles')
+        .upsert({
+          user_id: userId,
+          user_name: userName,
+          rabbit_name: rabbitName
+        }, {
+          onConflict: 'user_id'
+        });
+      
+      if (error) {
+        console.error('Error saving user profile:', error);
+        return false;
+      }
+      
+      // ローカルストレージも同期
+      localStorage.setItem('userName', userName);
+      localStorage.setItem('rabbitName', rabbitName);
+      
+      console.log('User profile saved successfully');
+      return true;
+    } catch (error) {
+      console.error('Error saving user profile:', error);
+      return false;
+    }
+  };
+
+  // アカウント削除機能
+  const deleteUserAccount = async () => {
+    try {
+      console.log('Starting account deletion process...')
+      
+      // APIエンドポイントを呼び出してアカウントを削除
+      const response = await fetch('/api/delete-user', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      })
+      
+      const result = await response.json()
+      
+      if (!response.ok) {
+        console.error('Account deletion failed:', result)
+        return false
+      }
+      
+      console.log('Account deletion successful:', result)
+      
+      // ローカルストレージをクリア
+      localStorage.clear()
+      
+      // セッションストレージもクリア
+      sessionStorage.clear()
+      
+      console.log('Local data cleared')
+      return true
+      
+    } catch (error) {
+      console.error('Error during account deletion:', error)
+      return false
+    }
+  };
+
+  // 初回ユーザーかどうかをチェックする関数
+  const checkIsFirstTimeUser = async (userId: string) => {
+    try {
+      // user_profilesテーブルでユーザープロファイルの存在をチェック
+      const { data: profile, error } = await supabase
+        .from('user_profiles')
+        .select('id')
+        .eq('user_id', userId)
+        .single();
+      
+      if (error && error.code === 'PGRST116') {
+        // プロファイルが見つからない = 初回ユーザー
+        console.log('First time user detected - no profile found');
+        return true;
+      }
+      
+      if (profile) {
+        // プロファイルが存在 = 既存ユーザー
+        console.log('Existing user detected - profile found');
+        return false;
+      }
+      
+      // その他のエラーの場合は初回として扱う（安全側に倒す）
+      console.log('Error checking user profile, treating as first time user:', error);
+      return true;
+      
+    } catch (error) {
+      console.error('Error checking if first time user:', error);
+      // エラーの場合は初回として扱う
+      return true;
+    }
+  };
+
   return (
-    <SupabaseContext.Provider value={{ supabase, user, loading, isConnected, authState, checkAuthState, syncLocalData }}>
+    <SupabaseContext.Provider value={{ supabase, user, loading, isConnected, authState, checkAuthState, syncLocalData, loadUserProfile, saveUserProfile, deleteUserAccount, checkIsFirstTimeUser }}>
       {children}
     </SupabaseContext.Provider>
   )

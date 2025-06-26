@@ -50,7 +50,7 @@ const localeMap: { [key in 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi'
 
 export default function HomePage() {
   const { t, language } = useLanguage()
-  const { user, isConnected, authState, loading } = useSupabase()
+  const { user, isConnected, authState, loading, loadUserProfile, checkIsFirstTimeUser } = useSupabase()
   const router = useRouter()
   const [currentTime, setCurrentTime] = useState(new Date())
   const [userName, setUserName] = useState('')
@@ -62,6 +62,8 @@ export default function HomePage() {
   const [loggedMood, setLoggedMood] = useState<number | null>(null) // 記録された気分レベル
   const [hasLoggedToday, setHasLoggedToday] = useState(false)
   const [authSuccessMessage, setAuthSuccessMessage] = useState<string | null>(null)
+  const [isFirstTimeUser, setIsFirstTimeUser] = useState(false)
+  const [hasUserData, setHasUserData] = useState(true) // ユーザーデータが存在するかどうか
 
   useEffect(() => {
     // URLパラメータから認証成功メッセージを確認
@@ -130,59 +132,113 @@ export default function HomePage() {
   }, [])
 
   useEffect(() => {
-    if (!isLoading) {
-      // ユーザー名の優先順位: ローカルストレージ > Supabaseユーザー情報 > デフォルト
-      let finalUserName = 'あなた'
-      const savedUserName = localStorage.getItem('userName')
-      
-      if (savedUserName) {
-        // ローカルストレージに保存された名前を最優先
-        finalUserName = savedUserName
-      } else if (user?.user_metadata?.full_name) {
-        finalUserName = user.user_metadata.full_name
-        // Supabaseのユーザー名をローカルストレージに同期（初回のみ）
-        localStorage.setItem('userName', finalUserName)
-      } else if (user?.email) {
-        finalUserName = user.email.split('@')[0]
-        localStorage.setItem('userName', finalUserName)
+    const loadUserData = async () => {
+      if (!isLoading) {
+        let finalUserName = 'あなた'
+        let finalRabbitName = 'ぴょん'
+        let hasData = false
+        
+        // ローカルストレージから取得
+        const savedUserName = localStorage.getItem('userName')
+        const savedRabbitName = localStorage.getItem('rabbitName')
+        
+        // 初回ユーザーかどうかをチェック
+        if (user && checkIsFirstTimeUser) {
+          try {
+            const isFirstTime = await checkIsFirstTimeUser(user.id)
+            setIsFirstTimeUser(isFirstTime)
+            console.log('First time user check:', isFirstTime)
+          } catch (error) {
+            console.error('Error checking first time user:', error)
+          }
+        }
+        
+        if (user && loadUserProfile) {
+          // Supabaseからプロファイルを読み込み
+          try {
+            const profile = await loadUserProfile(user.id)
+            if (profile) {
+              console.log('Loaded profile from Supabase:', profile)
+              finalUserName = profile.userName || savedUserName || 'あなた'
+              finalRabbitName = profile.rabbitName || savedRabbitName || 'ぴょん'
+              hasData = true
+              
+              // ローカルストレージを更新
+              localStorage.setItem('userName', finalUserName)
+              localStorage.setItem('rabbitName', finalRabbitName)
+            } else {
+              // Supabaseにプロファイルがない場合
+              if (savedUserName || savedRabbitName) {
+                // ローカルにデータがある場合
+                finalUserName = savedUserName || 'あなた'
+                finalRabbitName = savedRabbitName || 'ぴょん'
+                hasData = true
+              } else {
+                // 完全にデータがない場合
+                hasData = false
+              }
+            }
+          } catch (error) {
+            console.error('Error loading user profile:', error)
+            // エラーの場合はローカルストレージをチェック
+            if (savedUserName || savedRabbitName) {
+              finalUserName = savedUserName || 'あなた'
+              finalRabbitName = savedRabbitName || 'ぴょん'
+              hasData = true
+            } else {
+              hasData = false
+            }
+          }
+        } else {
+          // ログインしていない場合はローカルストレージから取得
+          if (savedUserName || savedRabbitName) {
+            finalUserName = savedUserName || 'あなた'
+            finalRabbitName = savedRabbitName || 'ぴょん'
+            hasData = true
+          } else {
+            hasData = false
+          }
+        }
+        
+        setUserName(finalUserName)
+        setRabbitName(finalRabbitName)
+        setHasUserData(hasData)
+
+        // 今日の記録された気分をチェック
+        const today = new Date().toDateString()
+        const savedMood = localStorage.getItem(`mood_${today}`)
+        if (savedMood) {
+          const moodLevel = parseInt(savedMood, 10)
+          setLoggedMood(moodLevel)
+          setCurrentMood(moodLevel)
+        }
+
+        // 認証状態のデバッグ情報をログ出力 - コメントアウト
+        // console.log('Home page auth state:', {
+        //   user: user,
+        //   isConnected: isConnected,
+        //   authMethod: localStorage.getItem('auth_method'),
+        //   userId: localStorage.getItem('user_id')
+        // })
+
+        // Supabaseテストパネルの表示判定 - コメントアウト
+        // const hasSeenTest = localStorage.getItem('supabase_test_seen')
+        // if (!hasSeenTest && !isConnected) {
+        //   setShowTestPanel(true)
+        //   localStorage.setItem('supabase_test_seen', 'true')
+        // }
+
+        // セキュリティパネルの表示判定 - コメントアウト
+        // const hasSeenSecurity = localStorage.getItem('supabase_security_seen')
+        // if (!hasSeenSecurity && isConnected) {
+        //   setShowSecurityPanel(true)
+        //   localStorage.setItem('supabase_security_seen', 'true')
+        // }
       }
-      
-      const savedRabbitName = localStorage.getItem('rabbitName') || 'ぴょん'
-      setUserName(finalUserName)
-      setRabbitName(savedRabbitName)
-
-      // 今日の記録された気分をチェック
-      const today = new Date().toDateString()
-      const savedMood = localStorage.getItem(`mood_${today}`)
-      if (savedMood) {
-        const moodLevel = parseInt(savedMood, 10)
-        setLoggedMood(moodLevel)
-        setCurrentMood(moodLevel)
-      }
-
-      // 認証状態のデバッグ情報をログ出力 - コメントアウト
-      // console.log('Home page auth state:', {
-      //   user: user,
-      //   isConnected: isConnected,
-      //   authMethod: localStorage.getItem('auth_method'),
-      //   userId: localStorage.getItem('user_id')
-      // })
-
-      // Supabaseテストパネルの表示判定 - コメントアウト
-      // const hasSeenTest = localStorage.getItem('supabase_test_seen')
-      // if (!hasSeenTest && !isConnected) {
-      //   setShowTestPanel(true)
-      //   localStorage.setItem('supabase_test_seen', 'true')
-      // }
-
-      // セキュリティパネルの表示判定 - コメントアウト
-      // const hasSeenSecurity = localStorage.getItem('supabase_security_seen')
-      // if (!hasSeenSecurity && isConnected) {
-      //   setShowSecurityPanel(true)
-      //   localStorage.setItem('supabase_security_seen', 'true')
-      // }
     }
-  }, [isLoading, isConnected, user])
+    
+    loadUserData()
+  }, [isLoading, isConnected, user, loadUserProfile, checkIsFirstTimeUser])
 
   const getTimeBasedGreeting = () => {
     const hour = currentTime.getHours()
@@ -249,6 +305,105 @@ export default function HomePage() {
         </motion.div>
       </div>
     )
+  }
+
+  // データがない場合の初回セットアップ画面
+  const renderFirstTimeSetup = () => (
+    <div className="min-h-screen bg-gradient-to-br from-[#e6f3ff] via-[#f0f8ff] to-[#f5f0ff] text-text flex items-center justify-center">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="max-w-md mx-auto p-6 space-y-6 text-center"
+      >
+        {/* ロゴ */}
+        <motion.div
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.2 }}
+        >
+          <Image
+            src="/TEATE.png"
+            alt="TE・A・TE"
+            width={120}
+            height={60}
+            className="mx-auto mb-6"
+            priority
+          />
+        </motion.div>
+
+        {/* メインメッセージ */}
+        <motion.div
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.4 }}
+          className="glass-effect rounded-2xl p-6 shadow-xl border border-white/50 bg-white/20 backdrop-blur-md"
+        >
+          <div className="space-y-4">
+            <div className="text-6xl">📊</div>
+            <h2 className="text-xl font-bold text-text">
+              データがありません
+            </h2>
+            <p className="text-text/80 text-sm leading-relaxed">
+              初めて利用いただくようですね！<br />
+              まずは設定から始めましょう。
+            </p>
+          </div>
+        </motion.div>
+
+        {/* アクションボタン */}
+        <motion.div
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.6 }}
+          className="space-y-3"
+        >
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => router.push('/onboarding')}
+            className="w-full bg-gradient-to-r from-primary to-secondary text-white py-3 px-6 rounded-xl font-semibold shadow-lg flex items-center justify-center gap-2"
+          >
+            <span>🐰</span>
+            <span>はじめてください</span>
+          </motion.button>
+          
+          <p className="text-xs text-text/60">
+            名前設定とアプリの使い方をご案内します
+          </p>
+        </motion.div>
+
+        {/* 装飾的な要素 */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.8 }}
+          className="flex justify-center space-x-4 pt-4"
+        >
+          {['🌸', '🌿', '✨'].map((emoji, i) => (
+            <motion.div
+              key={i}
+              animate={{
+                y: [0, -10, 0],
+                opacity: [0.5, 1, 0.5]
+              }}
+              transition={{
+                duration: 2,
+                repeat: Infinity,
+                delay: i * 0.3
+              }}
+              className="text-2xl"
+            >
+              {emoji}
+            </motion.div>
+          ))}
+        </motion.div>
+      </motion.div>
+    </div>
+  )
+
+  // データがない場合は初回セットアップ画面を表示
+  if (!hasUserData) {
+    return renderFirstTimeSetup()
   }
 
   return (

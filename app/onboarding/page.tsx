@@ -62,7 +62,7 @@ type OnboardingStep = 'language' | 'user-check' | 'video' | 'rabbit-name' | 'use
 export default function OnboardingPage() {
   const router = useRouter()
   const { t, language, setLanguage, getSupportedLanguages, getLanguageLabel } = useLanguage()
-  const { authState, loading } = useSupabase()
+  const { authState, loading, user, saveUserProfile } = useSupabase()
 
   const [step, setStep] = useState<OnboardingStep>('language')
   const [subtitles, setSubtitles] = useState<Subtitle[]>([])
@@ -75,6 +75,7 @@ export default function OnboardingPage() {
   const [isReturningUser, setIsReturningUser] = useState(false)
   const [shouldSyncLocal, setShouldSyncLocal] = useState(false)
   const [isFirstTime, setIsFirstTime] = useState(false)
+  const [showWelcomeAnimation, setShowWelcomeAnimation] = useState(false)
 
   const videoRef = useCallback((node: HTMLVideoElement) => {
     if (node !== null) {
@@ -93,8 +94,28 @@ export default function OnboardingPage() {
     const urlParams = new URLSearchParams(window.location.search)
     const syncLocal = urlParams.get('sync_local') === 'true'
     const firstTime = urlParams.get('first_time') === 'true'
+    const authSuccess = urlParams.get('auth_success') === 'true'
     
-    if (syncLocal) {
+    console.log('Onboarding URL params:', { syncLocal, firstTime, authSuccess })
+    
+    if (firstTime) {
+      setIsFirstTime(true)
+      
+      if (authSuccess) {
+        // 初回ログイン成功の場合、ウェルカムアニメーション表示
+        console.log('First time user with auth success - showing welcome animation')
+        setShowWelcomeAnimation(true)
+        
+        // 3秒後にアニメーションを非表示にしてオンボーディング開始
+        setTimeout(() => {
+          setShowWelcomeAnimation(false)
+          setStep('rabbit-name')
+        }, 3000)
+      } else {
+        // 認証成功なしの場合は直接オンボーディング開始
+        setStep('rabbit-name')
+      }
+    } else if (syncLocal) {
       setShouldSyncLocal(true)
       setIsFirstTime(firstTime)
       
@@ -258,12 +279,30 @@ export default function OnboardingPage() {
     }
   }
 
-  const handleUserNameSubmit = (e: React.FormEvent) => {
+  const handleUserNameSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (userName.trim()) {
       localStorage.setItem('userName', userName.trim())
       localStorage.setItem('onboarding_completed', 'true')
-      localStorage.setItem('auth_method', 'guest')
+      
+      // 初回ユーザーでSupabase認証の場合、プロファイルを保存
+      if (isFirstTime && authState.authMethod === 'supabase' && user) {
+        console.log('Saving first time user profile to Supabase:', { userId: user.id, userName: userName.trim(), rabbitName })
+        try {
+          const success = await saveUserProfile(user.id, userName.trim(), rabbitName)
+          if (success) {
+            console.log('User profile saved successfully')
+          } else {
+            console.warn('Failed to save user profile, but continuing')
+          }
+        } catch (error) {
+          console.error('Error saving user profile:', error)
+        }
+      } else {
+        // ゲストユーザーの場合
+        localStorage.setItem('auth_method', 'guest')
+      }
+      
       setTimeout(() => {
         window.location.href = '/'
       }, 100)
@@ -389,6 +428,79 @@ export default function OnboardingPage() {
     </motion.div>
   )
 
+  // ウェルカムアニメーションコンポーネント
+  const WelcomeAnimation = () => (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-gradient-to-br from-primary/30 via-background to-secondary/30 z-50 flex items-center justify-center"
+      style={{ backgroundImage: "url('/opening.png')", backgroundSize: 'cover', backgroundPosition: 'center' }}
+    >
+      <div className="absolute inset-0 bg-gradient-to-br from-primary/40 via-background/60 to-secondary/40" />
+      <div className="relative z-10 text-center space-y-8 px-4">
+        <motion.div
+          initial={{ scale: 0.5, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ 
+            delay: 0.2,
+            duration: 0.8,
+            type: "spring",
+            stiffness: 100
+          }}
+        >
+          <img
+            src="/TEATE.png"
+            alt="TE・A・TE"
+            className="h-20 w-auto mx-auto mb-6"
+          />
+        </motion.div>
+        
+        <motion.div
+          initial={{ y: 30, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.8, duration: 0.6 }}
+          className="space-y-4"
+        >
+          <h1 className="text-3xl font-bold text-text">
+            ようこそ！
+          </h1>
+          <p className="text-lg text-text/80 max-w-md mx-auto">
+            TEATEへの初回ログインありがとうございます。<br />
+            一緒に心の健康を育んでいきましょう。
+          </p>
+        </motion.div>
+        
+        <motion.div
+          initial={{ scale: 0 }}
+          animate={{ scale: [0, 1.2, 1] }}
+          transition={{ 
+            delay: 1.4,
+            duration: 0.6,
+            type: "spring"
+          }}
+          className="text-6xl"
+        >
+          🐰
+        </motion.div>
+        
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 1, 0] }}
+          transition={{ 
+            delay: 2.2,
+            duration: 0.8,
+            repeat: Infinity,
+            repeatType: "reverse"
+          }}
+          className="text-sm text-text/60"
+        >
+          設定を開始しています...
+        </motion.div>
+      </div>
+    </motion.div>
+  )
+
   const renderStep = () => {
     switch (step) {
       case 'language': return renderLanguageSelection()
@@ -398,6 +510,11 @@ export default function OnboardingPage() {
       case 'user-name': return renderUserNameStep()
       default: return null
     }
+  }
+
+  // ウェルカムアニメーション表示中の場合
+  if (showWelcomeAnimation) {
+    return <WelcomeAnimation />
   }
 
   const backgroundUrl = step === 'video'
