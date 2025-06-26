@@ -234,9 +234,9 @@ export default function ChatPage() {
     }
   }, []);
 
-  // ログイン時にユーザー名をSupabaseから同期
+  // ローカルストレージにユーザー名がない場合のみSupabaseから同期
   useEffect(() => {
-    if (user) {
+    if (user && !localStorage.getItem('userName')) {
       let userName = ''
       if (user.user_metadata?.full_name) {
         userName = user.user_metadata.full_name
@@ -245,7 +245,7 @@ export default function ChatPage() {
       }
       
       if (userName) {
-        console.log('Syncing user name from Supabase:', userName)
+        console.log('Initial sync of user name from Supabase:', userName)
         localStorage.setItem('userName', userName)
       }
     }

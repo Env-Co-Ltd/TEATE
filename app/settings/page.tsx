@@ -288,16 +288,18 @@ export default function SettingsPage() {
   }
 
   const loadSettings = () => {
-    // ユーザー名の優先順位: Supabaseユーザー情報 > ローカルストレージ > 空文字
-    let userName = ''
-    if (user?.user_metadata?.full_name) {
-      userName = user.user_metadata.full_name
-      localStorage.setItem('userName', userName)
-    } else if (user?.email) {
-      userName = user.email.split('@')[0]
-      localStorage.setItem('userName', userName)
-    } else {
-      userName = localStorage.getItem('userName') || ''
+    // ユーザー名の優先順位: ローカルストレージ > Supabaseユーザー情報 > 空文字
+    let userName = localStorage.getItem('userName') || ''
+    
+    // ローカルストレージに名前がない場合のみSupabaseから取得
+    if (!userName) {
+      if (user?.user_metadata?.full_name) {
+        userName = user.user_metadata.full_name
+        localStorage.setItem('userName', userName)
+      } else if (user?.email) {
+        userName = user.email.split('@')[0]
+        localStorage.setItem('userName', userName)
+      }
     }
 
     const savedSettings = {

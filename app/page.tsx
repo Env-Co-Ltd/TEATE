@@ -131,20 +131,20 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!isLoading) {
-      // ユーザー名の優先順位: Supabaseユーザー情報 > ローカルストレージ > デフォルト
+      // ユーザー名の優先順位: ローカルストレージ > Supabaseユーザー情報 > デフォルト
       let finalUserName = 'あなた'
-      if (user?.user_metadata?.full_name) {
+      const savedUserName = localStorage.getItem('userName')
+      
+      if (savedUserName) {
+        // ローカルストレージに保存された名前を最優先
+        finalUserName = savedUserName
+      } else if (user?.user_metadata?.full_name) {
         finalUserName = user.user_metadata.full_name
-        // Supabaseのユーザー名をローカルストレージに同期
+        // Supabaseのユーザー名をローカルストレージに同期（初回のみ）
         localStorage.setItem('userName', finalUserName)
       } else if (user?.email) {
         finalUserName = user.email.split('@')[0]
         localStorage.setItem('userName', finalUserName)
-      } else {
-        const savedUserName = localStorage.getItem('userName')
-        if (savedUserName) {
-          finalUserName = savedUserName
-        }
       }
       
       const savedRabbitName = localStorage.getItem('rabbitName') || 'ぴょん'
