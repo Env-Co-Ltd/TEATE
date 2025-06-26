@@ -3,10 +3,7 @@
 import React, { createContext, useContext } from 'react';
 import { useLanguage } from './LanguageProvider';
 
-type TranslationKey = keyof typeof profileTranslations;
-type Language = 'ja' | 'en' | 'zh' | 'ko' | 'es' | 'fr' | 'de' | 'hi' | 'ar';
-
-const profileTranslations = {
+const profileTranslations: any = {
   stats_title: {
     ja: '利用統計',
     en: 'Usage Stats',
@@ -161,14 +158,9 @@ const profileTranslations = {
     hi: 'डेटा निर्यात करने में विफल।',
     ar: 'فشل في تصدير البيانات.'
   }
-} as const;
+};
 
-interface ProfileLanguageContextType {
-  language: string;
-  t: (key: string) => string;
-}
-
-const ProfileLanguageContext = createContext<ProfileLanguageContextType>({
+const ProfileLanguageContext = createContext<any>({
   language: 'ja',
   t: (key: string) => key,
 });
@@ -177,14 +169,11 @@ export function ProfileLanguageProvider({ children }: { children: React.ReactNod
   const { language } = useLanguage();
   
   const t = (key: string): string => {
-    const translation = profileTranslations[key as TranslationKey];
+    const translation = profileTranslations[key];
     if (!translation) {
-      console.warn(`Translation key not found: ${key}`);
       return key;
     }
-    
-    const langKey = language as Language;
-    return translation[langKey] || translation.ja || key;
+    return translation[language] || translation['ja'] || key;
   };
 
   return (
