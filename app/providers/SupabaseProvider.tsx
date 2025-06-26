@@ -75,6 +75,19 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
       shouldRedirect = false
       redirectTo = null
     }
+    // Supabaseログイン済みの場合（認証コールバック後）
+    else if (user) {
+      console.log('Supabase user authenticated')
+      isAuthenticated = true
+      // Supabaseログイン時はauth_methodを設定
+      if (authMethod !== 'supabase') {
+        localStorage.setItem('auth_method', 'supabase')
+      }
+      // オンボーディング未完了でもログイン済みならホームにリダイレクト
+      if (!isOnboardingCompleted) {
+        localStorage.setItem('onboarding_completed', 'true')
+      }
+    }
     // オンボーディング未完了の場合は、認証方法に関係なくオンボーディングにリダイレクト
     else if (!isOnboardingCompleted) {
       console.log('Onboarding not completed, redirecting to onboarding')
@@ -85,12 +98,8 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
     }
     // オンボーディング完了後の認証チェック
     else {
-      // Supabase認証の場合
-      if (user) {
-        isAuthenticated = true
-      }
       // ゲスト認証の場合
-      else if (authMethod === 'guest') {
+      if (authMethod === 'guest') {
         isAuthenticated = true
       }
       // 未認証の場合（ゲスト終了直後を含む）
@@ -127,7 +136,7 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
     setAuthState({
       isAuthenticated,
       authMethod: user ? 'supabase' : (authMethod as 'supabase' | 'guest' | null),
-      isOnboardingCompleted,
+      isOnboardingCompleted: user ? true : isOnboardingCompleted,
       shouldRedirect,
       redirectTo
     })
@@ -159,8 +168,14 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
         setLoading(false)
       }
       
-      // 返却ユーザーのログイン時のみローカルデータを自動同期
+      // Supabaseログイン成功時の処理
       if (event === 'SIGNED_IN' && session?.user) {
+        console.log('Supabase user signed in, setting auth state')
+        
+        // 認証方法とオンボーディング完了状態を設定
+        localStorage.setItem('auth_method', 'supabase')
+        localStorage.setItem('onboarding_completed', 'true')
+        
         // URLを確認して返却ユーザーからのログインかチェック
         const currentUrl = typeof window !== 'undefined' ? window.location.href : ''
         const isReturningUserLogin = currentUrl.includes('from=onboarding&returning=true')

@@ -70,6 +70,10 @@ export default function HomePage() {
     const returningUser = urlParams.get('returning_user') === 'true'
     
     if (authSuccess) {
+      // Supabaseログイン成功時は確実にauth_methodとonboarding_completedを設定
+      localStorage.setItem('auth_method', 'supabase')
+      localStorage.setItem('onboarding_completed', 'true')
+      
       if (returningUser) {
         setAuthSuccessMessage(t('home.auth_success_returning'))
       } else {
@@ -84,21 +88,34 @@ export default function HomePage() {
       setTimeout(() => {
         setAuthSuccessMessage(null)
       }, 3000)
+      
+      // 認証状態を即座に再確認
+      setTimeout(() => {
+        setIsLoading(false)
+      }, 100)
     }
   }, [t])
 
   useEffect(() => {
     // 認証状態に基づいてリダイレクト
     if (!loading && authState.shouldRedirect && authState.redirectTo) {
+      console.log('Redirecting to:', authState.redirectTo)
       router.push(authState.redirectTo)
-        return
-      }
+      return
+    }
     
     // 認証済みでオンボーディング完了の場合、ローディングを終了
     if (!loading && authState.isAuthenticated && authState.isOnboardingCompleted) {
+      console.log('Auth completed, stopping loading')
       setIsLoading(false)
     }
-  }, [authState, loading, router])
+    
+    // Supabaseユーザーがログイン済みの場合、即座にローディングを終了
+    if (!loading && user && authState.authMethod === 'supabase') {
+      console.log('Supabase user logged in, stopping loading immediately')
+      setIsLoading(false)
+    }
+  }, [authState, loading, router, user])
 
   useEffect(() => {
     const timer = setInterval(() => {

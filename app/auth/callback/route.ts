@@ -82,7 +82,8 @@ export async function GET(request: Request) {
         }
         
         // 通常のログイン成功後はホームページに直接リダイレクト
-        return NextResponse.redirect(`${origin}/`)
+        // オンボーディング完了済みとしてマーク
+        return NextResponse.redirect(`${origin}/?auth_success=true`)
       }
     } catch (error) {
       console.error('Unexpected error in auth callback:', error)
