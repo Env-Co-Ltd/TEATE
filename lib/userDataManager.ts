@@ -551,6 +551,58 @@ export class UserDataManager {
     const userId = this.getUserId()
     const migratedDates: string[] = []
     
+    // 古いユーザーIDのデータを新しいユーザーIDに移行
+    const oldUserId = localStorage.getItem('userId')
+    if (oldUserId && oldUserId !== userId) {
+      console.log('🔄 Migrating data from old user ID to new user ID:', { old: oldUserId, new: userId })
+      
+      // 過去365日のデータを移行
+      for (let i = 0; i < 365; i++) {
+        const date = new Date()
+        date.setDate(date.getDate() - i)
+        const dateStr = this.getLocalDateString(date)
+
+        // 気分データの移行
+        const oldMoodKey = `mood_${oldUserId}_${dateStr}`
+        const oldMoodTimeKey = `mood_time_${oldUserId}_${dateStr}`
+        const oldMoodSourceKey = `mood_source_${oldUserId}_${dateStr}`
+        
+        const moodValue = localStorage.getItem(oldMoodKey)
+        const moodTime = localStorage.getItem(oldMoodTimeKey)
+        const moodSource = localStorage.getItem(oldMoodSourceKey)
+
+        if (moodValue && moodTime) {
+          // 新しいキーに移行
+          localStorage.setItem(`mood_${userId}_${dateStr}`, moodValue)
+          localStorage.setItem(`mood_time_${userId}_${dateStr}`, moodTime)
+          if (moodSource) {
+            localStorage.setItem(`mood_source_${userId}_${dateStr}`, moodSource)
+          }
+
+          // 古いキーを削除
+          localStorage.removeItem(oldMoodKey)
+          localStorage.removeItem(oldMoodTimeKey)
+          localStorage.removeItem(oldMoodSourceKey)
+          
+          migratedDates.push(dateStr)
+        }
+
+        // 感謝データの移行
+        const oldGratitudeKey = `gratitude_${oldUserId}_${dateStr}`
+        const gratitudeValue = localStorage.getItem(oldGratitudeKey)
+        if (gratitudeValue) {
+          localStorage.setItem(`gratitude_${userId}_${dateStr}`, gratitudeValue)
+          localStorage.removeItem(oldGratitudeKey)
+        }
+      }
+
+      // 新しいユーザーIDを保存
+      localStorage.setItem('userId', userId)
+      this.currentUserId = userId
+      
+      console.log(`🔄 Migrated ${migratedDates.length} records from old user ID to new user ID`)
+    }
+    
     // 旧形式のゲストユーザーIDをUUID形式に移行
     const oldGuestUserId = localStorage.getItem('guestUserId')
     if (oldGuestUserId && !oldGuestUserId.includes('-')) {

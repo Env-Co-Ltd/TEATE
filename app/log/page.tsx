@@ -157,9 +157,9 @@ export default function LogPage() {
         console.error("Failed to parse local panic logs:", error);
       }
       
-      let supabasePanicLogs: PanicLog[] = []
       let moodLogs: MoodLog[] = []
       let gratitudeLogs: GratitudeLog[] = []
+      let supabasePanicLogs: PanicLog[] = []
       let supabaseBreathingSessions: BreathingSession[] = []
       const trainingCounts: {[date: string]: number} = {}
 
@@ -178,6 +178,62 @@ export default function LogPage() {
         guestUserId: localStorage.getItem('guestUserId')
       })
 
+      // ローカルストレージからデータを取得（複数のユーザーIDをチェック）
+      const possibleUserIds = [
+        userId,
+        localStorage.getItem('userId'),
+        localStorage.getItem('guestUserId')
+      ].filter(Boolean) as string[]
+
+      console.log('🔍 Checking multiple user IDs for local data:', possibleUserIds)
+
+      for (const checkUserId of possibleUserIds) {
+        if (!checkUserId) continue
+
+        // 過去365日のデータをチェック
+        for (let i = 0; i < 365; i++) {
+          const date = new Date()
+          date.setDate(date.getDate() - i)
+          const dateStr = getLocalDateString(date)
+
+          // 気分データをチェック
+          const moodKey = `mood_${checkUserId}_${dateStr}`
+          const moodTimeKey = `mood_time_${checkUserId}_${dateStr}`
+          const moodSourceKey = `mood_source_${checkUserId}_${dateStr}`
+          
+          const moodValue = localStorage.getItem(moodKey)
+          const moodTime = localStorage.getItem(moodTimeKey)
+          const moodSource = localStorage.getItem(moodSourceKey)
+
+          if (moodValue && moodTime) {
+            localMoodLogs.push({
+              id: `local_${checkUserId}_${dateStr}`,
+              mood: parseInt(moodValue, 10),
+              created_at: moodTime,
+              source: (moodSource as 'home' | 'training') || 'home'
+            })
+          }
+
+          // 感謝データをチェック
+          const gratitudeKey = `gratitude_${checkUserId}_${dateStr}`
+          const gratitudeValue = localStorage.getItem(gratitudeKey)
+          if (gratitudeValue) {
+            localGratitudeLogs.push({
+              id: `local_${checkUserId}_${dateStr}`,
+              text: gratitudeValue,
+              created_at: new Date().toISOString()
+            })
+          }
+        }
+      }
+
+      console.log('📊 Local data found:', {
+        moodLogs: localMoodLogs.length,
+        gratitudeLogs: localGratitudeLogs.length,
+        userIds: possibleUserIds
+      })
+
+      // Supabaseからデータを取得（テーブルが存在する場合のみ）
       if (userId && !userId.startsWith('guest_')) {
         const createQuery = (table: string) => {
           let query = supabase.from(table).select('*').eq('user_id', userId);
@@ -187,159 +243,67 @@ export default function LogPage() {
           return query;
         };
 
-        // 各テーブルに対してエラーハンドリングを追加
-        const { data: moodData, error: moodError } = await createQuery('mood_logs')
-        const { data: gratitudeData, error: gratitudeError } = await createQuery('gratitude_logs')
-        const { data: breathingData, error: breathingError } = await createQuery('breathing_sessions')
-        
-        console.log('Database query errors:', {
-          moodError: moodError?.message,
-          gratitudeError: gratitudeError?.message,
-          breathingError: breathingError?.message
-        })
-        
-        // パニック発作ログは404エラーを考慮して個別処理
-        let panicData = null;
         try {
-          const { data, error } = await createQuery('panic_attack_logs');
-          if (error && error.code === 'PGRST116') {
-            console.log('panic_attack_logs table not found, using local data only');
-          } else if (error) {
-            console.error('Error fetching panic logs:', error);
-          } else {
-            panicData = data;
-          }
-        } catch (err) {
-          console.error('Failed to fetch panic logs:', err);
-        }
-        
-        console.log('Supabase query results:', {
-          moodData: moodData?.length || 0,
-          moodError,
-          gratitudeData: gratitudeData?.length || 0,
-          panicData: panicData?.length || 0
-        })
-        
-        // Supabaseの気分データを正しい形式に変換
-        if (moodData && moodData.length > 0) {
-          moodLogs = moodData.map(item => ({
-            id: item.id,
-            mood: item.score || item.mood, // scoreまたはmoodフィールドを使用
-            created_at: item.created_at,
-            source: 'home' // デフォルトでhomeとして扱う
-          }))
-          console.log('Converted Supabase mood logs:', moodLogs.length, 'first item:', moodLogs[0])
-        }
-        
-        gratitudeLogs = gratitudeData || []
-        supabasePanicLogs = (panicData as PanicLog[]) || []
-        supabaseBreathingSessions = breathingData || []
-      }
-      
-      try {
-        // 日付別のローカルストレージから取得
-        console.log('Scanning localStorage for mood data...')
-        
-        // まず全てのlocalStorageキーを表示
-        const allKeys = Object.keys(localStorage);
-        const moodKeys = allKeys.filter(key => key.includes('mood'));
-        const trainingKeys = allKeys.filter(key => key.includes('training'));
-        console.log('All localStorage keys with mood:', moodKeys);
-        console.log('All localStorage keys with training:', trainingKeys);
-        
-        let foundMoodCount = 0;
-        
-        for (let i = 0; i < 365; i++) {
-          const date = new Date();
-          date.setDate(date.getDate() - i);
-          const dateStr = getLocalDateString(date);
+          // 各テーブルに対してエラーハンドリングを追加
+          const { data: moodData, error: moodError } = await createQuery('mood_logs')
+          const { data: gratitudeData, error: gratitudeError } = await createQuery('gratitude_logs')
+          const { data: breathingData, error: breathingError } = await createQuery('breathing_sessions')
           
-          // 今日と昨日の詳細ログ
-          if (i < 2) {
-            console.log(`Checking date ${dateStr} (${i === 0 ? 'today' : 'yesterday'}):`);
-            console.log('  mood_' + userId + '_' + dateStr + ':', localStorage.getItem(`mood_${userId}_${dateStr}`));
-            console.log('  mood_time_' + userId + '_' + dateStr + ':', localStorage.getItem(`mood_time_${userId}_${dateStr}`));
-            console.log('  training_moods_' + dateStr + ':', localStorage.getItem(`training_moods_${dateStr}`));
-            // 旧形式のキーも確認（マイグレーション用）
-            console.log('  OLD mood_' + dateStr + ':', localStorage.getItem(`mood_${dateStr}`));
-            console.log('  OLD mood_time_' + dateStr + ':', localStorage.getItem(`mood_time_${dateStr}`));
-          }
+          console.log('Database query errors:', {
+            moodError: moodError?.message,
+            gratitudeError: gratitudeError?.message,
+            breathingError: breathingError?.message
+          })
           
-          // ホームの気分ログ（新形式）
-          let moodValue = localStorage.getItem(`mood_${userId}_${dateStr}`);
-          let moodTime = localStorage.getItem(`mood_time_${userId}_${dateStr}`);
-          let moodSource = localStorage.getItem(`mood_source_${userId}_${dateStr}`);
-          
-          // 新形式でデータがない場合、旧形式を確認（後方互換性）
-          if (!moodValue) {
-            moodValue = localStorage.getItem(`mood_${dateStr}`);
-            moodTime = localStorage.getItem(`mood_time_${dateStr}`);
-            moodSource = localStorage.getItem(`mood_source_${dateStr}`);
-          }
-          
-          if (moodValue && moodTime) {
-            foundMoodCount++;
-            if (foundMoodCount <= 3) { // 最初の3件のみ詳細ログ
-              console.log('Found local mood for', dateStr, ':', { moodValue, moodTime, moodSource })
-            }
-            localMoodLogs.push({
-              mood: parseInt(moodValue),
-              created_at: moodTime,
-              source: (moodSource as 'home' | 'training') || 'home'
-            });
-          }
-          
-          // トレーニングの気分ログ（複数対応）
-          const trainingMoods = localStorage.getItem(`training_moods_${dateStr}`);
-          if (trainingMoods) {
-            try {
-              const trainingMoodArray = JSON.parse(trainingMoods);
-              if (Array.isArray(trainingMoodArray)) {
-                trainingMoodArray.forEach((moodEntry: any) => {
-                  foundMoodCount++;
-                  localMoodLogs.push({
-                    mood: moodEntry.mood,
-                    created_at: moodEntry.created_at,
-                    source: 'training'
-                  });
-                });
-                if (foundMoodCount <= 3) {
-                  console.log('Found training moods for', dateStr, ':', trainingMoodArray.length, 'items')
-                }
+          // パニック発作ログは404エラーを考慮して個別処理
+          let panicData = null;
+          try {
+            const { data, error } = await createQuery('panic_attack_logs');
+            if (error) {
+              if (error.code === '42P01' || error.message.includes('relation') || error.message.includes('does not exist')) {
+                console.log('⚠️ panic_attack_logs table does not exist, using local data only');
+                // テーブルが存在しない場合はローカルデータのみを使用
+              } else {
+                console.error('Error fetching panic logs:', error);
               }
-            } catch (e) {
-              console.error('Error parsing training moods for', dateStr, ':', e);
+            } else {
+              panicData = data;
             }
+          } catch (err) {
+            console.error('Failed to fetch panic logs:', err);
           }
           
-          // 感謝ログ（新形式）
-          let gratitudeText = localStorage.getItem(`gratitude_${userId}_${dateStr}`);
+          console.log('Supabase query results:', {
+            moodData: moodData?.length || 0,
+            moodError,
+            gratitudeData: gratitudeData?.length || 0,
+            panicData: panicData?.length || 0
+          })
           
-          // 新形式でデータがない場合、旧形式を確認（後方互換性）
-          if (!gratitudeText) {
-            gratitudeText = localStorage.getItem(`gratitude_${dateStr}`);
+          // Supabaseの気分データを正しい形式に変換
+          if (moodData && moodData.length > 0) {
+            moodLogs = moodData.map(item => ({
+              id: item.id,
+              mood: item.score || item.mood, // scoreまたはmoodフィールドを使用
+              created_at: item.created_at,
+              source: 'home' // デフォルトでhomeとして扱う
+            }))
+            console.log('Converted Supabase mood logs:', moodLogs.length, 'first item:', moodLogs[0])
           }
           
-          if (gratitudeText) {
-            localGratitudeLogs.push({
-              created_at: moodTime || new Date(dateStr).toISOString(),
-              text: gratitudeText
-            });
-          }
+          gratitudeLogs = gratitudeData || []
+          supabasePanicLogs = (panicData as PanicLog[]) || []
+          supabaseBreathingSessions = breathingData || []
+        } catch (error) {
+          console.error('Error fetching from Supabase:', error)
         }
-        
-        console.log('Local storage scan complete. Found', foundMoodCount, 'mood entries')
-        console.log('Local mood logs array length:', localMoodLogs.length)
-        
-      } catch (error) {
-        console.error("Failed to parse local logs:", error);
       }
 
       // 全データを統合
-      const allMoodLogs = [...moodLogs, ...localMoodLogs]
-      const allGratitudeLogs = [...gratitudeLogs, ...localGratitudeLogs]
-      const allBreathingSessions = [...supabaseBreathingSessions]
+      const allMoodLogs = [...localMoodLogs, ...moodLogs]
+      const allGratitudeLogs = [...localGratitudeLogs, ...gratitudeLogs]
       const allPanicLogs = [...localPanicLogs, ...supabasePanicLogs]
+      const allBreathingSessions = [...supabaseBreathingSessions]
 
       console.log('Data integration summary:', {
         supabaseMoods: moodLogs.length,
@@ -347,7 +311,10 @@ export default function LogPage() {
         totalMoods: allMoodLogs.length,
         supabaseGratitude: gratitudeLogs.length,
         localGratitude: localGratitudeLogs.length,
-        totalGratitude: allGratitudeLogs.length
+        totalGratitude: allGratitudeLogs.length,
+        supabasePanic: supabasePanicLogs.length,
+        localPanic: localPanicLogs.length,
+        totalPanic: allPanicLogs.length
       })
       console.log('Sample mood log:', allMoodLogs[0])
       if (allMoodLogs.length > 1) {
