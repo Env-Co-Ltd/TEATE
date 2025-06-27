@@ -577,7 +577,7 @@ export default function HomePage() {
                   </p>
                   <div className="flex flex-row items-center justify-center mt-2 gap-1">
                     <img
-                      src="/rabbit-chat.png"
+                      src="/app_images/rabbit-chat.png"
                       alt="Rabbit"
                       className="w-6 h-6"
                     />

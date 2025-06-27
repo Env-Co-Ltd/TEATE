@@ -29,9 +29,9 @@ export function QuickActions() {
   const getRabbitImage = () => {
     const hour = currentTime.getHours()
     if (hour < 6 || hour > 22) {
-      return '/rabbit-sleeping.png'
+      return '/app_images/rabbit-sleeping.png'
     }
-    return '/rabbit-stay.png'
+    return '/app_images/rabbit-stay.png'
   }
 
   const isNightTime = () => {
@@ -41,19 +41,19 @@ export function QuickActions() {
 
   const imageLinks = [
     {
-      image: '/calm_mode.png',
+      image: '/app_images/calm_mode.png',
       path: '/calm_mode'
     },
     {
-      image: '/chat.png',
+      image: '/app_images/chat.png',
       path: '/chat'
     },
     {
-      image: '/mindfullness.png',
+      image: '/app_images/mindfullness.png',
       path: '/training'
     },
     {
-      image: '/record.png',
+      image: '/app_images/record.png',
       path: '/log'
     }
   ]
@@ -63,7 +63,7 @@ export function QuickActions() {
       <div 
         className="w-full flex flex-col items-center justify-center text-center space-y-4 p-6"
         style={{
-          backgroundImage: 'url(/bg.png)',
+          backgroundImage: 'url(/app_images/bg.png)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',

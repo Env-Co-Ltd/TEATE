@@ -14,7 +14,7 @@ export function DevPostShowcase() {
       description: 'Immediate panic attack support with scientifically-backed breathing exercises and 432Hz healing music',
       icon: Zap,
       color: 'from-red-500 to-orange-500',
-      image: '/calm_mode.png',
+      image: '/app_images/calm_mode.png',
       highlights: ['One-tap activation', '432Hz healing music', 'Visual breathing guide', 'Crisis logging']
     },
     {
@@ -23,7 +23,7 @@ export function DevPostShowcase() {
       description: 'OpenAI GPT-3.5 powered conversations with cultural sensitivity across 9 languages',
       icon: Brain,
       color: 'from-blue-500 to-purple-500',
-      image: '/chat.png',
+      image: '/app_images/chat.png',
       highlights: ['Non-judgmental responses', 'Text-to-speech', 'Crisis detection', 'Cultural adaptation']
     },
     {
@@ -32,7 +32,7 @@ export function DevPostShowcase() {
       description: 'Beautiful data visualization showing mood trends, weather correlations, and progress tracking',
       icon: Globe,
       color: 'from-green-500 to-teal-500',
-      image: '/record.png',
+      image: '/app_images/record.png',
       highlights: ['Mood trend charts', 'Weather correlation', 'Streak tracking', 'Progress insights']
     },
     {
@@ -41,7 +41,7 @@ export function DevPostShowcase() {
       description: 'Complete offline functionality with native app experience across all devices',
       icon: Smartphone,
       color: 'from-purple-500 to-pink-500',
-      image: '/mindfullness.png',
+      image: '/app_images/mindfullness.png',
       highlights: ['100/100 PWA score', 'Offline support', 'Home screen install', 'Cross-platform']
     }
   ]

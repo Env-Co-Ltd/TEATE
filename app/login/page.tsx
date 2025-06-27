@@ -96,7 +96,7 @@ export default function LoginPage() {
                 transition={{ delay: 0.3, type: "spring", stiffness: 200 }}
                 className="w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-4"
               >
-                <img src="/rabbit-stay.png" alt="TE・A・TE" className="w-10 h-10" />
+                <img src="/app_images/rabbit-stay.png" alt="TE・A・TE" className="w-10 h-10" />
               </motion.div>
               
               <h1 className="text-2xl font-bold text-text mb-2">

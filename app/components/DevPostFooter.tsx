@@ -34,9 +34,7 @@ export function DevPostFooter() {
               <a href="/setup" className="block text-gray-300 hover:text-white transition-colors text-sm">
                 Setup Guide
               </a>
-              <a href="/demo" className="block text-gray-300 hover:text-white transition-colors text-sm">
-                Hackathon Demo
-              </a>
+
             </div>
           </div>
 

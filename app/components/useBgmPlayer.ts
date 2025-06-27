@@ -37,7 +37,7 @@ export const useBgmPlayer = (): UseBgmPlayerReturn => {
   const initializeAudio = async (): Promise<void> => {
     try {
       if (!bgmRef.current) {
-        bgmRef.current = new Audio(`/${selectedBgm}.mp3`);
+        bgmRef.current = new Audio(`/sound/${selectedBgm}.mp3`);
         bgmRef.current.volume = bgmVolume;
         bgmRef.current.loop = true;
         bgmRef.current.preload = 'auto';
@@ -76,7 +76,7 @@ export const useBgmPlayer = (): UseBgmPlayerReturn => {
       const wasPlaying = bgmEnabled && !bgmRef.current.paused;
       const currentTime = bgmRef.current.currentTime;
       
-      bgmRef.current.src = `/${selectedBgm}.mp3`;
+      bgmRef.current.src = `/sound/${selectedBgm}.mp3`;
       bgmRef.current.volume = bgmVolume;
       bgmRef.current.loop = true;
       

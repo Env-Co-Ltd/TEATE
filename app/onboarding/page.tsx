@@ -390,7 +390,7 @@ export default function OnboardingPage() {
             transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
             className="w-20 h-20 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-6"
           >
-            <img src="/rabbit-stay.png" alt="TE・A・TE" className="w-12 h-12" />
+                            <img src="/app_images/rabbit-stay.png" alt="TE・A・TE" className="w-12 h-12" />
           </motion.div>
           
           <h1 className="text-2xl font-bold text-text mb-4">
@@ -435,7 +435,7 @@ export default function OnboardingPage() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="fixed inset-0 bg-gradient-to-br from-primary/30 via-background to-secondary/30 z-50 flex items-center justify-center"
-      style={{ backgroundImage: "url('/opening.png')", backgroundSize: 'cover', backgroundPosition: 'center' }}
+                  style={{ backgroundImage: "url('/app_images/opening.png')", backgroundSize: 'cover', backgroundPosition: 'center' }}
     >
       <div className="absolute inset-0 bg-gradient-to-br from-primary/40 via-background/60 to-secondary/40" />
       <div className="relative z-10 text-center space-y-8 px-4">
@@ -518,8 +518,8 @@ export default function OnboardingPage() {
   }
 
   const backgroundUrl = step === 'video'
-    ? (isMobile ? "url('/mobile-bg.png')" : "url('/bg.png')")
-    : "url('/opening.png')";
+                    ? (isMobile ? "url('/app_images/mobile-bg.png')" : "url('/app_images/bg.png')")
+                : "url('/app_images/opening.png')";
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-cover bg-center transition-all duration-500" style={{ backgroundImage: backgroundUrl }}>

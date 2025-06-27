@@ -280,7 +280,7 @@ function IntroSection() {
             className="w-48 h-48 relative"
           >
             <img 
-              src="/rabbit-stay.png" 
+                              src="/app_images/rabbit-stay.png" 
               alt="TE・A・TE Rabbit Companion" 
               className="w-full h-full object-contain"
             />
@@ -424,7 +424,7 @@ function AIChatSection() {
                 }`}>
                   {msg.sender === 'ai' && (
                     <div className="flex items-center space-x-2 mb-2">
-                      <img src="/rabbit-chat.png" alt="AI" className="w-6 h-6" />
+                      <img src="/app_images/rabbit-chat.png" alt="AI" className="w-6 h-6" />
                       <span className="text-xs font-medium text-gray-500">TE・A・TE</span>
                     </div>
                   )}

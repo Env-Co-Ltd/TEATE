@@ -151,20 +151,8 @@ export function QuickSetup() {
           transition={{ delay: 0.7 }}
           className="bg-white rounded-2xl p-6 shadow-lg"
         >
-          <h3 className="text-xl font-bold text-text mb-4">クイックリンク</h3>
+                    <h3 className="text-xl font-bold text-text mb-4">クイックリンク</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <a
-              href="/demo"
-              className="flex items-center space-x-3 p-4 bg-primary/10 rounded-lg hover:bg-primary/20 transition-colors"
-            >
-              <Zap className="w-6 h-6 text-primary" />
-              <div>
-                <div className="font-medium text-text">ハッカソンデモ</div>
-                <div className="text-sm text-text/60">5分間の完全デモ</div>
-              </div>
-              <ExternalLink className="w-4 h-4 text-text/40" />
-            </a>
-            
             <a
               href="/"
               className="flex items-center space-x-3 p-4 bg-secondary/10 rounded-lg hover:bg-secondary/20 transition-colors"

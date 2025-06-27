@@ -518,7 +518,7 @@ export default function ChatPage() {
               <div key={index} className={`flex items-end gap-2 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
                 {msg.sender === 'assistant' && (
                   <div className="w-10 h-10 rounded-full bg-text flex items-center justify-center flex-shrink-0">
-                    <img src="/rabbit-chat.png" alt="assistant" className="w-9 h-9 object-cover" />
+                    <img src="/app_images/rabbit-chat.png" alt="assistant" className="w-9 h-9 object-cover" />
                   </div>
                 )}
                 

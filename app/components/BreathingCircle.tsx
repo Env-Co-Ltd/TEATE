@@ -56,7 +56,7 @@ const BreathingCircle: React.FC<BreathingCircleProps> = ({ breathingState = 'ini
         position: 'relative',
         width: '320px',
         height: '400px',
-        backgroundImage: 'url(/bg.png)',
+        backgroundImage: 'url(/app_images/bg.png)',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',

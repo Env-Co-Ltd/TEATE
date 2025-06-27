@@ -10,15 +10,6 @@ import { useLanguage } from '../providers/LanguageProvider'
 export default function IntroductionPage() {
   const router = useRouter()
   const { t, language } = useLanguage()
-  const [activeFeature, setActiveFeature] = useState(0)
-
-  // Auto-rotate features
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setActiveFeature((prev) => (prev + 1) % 4)
-    }, 5000)
-    return () => clearInterval(interval)
-  }, [])
 
   const features = [
     {
@@ -27,7 +18,7 @@ export default function IntroductionPage() {
       description: 'Immediate panic attack support with guided breathing exercises and 432Hz healing music',
       icon: Wind,
       color: 'from-blue-500 to-cyan-400',
-      image: '/calm_mode.png'
+      image: '/inrtro_images/meditation.png'
     },
     {
       id: 'chat',
@@ -35,7 +26,7 @@ export default function IntroductionPage() {
       description: 'Empathetic AI conversations with our rabbit character in 9 languages',
       icon: Brain,
       color: 'from-purple-500 to-pink-400',
-      image: '/chat.png'
+      image: '/inrtro_images/chat (2).png'
     },
     {
       id: 'mindfulness',
@@ -43,7 +34,7 @@ export default function IntroductionPage() {
       description: 'Daily mindfulness exercises to build mental resilience and emotional awareness',
       icon: Heart,
       color: 'from-green-500 to-emerald-400',
-      image: '/mindfullness.png'
+      image: '/inrtro_images/main.png'
     },
     {
       id: 'tracking',
@@ -51,7 +42,7 @@ export default function IntroductionPage() {
       description: 'Beautiful visualizations of your mood trends, weather correlations, and progress',
       icon: CheckCircle,
       color: 'from-orange-500 to-amber-400',
-      image: '/record.png'
+      image: '/inrtro_images/log.png'
     }
   ]
 
@@ -59,7 +50,7 @@ export default function IntroductionPage() {
     <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20">
       <Header />
       
-      <main className="container mx-auto px-4 py-12">
+      <main className="container mx-auto px-6 md:px-8 lg:px-12 xl:px-16 py-12">
         {/* Hero Section */}
         <section className="text-center mb-16">
           <motion.div
@@ -68,6 +59,20 @@ export default function IntroductionPage() {
             transition={{ duration: 0.8 }}
             className="max-w-3xl mx-auto"
           >
+            {/* Logo */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 1, delay: 0.2 }}
+              className="flex justify-center mb-8"
+            >
+              <img 
+                src="/TEATE.png" 
+                alt="TE・A・TE Logo" 
+                className="w-32 h-32 md:w-40 md:h-40 drop-shadow-lg"
+              />
+            </motion.div>
+
             <h1 className="text-4xl md:text-5xl font-bold text-text mb-6">
               TE・A・TE
               <span className="block text-xl md:text-2xl font-normal mt-2 text-text/70">
@@ -81,25 +86,15 @@ export default function IntroductionPage() {
               offline-capable PWA available in 9 languages.
             </p>
             
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                        <div className="flex justify-center">
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => router.push('/')}
-                className="px-8 py-3 bg-primary text-white rounded-full font-medium shadow-lg flex items-center gap-2"
+                className="px-12 py-4 bg-primary text-white rounded-full font-medium shadow-lg flex items-center gap-3 text-lg"
               >
-                <span>Try Now</span>
-                <ArrowRight size={18} />
-              </motion.button>
-              
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => router.push('/devpost')}
-                className="px-8 py-3 bg-white text-text rounded-full font-medium shadow-lg flex items-center gap-2"
-              >
-                <span>View Demo</span>
-                <ExternalLink size={18} />
+                <span>Try TE・A・TE Now</span>
+                <ArrowRight size={20} />
               </motion.button>
             </div>
           </motion.div>
@@ -109,54 +104,75 @@ export default function IntroductionPage() {
         <section className="mb-20">
           <h2 className="text-3xl font-bold text-text text-center mb-12">Key Features</h2>
           
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-            {/* Feature Tabs */}
-            <div className="space-y-4">
+          <div className="max-w-4xl mx-auto">
+            {/* Feature Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {features.map((feature, index) => (
                 <motion.div
                   key={feature.id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1 }}
-                  className={`p-4 rounded-xl cursor-pointer transition-all ${
-                    activeFeature === index 
-                      ? 'bg-white shadow-lg' 
-                      : 'bg-white/50 hover:bg-white/80'
-                  }`}
-                  onClick={() => setActiveFeature(index)}
+                  className="bg-white p-6 rounded-xl shadow-lg"
                 >
-                  <div className="flex items-start gap-4">
-                    <div className={`p-3 rounded-lg bg-gradient-to-br ${feature.color}`}>
-                      <feature.icon className="w-6 h-6 text-white" />
+                  <div className="flex flex-col items-center text-center">
+                    <div className="w-24 h-24 mb-4 rounded-lg overflow-hidden bg-gray-100">
+                      <img 
+                        src={feature.image} 
+                        alt={feature.title}
+                        className="w-full h-full object-cover"
+                      />
                     </div>
                     
                     <div>
-                      <h3 className="text-lg font-semibold text-text">{feature.title}</h3>
+                      <h3 className="text-lg font-semibold text-text mb-2">{feature.title}</h3>
                       <p className="text-sm text-text/70">{feature.description}</p>
                     </div>
                   </div>
                 </motion.div>
               ))}
             </div>
-            
-            {/* Feature Image */}
-            <motion.div
-              key={activeFeature}
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              transition={{ duration: 0.5 }}
-              className="bg-white p-4 rounded-2xl shadow-xl"
-            >
-              <img 
-                src={features[activeFeature].image} 
-                alt={features[activeFeature].title}
-                className="w-full h-auto rounded-lg"
-              />
-            </motion.div>
           </div>
         </section>
         
+        {/* PWA Section */}
+        <section className="mb-20">
+          <div className="max-w-4xl mx-auto text-center">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-gradient-to-r from-blue-50 to-purple-50 p-8 md:p-12 rounded-2xl shadow-lg"
+            >
+              <div className="text-6xl mb-6">📱</div>
+              <h2 className="text-3xl font-bold text-text mb-4">Progressive Web App (PWA)</h2>
+              <p className="text-lg text-text/80 mb-8 max-w-2xl mx-auto">
+                TE・A・TE is built as a cutting-edge Progressive Web App, providing a native app experience 
+                directly in your browser with no app store downloads required.
+              </p>
+              
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
+                <div className="bg-white p-6 rounded-xl shadow-md">
+                  <div className="text-3xl mb-3">⚡</div>
+                  <h3 className="font-semibold text-text mb-2">Lightning Fast</h3>
+                  <p className="text-sm text-text/70">Optimized loading and smooth performance on any device</p>
+                </div>
+                
+                <div className="bg-white p-6 rounded-xl shadow-md">
+                  <div className="text-3xl mb-3">🏠</div>
+                  <h3 className="font-semibold text-text mb-2">Install to Home Screen</h3>
+                  <p className="text-sm text-text/70">Add to your home screen for instant access like a native app</p>
+                </div>
+                
+                <div className="bg-white p-6 rounded-xl shadow-md">
+                  <div className="text-3xl mb-3">🔄</div>
+                  <h3 className="font-semibold text-text mb-2">Auto Updates</h3>
+                  <p className="text-sm text-text/70">Always get the latest features without manual downloads</p>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
         {/* Benefits Section */}
         <section className="mb-20">
           <h2 className="text-3xl font-bold text-text text-center mb-12">Why Choose TE・A・TE?</h2>
@@ -174,6 +190,11 @@ export default function IntroductionPage() {
                 icon: '🐰'
               },
               {
+                title: 'PWA Technology',
+                description: 'Native app experience in your browser - no app store downloads needed',
+                icon: '⚡'
+              },
+              {
                 title: 'Offline Capability',
                 description: 'Access critical features even without internet connection',
                 icon: '📱'
@@ -189,9 +210,19 @@ export default function IntroductionPage() {
                 icon: '🔒'
               },
               {
+                title: 'Cross-Platform Compatible',
+                description: 'Works seamlessly on iOS, Android, Windows, Mac, and Linux',
+                icon: '💻'
+              },
+              {
                 title: 'Beautiful Data Visualization',
                 description: 'Track your progress with intuitive charts and insights',
                 icon: '📊'
+              },
+              {
+                title: 'Instant Access',
+                description: 'No installation required - just visit the website and start using immediately',
+                icon: '🚀'
               }
             ].map((benefit, index) => (
               <motion.div
@@ -213,27 +244,17 @@ export default function IntroductionPage() {
         <section className="mb-20">
           <h2 className="text-3xl font-bold text-text text-center mb-12">What Users Say</h2>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
             {[
               {
-                quote: "TE・A・TE helped me through several panic attacks when I had no one to turn to. The breathing exercises are incredibly effective.",
-                author: "Yuki T.",
-                location: "Tokyo, Japan"
+                quote: "I use this during mild panic episodes and it's very effective. I can easily do meditation whenever I need it.",
+                author: "Developer",
+                location: "Japan"
               },
               {
-                quote: "I use the app daily to track my mood and practice mindfulness. The AI conversations feel surprisingly natural and supportive.",
-                author: "Michael S.",
-                location: "London, UK"
-              },
-              {
-                quote: "As someone who travels frequently, the offline capability has been a lifesaver. I can access support anywhere, anytime.",
-                author: "Sofia R.",
-                location: "Barcelona, Spain"
-              },
-              {
-                quote: "Being able to use the app in my native language makes a huge difference. The cultural sensitivity in the AI responses is impressive.",
-                author: "Ji-hoon K.",
-                location: "Seoul, South Korea"
+                quote: "While I don't have panic attacks, I can do meditation easily and it's very user-friendly. The reflection feature is particularly simple and makes the app enjoyable to use.",
+                author: "Ray.N",
+                location: "Japan"
               }
             ].map((testimonial, index) => (
               <motion.div
@@ -268,7 +289,8 @@ export default function IntroductionPage() {
             <h2 className="text-3xl font-bold text-white mb-4">Ready to Start Your Wellness Journey?</h2>
             <p className="text-white/90 mb-8 max-w-2xl mx-auto">
               Join thousands of users who have improved their mental wellbeing with TE・A・TE. 
-              No registration required to get started.
+              Experience the power of PWA technology - instant access, offline support, and native app performance. 
+              No registration or app store downloads required.
             </p>
             
             <motion.button

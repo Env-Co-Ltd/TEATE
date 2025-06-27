@@ -110,11 +110,11 @@ export default function CalmModePage() {
     try {
       audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
       
-      const beepResponse = await fetch('/beep-313342.mp3');
+      const beepResponse = await fetch('/sound/beep-313342.mp3');
       const beepArrayBuffer = await beepResponse.arrayBuffer();
       beepBuffer = await audioCtx.decodeAudioData(beepArrayBuffer);
       
-      const switchResponse = await fetch('/beep-329314.mp3');
+      const switchResponse = await fetch('/sound/beep-329314.mp3');
       const switchArrayBuffer = await switchResponse.arrayBuffer();
       switchBuffer = await audioCtx.decodeAudioData(switchArrayBuffer);
       
@@ -616,7 +616,7 @@ export default function CalmModePage() {
                           style={{ background: 'linear-gradient(to top left, rgb(98, 104, 128), rgb(151, 169, 171))' }}
                       >
                           <img
-                              src="/calm-rabbit.png"
+                              src="/app_images/calm-rabbit.png"
                               alt="Calm Rabbit"
                       className="w-10 h-10 sm:w-16 sm:h-16 md:w-20 md:h-20 object-contain"
                           />
