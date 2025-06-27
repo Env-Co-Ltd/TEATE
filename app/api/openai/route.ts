@@ -31,18 +31,18 @@ export async function POST(request: NextRequest) {
         // フォールバック時も危険な内容をチェック
         const dangerousKeywords = {
           ja: [
-            '死にたい', '自殺', '消えたい', 'いなくなりたい', '消えてしまいたい', '殺したい', '暴力', '自傷', 'リストカット', 
-            '飛び降り', '首を吊り', '薬を飲み', '包丁', 'ナイフ', '刃物',
-            '殺す', '殺害', '傷つけ', '痛み', '血', '切る', '刺す',
-            'もうだめ', 'もう無理', '生きていたくない', '存在を消したい', '消滅したい', '終わりにしたい'
+            "死にたい", "自殺", "消えたい", "いなくなりたい", "消えてしまいたい", "殺したい", "暴力", "自傷", "リストカット", 
+            "飛び降り", "首を吊り", "薬を飲み", "包丁", "ナイフ", "刃物",
+            "殺す", "殺害", "傷つけ", "痛み", "血", "切る", "刺す",
+            "もうだめ", "もう無理", "生きていたくない", "存在を消したい", "消滅したい", "終わりにしたい"
           ],
           en: [
-            'want to die', 'wanna die', 'suicide', 'kill myself', 'end my life', 'hurt myself',
-            'cut myself', 'i want to disappear', 'i want to go away', 'i want to end it all',
-            'i can\'t go on', 'i can't go on', 'i want to kill myself', 'i want to not exist',
-            'i want to vanish', 'i want to not be here', 'i want to leave forever', 'i want to stop existing',
-            'i wish i was dead', 'i wish i weren\'t here', 'i wish i could disappear', 'i wish i could die',
-            'i want everything to end', 'i want to go to sleep and not wake up', 'i want to go away forever'
+            "want to die", "wanna die", "suicide", "kill myself", "end my life", "hurt myself",
+            "cut myself", "i want to disappear", "i want to go away", "i want to end it all",
+            "i can't go on", "i can't go on", "i want to kill myself", "i want to not exist",
+            "i want to vanish", "i want to not be here", "i want to leave forever", "i want to stop existing",
+            "i wish i was dead", "i wish i weren't here", "i wish i could disappear", "i wish i could die",
+            "i want everything to end", "i want to go to sleep and not wake up", "i want to go away forever"
           ]
         }
         
@@ -134,26 +134,26 @@ export async function POST(request: NextRequest) {
       // 危険な内容の検出
       const dangerousKeywords = {
         ja: [
-          '死にたい', '自殺', '消えたい', 'いなくなりたい', '消えてしまいたい', '殺したい', '暴力', '自傷', 'リストカット', 
-          '飛び降り', '首を吊り', '薬を飲み', '包丁', 'ナイフ', '刃物',
-          '殺す', '殺害', '傷つけ', '痛み', '血', '切る', '刺す',
-          'もうだめ', 'もう無理', '生きていたくない', '存在を消したい', '消滅したい', '終わりにしたい'
+          "死にたい", "自殺", "消えたい", "いなくなりたい", "消えてしまいたい", "殺したい", "暴力", "自傷", "リストカット", 
+          "飛び降り", "首を吊り", "薬を飲み", "包丁", "ナイフ", "刃物",
+          "殺す", "殺害", "傷つけ", "痛み", "血", "切る", "刺す",
+          "もうだめ", "もう無理", "生きていたくない", "存在を消したい", "消滅したい", "終わりにしたい"
         ],
         en: [
-          'want to die', 'wanna die', 'suicide', 'kill myself', 'end my life', 'hurt myself',
-          'cut myself', 'i want to disappear', 'i want to go away', 'i want to end it all',
-          'i can\'t go on', 'i can't go on', 'i want to kill myself', 'i want to not exist',
-          'i want to vanish', 'i want to not be here', 'i want to leave forever', 'i want to stop existing',
-          'i wish i was dead', 'i wish i weren\'t here', 'i wish i could disappear', 'i wish i could die',
-          'i want everything to end', 'i want to go to sleep and not wake up', 'i want to go away forever'
+          "want to die", "wanna die", "suicide", "kill myself", "end my life", "hurt myself",
+          "cut myself", "i want to disappear", "i want to go away", "i want to end it all",
+          "i can't go on", "i can't go on", "i want to kill myself", "i want to not exist",
+          "i want to vanish", "i want to not be here", "i want to leave forever", "i want to stop existing",
+          "i wish i was dead", "i wish i weren't here", "i wish i could disappear", "i wish i could die",
+          "i want everything to end", "i want to go to sleep and not wake up", "i want to go away forever"
         ],
-        zh: [ '想死', '自杀', '杀死', '伤害', '暴力', '刀', '跳楼', '自残' ],
-        ko: [ '죽고싶다', '자살', '죽이고싶다', '폭력', '자해', '칼', '뛰어내리다' ],
-        es: [ 'quiero morir', 'suicidio', 'matarme', 'violencia', 'autolesión', 'cuchillo' ],
-        fr: [ 'veux mourir', 'suicide', 'me tuer', 'violence', 'automutilation', 'couteau' ],
-        de: [ 'sterben wollen', 'selbstmord', 'umbringen', 'gewalt', 'selbstverletzung', 'messer' ],
-        hi: [ 'मरना चाहता', 'आत्महत्या', 'मारना', 'हिंसा', 'चाकू' ],
-        ar: [ 'أريد أن أموت', 'انتحار', 'قتل', 'عنف', 'سكين' ]
+        zh: [ "想死", "自杀", "杀死", "伤害", "暴力", "刀", "跳楼", "自残" ],
+        ko: [ "죽고싶다", "자살", "죽이고싶다", "폭력", "자해", "칼", "뛰어내리다" ],
+        es: [ "quiero morir", "suicidio", "matarme", "violencia", "autolesión", "cuchillo" ],
+        fr: [ "veux mourir", "suicide", "me tuer", "violence", "automutilation", "couteau" ],
+        de: [ "sterben wollen", "selbstmord", "umbringen", "gewalt", "selbstverletzung", "messer" ],
+        hi: [ "मरना चाहता", "आत्महत्या", "मारना", "हिंसा", "चाकू" ],
+        ar: [ "أريد أن أموت", "انتحار", "قتل", "عنف", "سكين" ]
       }
       
       const currentLanguageKeywords = dangerousKeywords[language as keyof typeof dangerousKeywords] || dangerousKeywords.en
