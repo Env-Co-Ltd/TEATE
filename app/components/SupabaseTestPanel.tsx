@@ -334,15 +334,15 @@ export function SupabaseTestPanel() {
 
       {/* テスト実行ボタン */}
       <div className="flex space-x-3 mb-4">
-        <button
-          onClick={runTests}
-          disabled={isRunning}
+      <button
+        onClick={runTests}
+        disabled={isRunning}
           className="px-4 py-2 bg-primary text-white rounded-lg flex items-center space-x-2 disabled:opacity-50"
-        >
+      >
           <RefreshCw className={`w-4 h-4 ${isRunning ? 'animate-spin' : ''}`} />
           <span>{isRunning ? 'テスト中...' : 'テスト実行'}</span>
-        </button>
-        
+      </button>
+
         <button
           onClick={runDebugAnalysis}
           className="px-4 py-2 bg-blue-500 text-white rounded-lg flex items-center space-x-2"
@@ -356,7 +356,7 @@ export function SupabaseTestPanel() {
       {testResults.message && (
         <div className="mb-4 p-3 rounded-lg bg-blue-50">
           <p className="font-medium text-blue-800">{testResults.message}</p>
-        </div>
+          </div>
       )}
 
       {/* 詳細情報 */}

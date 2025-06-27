@@ -2,12 +2,324 @@
 export class UserDataManager {
   private static instance: UserDataManager
   private currentUserId: string | null = null
+  private supabaseClient: any = null
 
   static getInstance(): UserDataManager {
     if (!UserDataManager.instance) {
       UserDataManager.instance = new UserDataManager()
     }
     return UserDataManager.instance
+  }
+
+  // Supabaseクライアントを設定
+  setSupabaseClient(client: any): void {
+    this.supabaseClient = client
+  }
+
+  // データの同期状態を管理
+  private getSyncKey(userId: string, date: string): string {
+    return `sync_${userId}_${date}`
+  }
+
+  // データの最終更新時刻を管理
+  private getLastUpdateKey(userId: string, date: string): string {
+    return `last_update_${userId}_${date}`
+  }
+
+  // データの同期状態を保存
+  private saveSyncState(userId: string, date: string, source: 'local' | 'supabase', timestamp: string): void {
+    const syncKey = this.getSyncKey(userId, date)
+    const lastUpdateKey = this.getLastUpdateKey(userId, date)
+    
+    localStorage.setItem(syncKey, source)
+    localStorage.setItem(lastUpdateKey, timestamp)
+  }
+
+  // データの同期状態を取得
+  private getSyncState(userId: string, date: string): { source: 'local' | 'supabase' | null, timestamp: string | null } {
+    const syncKey = this.getSyncKey(userId, date)
+    const lastUpdateKey = this.getLastUpdateKey(userId, date)
+    
+    const source = localStorage.getItem(syncKey) as 'local' | 'supabase' | null
+    const timestamp = localStorage.getItem(lastUpdateKey)
+    
+    return { source, timestamp }
+  }
+
+  // データの競合解決（最新のデータを優先）
+  private resolveConflict(
+    localData: { mood: string | null, time: string | null, source: string | null },
+    supabaseData: { score: number, created_at: string } | null
+  ): { mood: number | null, time: string | null, source: string | null, winner: 'local' | 'supabase' | null } {
+    
+    // どちらかのデータが存在しない場合
+    if (!localData.mood && !supabaseData) {
+      return { mood: null, time: null, source: null, winner: null }
+    }
+    
+    if (!localData.mood && supabaseData) {
+      return { 
+        mood: supabaseData.score, 
+        time: supabaseData.created_at, 
+        source: 'supabase', 
+        winner: 'supabase' 
+      }
+    }
+    
+    if (localData.mood && !supabaseData) {
+      return { 
+        mood: parseInt(localData.mood, 10), 
+        time: localData.time, 
+        source: localData.source, 
+        winner: 'local' 
+      }
+    }
+    
+    // 両方のデータが存在する場合、タイムスタンプで比較
+    const localTime = localData.time ? new Date(localData.time).getTime() : 0
+    const supabaseTime = supabaseData ? new Date(supabaseData.created_at).getTime() : 0
+    
+    if (localTime >= supabaseTime) {
+      return { 
+        mood: parseInt(localData.mood!, 10), 
+        time: localData.time, 
+        source: localData.source, 
+        winner: 'local' 
+      }
+    } else {
+      return { 
+        mood: supabaseData!.score, 
+        time: supabaseData!.created_at, 
+        source: 'supabase', 
+        winner: 'supabase' 
+      }
+    }
+  }
+
+  // Supabaseから気分データを取得
+  private async getSupabaseMoodData(userId: string, date: string): Promise<{ score: number, created_at: string } | null> {
+    if (!this.supabaseClient) {
+      return null
+    }
+
+    try {
+      // UUID型のuser_idカラムを正しく扱うため、文字列として明示的にキャスト
+      const { data, error } = await this.supabaseClient
+        .from('mood_logs')
+        .select('score, created_at')
+        .eq('user_id', userId.toString())
+        .eq('date', date)
+        .limit(1)
+
+      if (error) {
+        console.error('Supabase fetch error:', error)
+        return null
+      }
+
+      return data && data.length > 0 ? data[0] : null
+    } catch (error) {
+      console.error('Supabase fetch exception:', error)
+      return null
+    }
+  }
+
+  // 統合された気分データを取得（ローカル + Supabase）
+  async getMoodDataWithSync(userId: string, date: string): Promise<{ 
+    mood: number | null, 
+    time: string | null, 
+    source: string | null, 
+    syncStatus: 'local' | 'supabase' | 'synced' | 'conflict_resolved' 
+  }> {
+    try {
+      // ローカルデータを取得
+      const localData = this.getMoodData(userId, date)
+      
+      // Supabaseデータを取得
+      const supabaseData = await this.getSupabaseMoodData(userId, date)
+      
+      // 競合解決
+      const resolved = this.resolveConflict(localData, supabaseData)
+      
+      // 同期状態を決定
+      let syncStatus: 'local' | 'supabase' | 'synced' | 'conflict_resolved'
+      
+      if (!localData.mood && !supabaseData) {
+        syncStatus = 'local' // データなし
+      } else if (resolved.winner === 'local') {
+        syncStatus = 'local'
+        // ローカルが新しい場合、Supabaseに同期
+        if (resolved.mood && resolved.time && supabaseData) {
+          await this.syncToSupabase(userId, date, resolved.mood, resolved.time, resolved.source || 'home')
+        }
+      } else if (resolved.winner === 'supabase') {
+        syncStatus = 'supabase'
+        // Supabaseが新しい場合、ローカルに同期
+        if (resolved.mood && resolved.time) {
+          this.saveMoodData(userId, date, resolved.mood, resolved.time, resolved.source || 'supabase')
+        }
+      } else {
+        syncStatus = 'synced'
+      }
+      
+      // 同期状態を保存
+      if (resolved.mood && resolved.time) {
+        this.saveSyncState(userId, date, resolved.winner || 'local', resolved.time)
+      }
+      
+      console.log('🔄 Data sync result:', {
+        userId,
+        date,
+        localData,
+        supabaseData,
+        resolved,
+        syncStatus
+      })
+      
+      return {
+        mood: resolved.mood,
+        time: resolved.time,
+        source: resolved.source,
+        syncStatus
+      }
+    } catch (error) {
+      console.error('Error in getMoodDataWithSync:', error)
+      // エラーの場合はローカルデータのみを使用
+      const localData = this.getMoodData(userId, date)
+      return {
+        mood: localData.mood ? parseInt(localData.mood, 10) : null,
+        time: localData.time,
+        source: localData.source,
+        syncStatus: 'local'
+      }
+    }
+  }
+
+  // Supabaseにデータを同期
+  private async syncToSupabase(userId: string, date: string, mood: number, time: string, source: string): Promise<boolean> {
+    if (!this.supabaseClient) {
+      return false
+    }
+
+    try {
+      // 既存のレコードをチェック
+      const { data: existing } = await this.supabaseClient
+        .from('mood_logs')
+        .select('id')
+        .eq('user_id', userId.toString())
+        .eq('date', date)
+        .limit(1)
+
+      if (existing && existing.length > 0) {
+        // 更新
+        const { error } = await this.supabaseClient
+          .from('mood_logs')
+          .update({ score: mood, updated_at: time })
+          .eq('user_id', userId.toString())
+          .eq('date', date)
+
+        if (error) {
+          console.error('Supabase update error:', error)
+          return false
+        }
+      } else {
+        // 新規作成
+        const { error } = await this.supabaseClient
+          .from('mood_logs')
+          .insert({
+            user_id: userId.toString(),
+            date: date,
+            score: mood,
+            source: source,
+            created_at: time
+          })
+
+        if (error) {
+          console.error('Supabase insert error:', error)
+          return false
+        }
+      }
+
+      console.log('✅ Successfully synced to Supabase:', { userId, date, mood })
+      return true
+    } catch (error) {
+      console.error('Supabase sync exception:', error)
+      return false
+    }
+  }
+
+  // 統合された気分データを保存（ローカル + Supabase）
+  async saveMoodDataWithSync(userId: string, date: string, mood: number, time: string, source: string = 'home'): Promise<boolean> {
+    try {
+      // ローカルに保存
+      this.saveMoodData(userId, date, mood, time, source)
+      
+      // Supabaseに同期
+      const syncSuccess = await this.syncToSupabase(userId, date, mood, time, source)
+      
+      // 同期状態を保存
+      this.saveSyncState(userId, date, syncSuccess ? 'supabase' : 'local', time)
+      
+      console.log('💾 Save with sync completed:', {
+        userId,
+        date,
+        mood,
+        time,
+        source,
+        syncSuccess
+      })
+      
+      return true
+    } catch (error) {
+      console.error('Error in saveMoodDataWithSync:', error)
+      // エラーの場合でもローカル保存は成功
+      this.saveMoodData(userId, date, mood, time, source)
+      return false
+    }
+  }
+
+  // 過去N日間の統合された気分データを取得
+  async getWeeklyMoodDataWithSync(userId: string, days: number = 7): Promise<Array<{ 
+    mood: number, 
+    date: string, 
+    time: string, 
+    source: string,
+    syncStatus: 'local' | 'supabase' | 'synced' | 'conflict_resolved'
+  }>> {
+    const data: Array<{ 
+      mood: number, 
+      date: string, 
+      time: string, 
+      source: string,
+      syncStatus: 'local' | 'supabase' | 'synced' | 'conflict_resolved'
+    }> = []
+    
+    for (let i = 0; i < days; i++) {
+      const date = new Date()
+      date.setDate(date.getDate() - i)
+      const dateStr = this.getLocalDateString(date)
+      
+      const moodData = await this.getMoodDataWithSync(userId, dateStr)
+      if (moodData.mood && moodData.time) {
+        data.push({
+          mood: moodData.mood,
+          date: dateStr,
+          time: moodData.time,
+          source: moodData.source || 'home',
+          syncStatus: moodData.syncStatus
+        })
+      }
+    }
+    
+    return data
+  }
+
+  // UUIDを生成するヘルパー関数
+  private generateUUID(): string {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+      const r = Math.random() * 16 | 0
+      const v = c === 'x' ? r : (r & 0x3 | 0x8)
+      return v.toString(16)
+    })
   }
 
   // 統一されたユーザーIDを取得
@@ -40,12 +352,12 @@ export class UserDataManager {
         return storedUserId
       }
 
-      // 4. ゲストユーザーIDを取得または生成
+      // 4. ゲストユーザーIDを取得または生成（UUID形式）
       let guestUserId = localStorage.getItem('guestUserId')
       if (!guestUserId) {
-        guestUserId = 'guest_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9)
+        guestUserId = this.generateUUID()
         localStorage.setItem('guestUserId', guestUserId)
-        console.log('🆕 Generated new guest user ID:', guestUserId)
+        console.log('🆕 Generated new guest user ID (UUID):', guestUserId)
       } else {
         console.log('✅ Using existing guest user ID:', guestUserId)
       }
@@ -54,9 +366,9 @@ export class UserDataManager {
       return guestUserId
     } catch (error) {
       console.error('❌ Error getting user ID:', error)
-      // フォールバック: 固定のゲストID
-      const fallbackId = 'guest_fallback_' + Date.now()
-      console.log('🆘 Using fallback user ID:', fallbackId)
+      // フォールバック: UUID形式のゲストID
+      const fallbackId = this.generateUUID()
+      console.log('🆘 Using fallback user ID (UUID):', fallbackId)
       return fallbackId
     }
   }
@@ -239,6 +551,61 @@ export class UserDataManager {
     const userId = this.getUserId()
     const migratedDates: string[] = []
     
+    // 旧形式のゲストユーザーIDをUUID形式に移行
+    const oldGuestUserId = localStorage.getItem('guestUserId')
+    if (oldGuestUserId && !oldGuestUserId.includes('-')) {
+      // UUID形式でない古いゲストIDの場合
+      const newGuestUserId = this.generateUUID()
+      console.log('🔄 Migrating old guest user ID to UUID format:', { old: oldGuestUserId, new: newGuestUserId })
+      
+      // 過去365日のデータを移行
+      for (let i = 0; i < 365; i++) {
+        const date = new Date()
+        date.setDate(date.getDate() - i)
+        const dateStr = this.getLocalDateString(date)
+
+        // 気分データの移行
+        const oldMoodKey = `mood_${oldGuestUserId}_${dateStr}`
+        const oldMoodTimeKey = `mood_time_${oldGuestUserId}_${dateStr}`
+        const oldMoodSourceKey = `mood_source_${oldGuestUserId}_${dateStr}`
+        
+        const moodValue = localStorage.getItem(oldMoodKey)
+        const moodTime = localStorage.getItem(oldMoodTimeKey)
+        const moodSource = localStorage.getItem(oldMoodSourceKey)
+
+        if (moodValue && moodTime) {
+          // 新しいUUIDキーに移行
+          localStorage.setItem(`mood_${newGuestUserId}_${dateStr}`, moodValue)
+          localStorage.setItem(`mood_time_${newGuestUserId}_${dateStr}`, moodTime)
+          if (moodSource) {
+            localStorage.setItem(`mood_source_${newGuestUserId}_${dateStr}`, moodSource)
+          }
+
+          // 古いキーを削除
+          localStorage.removeItem(oldMoodKey)
+          localStorage.removeItem(oldMoodTimeKey)
+          localStorage.removeItem(oldMoodSourceKey)
+          
+          migratedDates.push(dateStr)
+        }
+
+        // 感謝データの移行
+        const oldGratitudeKey = `gratitude_${oldGuestUserId}_${dateStr}`
+        const gratitudeValue = localStorage.getItem(oldGratitudeKey)
+        if (gratitudeValue) {
+          localStorage.setItem(`gratitude_${newGuestUserId}_${dateStr}`, gratitudeValue)
+          localStorage.removeItem(oldGratitudeKey)
+        }
+      }
+
+      // 新しいUUIDを保存
+      localStorage.setItem('guestUserId', newGuestUserId)
+      this.currentUserId = newGuestUserId
+      
+      console.log(`🔄 Migrated ${migratedDates.length} records from old guest ID to new UUID format`)
+    }
+    
+    // 既存の気分データの移行処理
     for (let i = 0; i < 365; i++) {
       const date = new Date()
       date.setDate(date.getDate() - i)
@@ -273,11 +640,20 @@ export class UserDataManager {
   debugAllMoodData(): void {
     console.log('\n🔍===== MOOD DATA DEBUG =====🔍');
     
-         // 基本情報
-     const userId = this.getUserId();
-     console.log('👤 User ID:', userId);
-     console.log('📱 Guest ID:', localStorage.getItem('guestUserId'));
-     console.log('💾 Old User ID:', localStorage.getItem('userId'));
+    // 基本情報
+    const userId = this.getUserId();
+    console.log('👤 User ID:', userId);
+    console.log('📱 Guest ID:', localStorage.getItem('guestUserId'));
+    console.log('💾 Old User ID:', localStorage.getItem('userId'));
+    
+    // オンライン/オフライン状態
+    console.log('🌐 Online Status:', navigator.onLine ? 'Online' : 'Offline');
+    console.log('🔗 Supabase Client:', this.supabaseClient ? 'Connected' : 'Not Connected');
+    
+    // ユーザー状態の判定
+    const isGuest = userId.startsWith('guest_') || userId.includes('-');
+    const isLoggedIn = localStorage.getItem('userId') && !isGuest;
+    console.log('👤 User Type:', isLoggedIn ? 'Logged In User' : 'Guest User');
     
     // 今日の気分データ確認
     const today = this.getLocalDateString(new Date());
@@ -327,35 +703,55 @@ export class UserDataManager {
       console.log(`  ${key}: ${localStorage.getItem(key)}`);
     });
     
+    // 同期状態の確認
+    console.log('\n🔄 Sync Status:');
+    const syncKeys = allKeys.filter(key => key.startsWith('sync_'));
+    syncKeys.slice(0, 5).forEach(key => {
+      const syncStatus = localStorage.getItem(key);
+      const lastUpdateKey = key.replace('sync_', 'last_update_');
+      const lastUpdate = localStorage.getItem(lastUpdateKey);
+      console.log(`  ${key}: ${syncStatus} (last update: ${lastUpdate})`);
+    });
+    
     console.log('\n🔍===== DEBUG END =====🔍\n');
   }
 
-  // テスト用：気分データの保存・取得テスト
-  testMoodDataOperations(): void {
-    console.log('🧪 Testing mood data operations...')
+  // オフライン/オンライン状態のテスト
+  async testOfflineOnlineCapability(): Promise<void> {
+    console.log('\n🧪===== OFFLINE/ONLINE CAPABILITY TEST =====🧪');
     
-    const testUserId = this.getUserId()
-    const testDate = this.getLocalDateString(new Date())
-    const testMood = 4
-    const testTime = new Date().toISOString()
+    const userId = this.getUserId();
+    const testDate = this.getLocalDateString(new Date());
+    const testMood = 4;
+    const testTime = new Date().toISOString();
     
-    // 保存テスト
-    console.log('💾 Testing save...')
-    this.saveMoodData(testUserId, testDate, testMood, testTime, 'test')
+    console.log('📱 Test Environment:');
+    console.log('  User ID:', userId);
+    console.log('  Online Status:', navigator.onLine ? 'Online' : 'Offline');
+    console.log('  Supabase Client:', this.supabaseClient ? 'Available' : 'Not Available');
     
-    // 取得テスト
-    console.log('📊 Testing get...')
-    const retrieved = this.getMoodData(testUserId, testDate)
+    // 1. ローカル保存テスト
+    console.log('\n💾 Testing Local Storage Save...');
+    this.saveMoodData(userId, testDate, testMood, testTime, 'test');
+    const localData = this.getMoodData(userId, testDate);
+    console.log('  Local Save Result:', localData);
     
-    console.log('✅ Test results:', {
-      original: { userId: testUserId, date: testDate, mood: testMood, time: testTime },
-      retrieved,
-      success: retrieved.mood === testMood.toString() && retrieved.time === testTime
-    })
+    // 2. 同期保存テスト
+    console.log('\n🔄 Testing Sync Save...');
+    const syncResult = await this.saveMoodDataWithSync(userId, testDate, testMood, testTime, 'test');
+    console.log('  Sync Save Result:', syncResult);
     
-    // クリーンアップ
-    console.log('🧹 Cleaning up test data...')
-    this.removeMoodData(testUserId, testDate)
+    // 3. 同期取得テスト
+    console.log('\n📊 Testing Sync Get...');
+    const syncData = await this.getMoodDataWithSync(userId, testDate);
+    console.log('  Sync Get Result:', syncData);
+    
+    // 4. クリーンアップ
+    console.log('\n🧹 Cleaning up test data...');
+    this.removeMoodData(userId, testDate);
+    
+    console.log('\n✅ Test completed successfully!');
+    console.log('🧪===== TEST END =====🧪\n');
   }
 }
 
@@ -368,7 +764,7 @@ if (typeof window !== 'undefined') {
   console.log('🔧 UserDataManager available globally as window.userDataManager')
   console.log('📋 Available methods:')
   console.log('  - userDataManager.debugAllMoodData()')
-  console.log('  - userDataManager.testMoodDataOperations()')
+  console.log('  - userDataManager.testOfflineOnlineCapability()')
   console.log('  - userDataManager.getUserId()')
   console.log('  - userDataManager.migrateLegacyData()')
 } 

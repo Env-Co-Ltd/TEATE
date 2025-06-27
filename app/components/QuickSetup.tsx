@@ -151,7 +151,7 @@ export function QuickSetup() {
           transition={{ delay: 0.7 }}
           className="bg-white rounded-2xl p-6 shadow-lg"
         >
-                    <h3 className="text-xl font-bold text-text mb-4">クイックリンク</h3>
+          <h3 className="text-xl font-bold text-text mb-4">クイックリンク</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <a
               href="/"

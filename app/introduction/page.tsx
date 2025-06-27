@@ -134,7 +134,7 @@ export default function IntroductionPage() {
             </div>
           </div>
         </section>
-        
+            
         {/* PWA Section */}
         <section className="mb-20">
           <div className="max-w-4xl mx-auto text-center">
@@ -172,7 +172,7 @@ export default function IntroductionPage() {
             </motion.div>
           </div>
         </section>
-
+        
         {/* Benefits Section */}
         <section className="mb-20">
           <h2 className="text-3xl font-bold text-text text-center mb-12">Why Choose TE・A・TE?</h2>

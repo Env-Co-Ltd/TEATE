@@ -43,6 +43,11 @@ export function MoodSlider({
     // 初期化時に旧データを移行
     userDataManager.migrateLegacyData()
     
+    // SupabaseクライアントをUserDataManagerに設定
+    if (supabase) {
+      userDataManager.setSupabaseClient(supabase)
+    }
+    
     // デバッグ用：すべての気分データを表示
     userDataManager.debugAllMoodData()
     
@@ -63,12 +68,17 @@ export function MoodSlider({
     }, 1000 * 10); // 10秒ごとに日付をチェック
 
     return () => clearInterval(intervalId);
-  }, [pathname])
+  }, [pathname, supabase])
 
   // ユーザー認証状態が変更された時に気分ログを再確認
   useEffect(() => {
     if (user) {
       console.log('User authenticated, reloading mood logs for user:', user.id)
+      
+      // SupabaseクライアントをUserDataManagerに設定
+      if (supabase) {
+        userDataManager.setSupabaseClient(supabase)
+      }
       
       // ゲストデータをユーザーアカウントに移行
       userDataManager.migrateGuestDataToUser(user.id)
@@ -80,7 +90,7 @@ export function MoodSlider({
         calculateWeeklyStats()
       }, 500)
     }
-  }, [user])
+  }, [user, supabase])
 
   // 気分データのリフレッシュイベントをリッスン
   useEffect(() => {
@@ -115,12 +125,25 @@ export function MoodSlider({
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
       )
-      const { error } = await supabase.from('mood_logs').select('count').limit(1)
+      
+      // より安全な接続チェック - テーブルの存在確認も含む
+      // 特定のuser_idを指定せずにテーブルの構造を確認
+      const { error } = await supabase.from('mood_logs').select('id').limit(1)
 
       if (error) {
-        console.error('Supabase connection error:', error)
-        setIsConnected(false)
+        console.error('Supabase connection/table error:', error)
+        
+        // テーブルが存在しない場合のエラーコードをチェック
+        if (error.code === '42P01' || error.message.includes('relation') || error.message.includes('does not exist')) {
+          console.log('⚠️ mood_logs table does not exist in Supabase, using local storage only')
+          setIsConnected(false)
+        } else {
+          // その他のエラーの場合も接続不可として扱う
+          console.log('⚠️ Supabase connection issue, using local storage only')
+          setIsConnected(false)
+        }
       } else {
+        console.log('✅ Supabase connected and mood_logs table exists')
         setIsConnected(true)
       }
     } catch (err) {
@@ -135,104 +158,43 @@ export function MoodSlider({
 
     console.log('Checking today mood log:', { today, userId, isConnected })
 
-    let logged = false
-    let logTime: string | null = null
-    let todaysMood: number | null = null
-
-    // 統合管理システムでローカルストレージから確認
-    const moodData = userDataManager.getMoodData(userId, today)
-    console.log('Local storage check:', { moodData, userId, today })
+    // 統合管理システムで同期されたデータを取得
+    const moodData = await userDataManager.getMoodDataWithSync(userId, today)
+    console.log('Sync mood data result:', moodData)
+    
     if (moodData.mood && moodData.time) {
-      todaysMood = parseInt(moodData.mood, 10);
-      logTime = moodData.time;
-      logged = true;
-      console.log('Found mood in localStorage:', { todaysMood, logTime })
-    }
-
-    // Supabaseから今日の記録をチェック（上書きの可能性）
-    if (isConnected) {
-      try {
-        const { data } = await supabase.from('mood_logs').select('score, created_at').eq('user_id', userId).eq('date', today).limit(1)
-        console.log('Supabase mood check result:', data)
-        if (data && data.length > 0) {
-          todaysMood = data[0].score
-          logTime = data[0].created_at
-          logged = true
-          console.log('Found mood in Supabase (overriding localStorage):', { todaysMood, logTime })
-        }
-      } catch (error) {
-        console.error('Supabase error checking home mood:', error)
-        // Supabaseエラーがあっても、ローカルストレージの結果を使用
-      }
-    }
-
-    setHasLoggedToday(logged);
-    if (logged && todaysMood !== null) {
-      setMood(todaysMood)
-      setTodayLogTime(logTime)
+      setMood(moodData.mood)
+      setTodayLogTime(moodData.time)
+      setHasLoggedToday(true)
+      console.log('Found mood with sync:', { mood: moodData.mood, time: moodData.time, syncStatus: moodData.syncStatus })
+      
       // 親コンポーネントに記録された気分を通知
       if (onMoodChange) {
-        onMoodChange(todaysMood)
+        onMoodChange(moodData.mood)
       }
     } else {
       // ログがない場合は状態をリセット
       setMood(3); // 中立な気分にリセット
       setTodayLogTime(null);
+      setHasLoggedToday(false);
     }
   }
 
   const calculateWeeklyStats = async () => {
     const userId = getUserId()
-    const today = new Date()
-    const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000)
 
-    let weeklyData: Array<{score: number, date: string}> = []
-
-    // 統合管理システムで過去1週間のデータを取得
-    const localWeeklyData = userDataManager.getWeeklyMoodData(userId, 7)
-    weeklyData = localWeeklyData.map(item => ({
-      score: item.mood,
-      date: item.date
-    }))
-    
-    console.log('Local weekly data:', weeklyData, { userId, dataCount: localWeeklyData.length })
-
-    // Supabaseに接続されている場合は、データを上書き/補完
-    if (isConnected) {
-      try {
-        const { data } = await supabase.from('mood_logs').select('score, date').eq('user_id', userId).gte('date', getLocalDateString(weekAgo)).order('date', { ascending: false })
-        
-        if (data && data.length > 0) {
-          // Supabaseのデータでローカルデータを上書き/補完
-          const supabaseMap = new Map(data.map(item => [item.date, item]))
-          
-          // 既存のローカルデータをSupabaseデータで更新
-          weeklyData = weeklyData.map(localItem => {
-            const supabaseItem = supabaseMap.get(localItem.date)
-            return supabaseItem || localItem
-          })
-          
-          // Supabaseにあってローカルにないデータを追加
-          data.forEach(supabaseItem => {
-            if (!weeklyData.some(item => item.date === supabaseItem.date)) {
-              weeklyData.push(supabaseItem)
-            }
-          })
-          
-          console.log('Combined weekly data (Supabase + Local):', weeklyData)
-        }
-      } catch (error) {
-        console.error('Error fetching from Supabase, using local data only:', error)
-      }
-    }
+    // 統合管理システムで同期された週間データを取得
+    const weeklyData = await userDataManager.getWeeklyMoodDataWithSync(userId, 7)
+    console.log('Sync weekly data:', weeklyData, { userId, dataCount: weeklyData.length })
 
     // 統計を計算
     if (weeklyData.length > 0) {
-      const average = weeklyData.reduce((sum, log) => sum + log.score, 0) / weeklyData.length
+      const average = weeklyData.reduce((sum, log) => sum + log.mood, 0) / weeklyData.length
       setWeeklyAverage(Math.round(average * 10) / 10)
 
       // 連続記録を計算
       let currentStreak = 0
+      const today = new Date()
       const sortedData = weeklyData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       
       for (let i = 0; i < sortedData.length; i++) {
@@ -249,7 +211,8 @@ export function MoodSlider({
       console.log('Calculated stats:', { 
         average: Math.round(average * 10) / 10, 
         streak: currentStreak,
-        dataCount: weeklyData.length 
+        dataCount: weeklyData.length,
+        syncStatuses: weeklyData.map(d => d.syncStatus)
       })
     } else {
       // データがない場合は0にリセット
@@ -281,7 +244,7 @@ export function MoodSlider({
     const now = new Date().toISOString()
     const userId = getUserId()
 
-    console.log('💾 Preparing to save:', {
+    console.log('💾 Preparing to save with sync:', {
       today,
       now,
       userId,
@@ -289,102 +252,25 @@ export function MoodSlider({
       isConnected
     })
 
-    // 最初にSupabaseに重複がないかチェック
-    if (isConnected) {
-      console.log('🔍 Checking for existing mood records in Supabase...')
-      try {
-        const { data: existing, error: checkError } = await supabase.from('mood_logs')
-          .select('id')
-          .eq('user_id', userId)
-          .eq('date', today)
-          .limit(1);
-
-        if (checkError) {
-          console.error("❌ Error checking existing mood log:", checkError);
-          console.log('⚠️ Proceeding with local save due to check error')
-          // エラーがあってもローカルには保存を試みる
-        } else if (existing && existing.length > 0) {
-          console.log("⚠️ Supabaseには既に今日のホームの記録があります。")
-          
-          // ローカルストレージもチェック
-          const localMoodData = userDataManager.getMoodData(userId, today)
-          if (localMoodData.mood && localMoodData.time) {
-            console.log("✅ ローカルストレージにも記録があります。保存を完了します。")
-            setHasLoggedToday(true)
-            setIsLoading(false)
-            return
-          } else {
-            console.log("❌ ローカルストレージに記録がありません。ローカル保存のみ実行します。")
-            // Supabaseには記録があるがローカルにはない場合、ローカルにのみ保存
-            console.log('💾 Saving to localStorage only (Supabase record exists)...')
-            userDataManager.saveMoodData(userId, today, mood, now, 'home')
-            setHasLoggedToday(true)
-            setTodayLogTime(now)
-            calculateWeeklyStats()
-            window.dispatchEvent(new CustomEvent('refreshLogData'))
-            console.log('🎉 Local save completed (Supabase had existing record)')
-            setIsLoading(false)
-            return
-          }
-        } else {
-          console.log('✅ No existing records found, proceeding with save')
-        }
-      } catch (error) {
-        console.error("❌ Exception during duplicate check:", error);
-        console.log('⚠️ Proceeding with local save due to exception')
-      }
-    }
-
-    console.log('💾 Saving mood:', { userId, today, mood, isConnected })
+    // 統合管理システムで同期保存を実行
+    const saveSuccess = await userDataManager.saveMoodDataWithSync(userId, today, mood, now, 'home')
     
-    if (isConnected) {
-      try {
-        console.log('📤 Attempting to save to Supabase...')
-        const { error } = await supabase.from('mood_logs').insert({
-          user_id: userId,
-          date: today,
-          score: mood,
-          created_at: now
-        })
-        if (error) {
-          console.error('❌ Supabase mood save error:', error)
-          // テーブルが存在しない場合のエラーをチェック
-          if (error.code === '42P01' || error.message.includes('relation') || error.message.includes('does not exist')) {
-            console.log('⚠️ mood_logs table does not exist, saving to localStorage')
-          }
-          throw error
-        }
-        console.log('✅ Mood saved to Supabase successfully')
-        // ローカルストレージにも保存（オフライン対応）
-        console.log('💾 Also saving to localStorage for offline support...')
-        userDataManager.saveMoodData(userId, today, mood, now, 'home')
-        setHasLoggedToday(true)
-        setTodayLogTime(now)
-        calculateWeeklyStats()
-        // ログページにデータ更新を通知
-        window.dispatchEvent(new CustomEvent('refreshLogData'))
-        console.log('🎉 Save operation completed successfully (Supabase + Local)')
-      } catch (error) {
-        console.error('❌ Error saving to Supabase, falling back to localStorage:', error)
-        console.log('🔄 Falling back to localStorage only...')
-        userDataManager.saveMoodData(userId, today, mood, now, 'home')
-        setHasLoggedToday(true)
-        setTodayLogTime(now)
-        calculateWeeklyStats()
-        // ログページにデータ更新を通知
-        window.dispatchEvent(new CustomEvent('refreshLogData'))
-        console.log('🎉 Save operation completed (LocalStorage only)')
-      }
-    } else {
-      console.log('🔌 Supabase not connected, saving to localStorage only')
-      userDataManager.saveMoodData(userId, today, mood, now, 'home')
+    if (saveSuccess) {
       setHasLoggedToday(true)
       setTodayLogTime(now)
       calculateWeeklyStats()
       // ログページにデータ更新を通知
       window.dispatchEvent(new CustomEvent('refreshLogData'))
-      console.log('🎉 Save operation completed (LocalStorage only)')
+      console.log('🎉 Save with sync completed successfully')
+    } else {
+      console.log('⚠️ Save completed but sync may have failed')
+      // 同期に失敗してもローカル保存は成功している
+      setHasLoggedToday(true)
+      setTodayLogTime(now)
+      calculateWeeklyStats()
+      window.dispatchEvent(new CustomEvent('refreshLogData'))
     }
+    
     setIsLoading(false)
   }
 
