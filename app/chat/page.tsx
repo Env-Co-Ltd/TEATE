@@ -654,7 +654,7 @@ export default function ChatPage() {
         </div>
       </main>
       {/* フッター */}
-      <footer className="flex-shrink-0 w-full pl-2 pr-2 p-2 bg-background border-t border-border-color">
+      <footer className="flex-shrink-0 w-full pl-2 pr-2 p-2 pb-4 sm:pb-2 bg-background border-t border-border-color">
         <div className="max-w-3xl mx-auto flex items-center space-x-2 sm:space-x-4">
           <button
             onClick={() => setShowHistoryModal(true)}
