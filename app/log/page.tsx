@@ -7,6 +7,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { useSupabase } from '../providers/SupabaseProvider'
 import { Header } from '../components/Header'
 import { useLanguage } from '../providers/LanguageProvider'
+import { userDataManager } from '../../lib/userDataManager'
 
 interface LogData {
   date: string
@@ -74,6 +75,11 @@ export default function LogPage() {
     totalGratitude: 0,
   })
 
+  // 統合管理システムを使用してユーザーIDを取得
+  const getUserId = (): string => {
+    return userDataManager.getUserId()
+  }
+
   const getLocaleString = (lang: string): string => {
     const map: { [key: string]: string } = {
       ja: 'ja-JP',
@@ -121,6 +127,9 @@ export default function LogPage() {
   const fetchLogData = async () => {
     setLoading(true)
     
+    // 初回実行時に旧データを移行
+    userDataManager.migrateLegacyData()
+    
     let fromDate: string | undefined = undefined
     if (timeRange === '30d') {
       const date = new Date()
@@ -158,16 +167,18 @@ export default function LogPage() {
       let localMoodLogs: MoodLog[] = []
       let localGratitudeLogs: GratitudeLog[] = []
 
-      const userId = user?.id || localStorage.getItem('userId') || 'anonymous'
+      const userId = getUserId()
 
-      console.log('Current user info for log page:', { 
+      console.log('🔍 Log page user info:', { 
         hasUser: !!user, 
         userId: userId, 
-        userIdSource: user?.id ? 'supabase' : 'localStorage',
-        localStorageUserId: localStorage.getItem('userId')
+        authMethod: user?.id ? 'supabase' : 'guest',
+        userIdSource: user?.id ? 'supabase' : (localStorage.getItem('userId') ? 'localStorage' : 'guest'),
+        localStorageUserId: localStorage.getItem('userId'),
+        guestUserId: localStorage.getItem('guestUserId')
       })
 
-      if (userId && userId !== 'anonymous') {
+      if (userId && !userId.startsWith('guest_')) {
         const createQuery = (table: string) => {
           let query = supabase.from(table).select('*').eq('user_id', userId);
           if (fromDate) {
@@ -246,15 +257,25 @@ export default function LogPage() {
           // 今日と昨日の詳細ログ
           if (i < 2) {
             console.log(`Checking date ${dateStr} (${i === 0 ? 'today' : 'yesterday'}):`);
-            console.log('  mood_' + dateStr + ':', localStorage.getItem(`mood_${dateStr}`));
-            console.log('  mood_time_' + dateStr + ':', localStorage.getItem(`mood_time_${dateStr}`));
+            console.log('  mood_' + userId + '_' + dateStr + ':', localStorage.getItem(`mood_${userId}_${dateStr}`));
+            console.log('  mood_time_' + userId + '_' + dateStr + ':', localStorage.getItem(`mood_time_${userId}_${dateStr}`));
             console.log('  training_moods_' + dateStr + ':', localStorage.getItem(`training_moods_${dateStr}`));
+            // 旧形式のキーも確認（マイグレーション用）
+            console.log('  OLD mood_' + dateStr + ':', localStorage.getItem(`mood_${dateStr}`));
+            console.log('  OLD mood_time_' + dateStr + ':', localStorage.getItem(`mood_time_${dateStr}`));
           }
           
-          // ホームの気分ログ
-          const moodValue = localStorage.getItem(`mood_${dateStr}`);
-          const moodTime = localStorage.getItem(`mood_time_${dateStr}`);
-          const moodSource = localStorage.getItem(`mood_source_${dateStr}`);
+          // ホームの気分ログ（新形式）
+          let moodValue = localStorage.getItem(`mood_${userId}_${dateStr}`);
+          let moodTime = localStorage.getItem(`mood_time_${userId}_${dateStr}`);
+          let moodSource = localStorage.getItem(`mood_source_${userId}_${dateStr}`);
+          
+          // 新形式でデータがない場合、旧形式を確認（後方互換性）
+          if (!moodValue) {
+            moodValue = localStorage.getItem(`mood_${dateStr}`);
+            moodTime = localStorage.getItem(`mood_time_${dateStr}`);
+            moodSource = localStorage.getItem(`mood_source_${dateStr}`);
+          }
           
           if (moodValue && moodTime) {
             foundMoodCount++;
@@ -291,8 +312,14 @@ export default function LogPage() {
             }
           }
           
-          // 感謝ログ
-          const gratitudeText = localStorage.getItem(`gratitude_${dateStr}`);
+          // 感謝ログ（新形式）
+          let gratitudeText = localStorage.getItem(`gratitude_${userId}_${dateStr}`);
+          
+          // 新形式でデータがない場合、旧形式を確認（後方互換性）
+          if (!gratitudeText) {
+            gratitudeText = localStorage.getItem(`gratitude_${dateStr}`);
+          }
+          
           if (gratitudeText) {
             localGratitudeLogs.push({
               created_at: moodTime || new Date(dateStr).toISOString(),
@@ -627,11 +654,16 @@ export default function LogPage() {
     } else {
       console.log('Chart data is empty - checking why...')
       // データが空の原因を調査
+      const currentUserId = getUserId()
       console.log('Current user state:', { 
         hasUser: !!user, 
-        userId: user?.id || localStorage.getItem('userId'),
-        authMethod: localStorage.getItem('auth_method')
+        userId: currentUserId,
+        authMethod: user?.id ? 'supabase' : 'guest'
       })
+      
+      // 統合管理システムのデバッグ実行
+      console.log('🧪 Running debug from log page...')
+      userDataManager.debugAllMoodData()
     }
     
     return (

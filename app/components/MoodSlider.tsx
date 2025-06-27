@@ -6,6 +6,7 @@ import { motion } from 'framer-motion'
 import { useLanguage } from '../providers/LanguageProvider'
 import { useSupabase } from '../providers/SupabaseProvider'
 import { TrendingUp, Calendar, Trash2, Check } from 'lucide-react'
+import { userDataManager } from '../../lib/userDataManager'
 
 const getLocalDateString = (date: Date): string => {
   const year = date.getFullYear();
@@ -33,24 +34,18 @@ export function MoodSlider({
   const [todayLogTime, setTodayLogTime] = useState<string | null>(null)
   const lastDateRef = useRef(getLocalDateString(new Date()));
 
-  // ユーザーIDを取得する関数（ゲストモード対応）
+  // 統合管理システムを使用してユーザーIDを取得
   const getUserId = (): string => {
-    let userId = user?.id || localStorage.getItem('userId')
-    
-    // ゲストモードの場合、一意なIDを生成・保存
-    if (!userId) {
-      userId = localStorage.getItem('guestUserId')
-      if (!userId) {
-        userId = 'guest_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9)
-        localStorage.setItem('guestUserId', userId)
-        console.log('Generated new guest user ID:', userId)
-      }
-    }
-    
-    return userId
+    return userDataManager.getUserId(user)
   }
 
   useEffect(() => {
+    // 初期化時に旧データを移行
+    userDataManager.migrateLegacyData()
+    
+    // デバッグ用：すべての気分データを表示
+    userDataManager.debugAllMoodData()
+    
     // 即座にローカルストレージから読み込み
     checkTodaysMoodLog()
     
@@ -74,6 +69,10 @@ export function MoodSlider({
   useEffect(() => {
     if (user) {
       console.log('User authenticated, reloading mood logs for user:', user.id)
+      
+      // ゲストデータをユーザーアカウントに移行
+      userDataManager.migrateGuestDataToUser(user.id)
+      
       // 少し遅延を入れてSupabaseの準備を待つ
       setTimeout(() => {
         checkSupabaseConnection()
@@ -140,13 +139,12 @@ export function MoodSlider({
     let logTime: string | null = null
     let todaysMood: number | null = null
 
-    // まずローカルストレージから確認（即座に利用可能）
-    const homeMoodTime = localStorage.getItem(`mood_time_${userId}_${today}`)
-    const savedMood = localStorage.getItem(`mood_${userId}_${today}`);
-    console.log('Local storage check:', { homeMoodTime, savedMood, storageKey: `mood_${userId}_${today}` })
-    if (homeMoodTime && savedMood) {
-      todaysMood = parseInt(savedMood, 10);
-      logTime = homeMoodTime;
+    // 統合管理システムでローカルストレージから確認
+    const moodData = userDataManager.getMoodData(userId, today)
+    console.log('Local storage check:', { moodData, userId, today })
+    if (moodData.mood && moodData.time) {
+      todaysMood = parseInt(moodData.mood, 10);
+      logTime = moodData.time;
       logged = true;
       console.log('Found mood in localStorage:', { todaysMood, logTime })
     }
@@ -190,19 +188,14 @@ export function MoodSlider({
 
     let weeklyData: Array<{score: number, date: string}> = []
 
-    // まずローカルストレージから過去1週間のデータを取得
-    for (let i = 0; i < 7; i++) {
-      const checkDate = new Date(today.getTime() - i * 24 * 60 * 60 * 1000)
-      const dateStr = getLocalDateString(checkDate)
-      const savedMood = localStorage.getItem(`mood_${userId}_${dateStr}`)
-      if (savedMood) {
-        weeklyData.push({
-          score: parseInt(savedMood, 10),
-          date: dateStr
-        })
-      }
-    }
-    console.log('Local weekly data:', weeklyData, { userId, searchPattern: `mood_${userId}_*` })
+    // 統合管理システムで過去1週間のデータを取得
+    const localWeeklyData = userDataManager.getWeeklyMoodData(userId, 7)
+    weeklyData = localWeeklyData.map(item => ({
+      score: item.mood,
+      date: item.date
+    }))
+    
+    console.log('Local weekly data:', weeklyData, { userId, dataCount: localWeeklyData.length })
 
     // Supabaseに接続されている場合は、データを上書き/補完
     if (isConnected) {
@@ -271,8 +264,15 @@ export function MoodSlider({
   }
 
   const handleSaveMood = async () => {
+    console.log('🚀 HandleSaveMood called:', {
+      hasLoggedToday,
+      mood,
+      user: user?.id,
+      isConnected
+    })
+
     if (hasLoggedToday) {
-      // console.log("すでに今日の気分は記録されています。")
+      console.log("⚠️ Already logged today, skipping save")
       return
     }
 
@@ -281,29 +281,65 @@ export function MoodSlider({
     const now = new Date().toISOString()
     const userId = getUserId()
 
+    console.log('💾 Preparing to save:', {
+      today,
+      now,
+      userId,
+      mood,
+      isConnected
+    })
+
     // 最初にSupabaseに重複がないかチェック
     if (isConnected) {
-      const { data: existing, error: checkError } = await supabase.from('mood_logs')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('date', today)
-        .limit(1);
+      console.log('🔍 Checking for existing mood records in Supabase...')
+      try {
+        const { data: existing, error: checkError } = await supabase.from('mood_logs')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('date', today)
+          .limit(1);
 
-      if (checkError) {
-        console.error("Error checking existing mood log:", checkError);
-        // エラーがあってもローカルには保存を試みる
-      } else if (existing && existing.length > 0) {
-        // console.log("Supabaseには既に今日のホームの記録があります。")
-        setHasLoggedToday(true); // 状態を同期
-        setIsLoading(false);
-        return;
+        if (checkError) {
+          console.error("❌ Error checking existing mood log:", checkError);
+          console.log('⚠️ Proceeding with local save due to check error')
+          // エラーがあってもローカルには保存を試みる
+        } else if (existing && existing.length > 0) {
+          console.log("⚠️ Supabaseには既に今日のホームの記録があります。")
+          
+          // ローカルストレージもチェック
+          const localMoodData = userDataManager.getMoodData(userId, today)
+          if (localMoodData.mood && localMoodData.time) {
+            console.log("✅ ローカルストレージにも記録があります。保存を完了します。")
+            setHasLoggedToday(true)
+            setIsLoading(false)
+            return
+          } else {
+            console.log("❌ ローカルストレージに記録がありません。ローカル保存のみ実行します。")
+            // Supabaseには記録があるがローカルにはない場合、ローカルにのみ保存
+            console.log('💾 Saving to localStorage only (Supabase record exists)...')
+            userDataManager.saveMoodData(userId, today, mood, now, 'home')
+            setHasLoggedToday(true)
+            setTodayLogTime(now)
+            calculateWeeklyStats()
+            window.dispatchEvent(new CustomEvent('refreshLogData'))
+            console.log('🎉 Local save completed (Supabase had existing record)')
+            setIsLoading(false)
+            return
+          }
+        } else {
+          console.log('✅ No existing records found, proceeding with save')
+        }
+      } catch (error) {
+        console.error("❌ Exception during duplicate check:", error);
+        console.log('⚠️ Proceeding with local save due to exception')
       }
     }
 
-    console.log('Saving mood:', { userId, today, mood, isConnected })
+    console.log('💾 Saving mood:', { userId, today, mood, isConnected })
     
     if (isConnected) {
       try {
+        console.log('📤 Attempting to save to Supabase...')
         const { error } = await supabase.from('mood_logs').insert({
           user_id: userId,
           date: today,
@@ -311,50 +347,43 @@ export function MoodSlider({
           created_at: now
         })
         if (error) {
-          console.error('Supabase mood save error:', error)
+          console.error('❌ Supabase mood save error:', error)
           // テーブルが存在しない場合のエラーをチェック
           if (error.code === '42P01' || error.message.includes('relation') || error.message.includes('does not exist')) {
-            console.log('mood_logs table does not exist, saving to localStorage')
+            console.log('⚠️ mood_logs table does not exist, saving to localStorage')
           }
           throw error
         }
-        console.log('Mood saved to Supabase successfully')
+        console.log('✅ Mood saved to Supabase successfully')
+        // ローカルストレージにも保存（オフライン対応）
+        console.log('💾 Also saving to localStorage for offline support...')
+        userDataManager.saveMoodData(userId, today, mood, now, 'home')
         setHasLoggedToday(true)
         setTodayLogTime(now)
         calculateWeeklyStats()
         // ログページにデータ更新を通知
         window.dispatchEvent(new CustomEvent('refreshLogData'))
+        console.log('🎉 Save operation completed successfully (Supabase + Local)')
       } catch (error) {
-        console.error('Error saving to Supabase, saving to localStorage:', error)
-        console.log('Saving mood to localStorage:', { today, mood, now, userId })
-        localStorage.setItem(`mood_${userId}_${today}`, mood.toString())
-        localStorage.setItem(`mood_time_${userId}_${today}`, now)
-        localStorage.setItem(`mood_source_${userId}_${today}`, 'home')
-        console.log('localStorage save completed, verifying:', {
-          mood: localStorage.getItem(`mood_${userId}_${today}`),
-          time: localStorage.getItem(`mood_time_${userId}_${today}`),
-          source: localStorage.getItem(`mood_source_${userId}_${today}`)
-        })
+        console.error('❌ Error saving to Supabase, falling back to localStorage:', error)
+        console.log('🔄 Falling back to localStorage only...')
+        userDataManager.saveMoodData(userId, today, mood, now, 'home')
         setHasLoggedToday(true)
         setTodayLogTime(now)
+        calculateWeeklyStats()
         // ログページにデータ更新を通知
         window.dispatchEvent(new CustomEvent('refreshLogData'))
+        console.log('🎉 Save operation completed (LocalStorage only)')
       }
     } else {
-      console.log('Supabase not connected, saving to localStorage')
-      console.log('Saving mood to localStorage:', { today, mood, now, userId })
-      localStorage.setItem(`mood_${userId}_${today}`, mood.toString())
-      localStorage.setItem(`mood_time_${userId}_${today}`, now)
-      localStorage.setItem(`mood_source_${userId}_${today}`, 'home')
-      console.log('localStorage save completed, verifying:', {
-        mood: localStorage.getItem(`mood_${userId}_${today}`),
-        time: localStorage.getItem(`mood_time_${userId}_${today}`),
-        source: localStorage.getItem(`mood_source_${userId}_${today}`)
-      })
+      console.log('🔌 Supabase not connected, saving to localStorage only')
+      userDataManager.saveMoodData(userId, today, mood, now, 'home')
       setHasLoggedToday(true)
       setTodayLogTime(now)
+      calculateWeeklyStats()
       // ログページにデータ更新を通知
       window.dispatchEvent(new CustomEvent('refreshLogData'))
+      console.log('🎉 Save operation completed (LocalStorage only)')
     }
     setIsLoading(false)
   }
@@ -364,10 +393,8 @@ export function MoodSlider({
     const today = getLocalDateString(new Date());
     const userId = getUserId()
     
-    // ローカルストレージから削除
-    localStorage.removeItem(`mood_${userId}_${today}`);
-    localStorage.removeItem(`mood_time_${userId}_${today}`);
-    localStorage.removeItem(`mood_source_${userId}_${today}`);
+    // 統合管理システムでローカルストレージから削除
+    userDataManager.removeMoodData(userId, today)
     
     // Supabaseからも削除
     if (isConnected) {
