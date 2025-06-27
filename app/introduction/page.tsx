@@ -304,6 +304,25 @@ export default function IntroductionPage() {
             </motion.button>
           </motion.div>
         </section>
+
+        {/* Bolt.new Badge */}
+        <section className="text-center mt-12">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.5 }}
+            className="flex items-center justify-center gap-3"
+          >
+            <span className="text-text/60 text-sm">Built by</span>
+            <a href="https://bolt.new" target="_blank" rel="noopener noreferrer">
+              <img 
+                src="https://social-img.staticblitz.com/bolt-projects/badge.svg" 
+                alt="Built with Bolt.new" 
+                className="w-32 h-auto"
+              />
+            </a>
+          </motion.div>
+        </section>
       </main>
     </div>
   )

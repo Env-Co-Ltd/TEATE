@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     const { message, type, language, rabbitName } = await request.json()
 
     console.log('OpenAI API Request:', { message, type, language, rabbitName })
-    
+
     // APIキーの状態をデバッグ
     console.log('🔍 OpenAI API Key Status:', {
       hasApiKey: !!process.env.OPENAI_API_KEY,

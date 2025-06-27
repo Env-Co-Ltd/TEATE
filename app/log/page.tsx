@@ -244,59 +244,59 @@ export default function LogPage() {
         };
 
         try {
-          // 各テーブルに対してエラーハンドリングを追加
-          const { data: moodData, error: moodError } = await createQuery('mood_logs')
-          const { data: gratitudeData, error: gratitudeError } = await createQuery('gratitude_logs')
-          const { data: breathingData, error: breathingError } = await createQuery('breathing_sessions')
-          
-          console.log('Database query errors:', {
-            moodError: moodError?.message,
-            gratitudeError: gratitudeError?.message,
-            breathingError: breathingError?.message
-          })
-          
-          // パニック発作ログは404エラーを考慮して個別処理
-          let panicData = null;
-          try {
-            const { data, error } = await createQuery('panic_attack_logs');
+        // 各テーブルに対してエラーハンドリングを追加
+        const { data: moodData, error: moodError } = await createQuery('mood_logs')
+        const { data: gratitudeData, error: gratitudeError } = await createQuery('gratitude_logs')
+        const { data: breathingData, error: breathingError } = await createQuery('breathing_sessions')
+        
+        console.log('Database query errors:', {
+          moodError: moodError?.message,
+          gratitudeError: gratitudeError?.message,
+          breathingError: breathingError?.message
+        })
+        
+        // パニック発作ログは404エラーを考慮して個別処理
+        let panicData = null;
+        try {
+          const { data, error } = await createQuery('panic_attack_logs');
             if (error) {
               if (error.code === '42P01' || error.message.includes('relation') || error.message.includes('does not exist')) {
                 console.log('⚠️ panic_attack_logs table does not exist, using local data only');
                 // テーブルが存在しない場合はローカルデータのみを使用
               } else {
-                console.error('Error fetching panic logs:', error);
+            console.error('Error fetching panic logs:', error);
               }
-            } else {
-              panicData = data;
-            }
-          } catch (err) {
-            console.error('Failed to fetch panic logs:', err);
+          } else {
+            panicData = data;
           }
-          
-          console.log('Supabase query results:', {
-            moodData: moodData?.length || 0,
-            moodError,
-            gratitudeData: gratitudeData?.length || 0,
-            panicData: panicData?.length || 0
-          })
-          
-          // Supabaseの気分データを正しい形式に変換
-          if (moodData && moodData.length > 0) {
-            moodLogs = moodData.map(item => ({
-              id: item.id,
-              mood: item.score || item.mood, // scoreまたはmoodフィールドを使用
-              created_at: item.created_at,
+        } catch (err) {
+          console.error('Failed to fetch panic logs:', err);
+        }
+        
+        console.log('Supabase query results:', {
+          moodData: moodData?.length || 0,
+          moodError,
+          gratitudeData: gratitudeData?.length || 0,
+          panicData: panicData?.length || 0
+        })
+        
+        // Supabaseの気分データを正しい形式に変換
+        if (moodData && moodData.length > 0) {
+          moodLogs = moodData.map(item => ({
+            id: item.id,
+            mood: item.score || item.mood, // scoreまたはmoodフィールドを使用
+            created_at: item.created_at,
               source: item.source || 'home' // sourceカラムを取得、nullの場合は'home'をデフォルト
-            }))
-            console.log('Converted Supabase mood logs:', moodLogs.length, 'first item:', moodLogs[0])
-          }
-          
-          gratitudeLogs = gratitudeData || []
-          supabasePanicLogs = (panicData as PanicLog[]) || []
-          supabaseBreathingSessions = breathingData || []
+          }))
+          console.log('Converted Supabase mood logs:', moodLogs.length, 'first item:', moodLogs[0])
+        }
+        
+        gratitudeLogs = gratitudeData || []
+        supabasePanicLogs = (panicData as PanicLog[]) || []
+        supabaseBreathingSessions = breathingData || []
         } catch (error) {
           console.error('Error fetching from Supabase:', error)
-        }
+                }
       }
 
       // 全データを統合
@@ -334,7 +334,7 @@ export default function LogPage() {
         const date = getLocalDateString(log.created_at);
         if (processedMoodCount < 5) {  // 最初の5件のみログ出力
           console.log(`Processing mood log for date: ${date} mood: ${log.mood} source: ${log.source}`);
-          processedMoodCount++;
+        processedMoodCount++;
         }
         
         if (!dataMap.has(date)) {

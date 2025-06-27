@@ -140,7 +140,7 @@ export function MoodSlider({
         } else {
           // その他のエラーの場合も接続不可として扱う
           console.log('⚠️ Supabase connection issue, using local storage only')
-          setIsConnected(false)
+        setIsConnected(false)
         }
       } else {
         console.log('✅ Supabase connected and mood_logs table exists')
@@ -190,23 +190,23 @@ export function MoodSlider({
     // 統計を計算
     if (weeklyData.length > 0) {
       const average = weeklyData.reduce((sum, log) => sum + log.mood, 0) / weeklyData.length
-      setWeeklyAverage(Math.round(average * 10) / 10)
+          setWeeklyAverage(Math.round(average * 10) / 10)
 
       // 連続記録を計算
-      let currentStreak = 0
+          let currentStreak = 0
       const today = new Date()
       const sortedData = weeklyData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       
-      for (let i = 0; i < sortedData.length; i++) {
-        const logDate = new Date(sortedData[i].date)
-        const expectedDate = new Date(today.getTime() - i * 24 * 60 * 60 * 1000)
-        if (logDate.toDateString() === expectedDate.toDateString()) {
-          currentStreak++
-        } else {
-          break
-        }
-      }
-      setStreak(currentStreak)
+          for (let i = 0; i < sortedData.length; i++) {
+            const logDate = new Date(sortedData[i].date)
+            const expectedDate = new Date(today.getTime() - i * 24 * 60 * 60 * 1000)
+            if (logDate.toDateString() === expectedDate.toDateString()) {
+              currentStreak++
+            } else {
+              break
+            }
+          }
+          setStreak(currentStreak)
       
       console.log('Calculated stats:', { 
         average: Math.round(average * 10) / 10, 
@@ -256,11 +256,11 @@ export function MoodSlider({
     const saveSuccess = await userDataManager.saveMoodDataWithSync(userId, today, mood, now, 'home')
     
     if (saveSuccess) {
-      setHasLoggedToday(true)
-      setTodayLogTime(now)
-      calculateWeeklyStats()
-      // ログページにデータ更新を通知
-      window.dispatchEvent(new CustomEvent('refreshLogData'))
+        setHasLoggedToday(true)
+        setTodayLogTime(now)
+        calculateWeeklyStats()
+        // ログページにデータ更新を通知
+        window.dispatchEvent(new CustomEvent('refreshLogData'))
       console.log('🎉 Save with sync completed successfully')
     } else {
       console.log('⚠️ Save completed but sync may have failed')
