@@ -433,7 +433,7 @@ export function MoodSlider({
                   <TrendingUp size={undefined} />
                 </div>
                 <div>
-                  <p className="text-xs sm:text-sm text-text/70">週平均</p>
+                  <p className="text-xs sm:text-sm text-text/70">{t('mood.weekly_average')}</p>
                   <p className="text-sm sm:text-base font-semibold text-primary">{weeklyAverage}</p>
                 </div>
               </div>
@@ -449,8 +449,8 @@ export function MoodSlider({
                   <Calendar size={undefined} />
                 </div>
                 <div>
-                  <p className="text-xs sm:text-sm text-text/70">連続記録</p>
-                  <p className="text-sm sm:text-base font-semibold text-secondary-dark">{streak}日</p>
+                  <p className="text-xs sm:text-sm text-text/70">{t('mood.streak_record')}</p>
+                  <p className="text-sm sm:text-base font-semibold text-secondary-dark">{streak}{t('mood.days_unit')}</p>
                 </div>
               </div>
             )}

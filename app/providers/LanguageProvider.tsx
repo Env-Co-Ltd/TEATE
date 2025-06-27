@@ -2091,6 +2091,39 @@ ar: 'أدخل الاسم'
     hi: 'लगातार दिन',
     ar: 'أيام متتالية'
   },
+  'mood.weekly_average': {
+    en: 'Weekly Avg',
+    ja: '週平均',
+    zh: '周平均',
+    ko: '주 평균',
+    es: 'Promedio Semanal',
+    fr: 'Moyenne Hebdomadaire',
+    de: 'Wochendurchschnitt',
+    hi: 'साप्ताहिक औसत',
+    ar: 'المتوسط الأسبوعي'
+  },
+  'mood.streak_record': {
+    en: 'Streak Record',
+    ja: '連続記録',
+    zh: '连续记录',
+    ko: '연속 기록',
+    es: 'Registro Consecutivo',
+    fr: 'Enregistrement Consécutif',
+    de: 'Aufeinanderfolgende Aufzeichnung',
+    hi: 'लगातार रिकॉर्ड',
+    ar: 'سجل متتالي'
+  },
+  'mood.days_unit': {
+    en: 'days',
+    ja: '日',
+    zh: '天',
+    ko: '일',
+    es: 'días',
+    fr: 'jours',
+    de: 'Tage',
+    hi: 'दिन',
+    ar: 'أيام'
+  },
   'panic.log_list_title': {
     en: 'Panic Attack Log',
     ja: 'パニック発作記録',
