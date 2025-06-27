@@ -78,7 +78,10 @@ export default function ChatPage() {
   };
 
   const scrollToTop = () => {
-    messagesTopRef.current?.scrollIntoView({ behavior: "auto" });
+    if (messagesTopRef.current) {
+      const top = messagesTopRef.current.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: top - 60, behavior: "auto" }); // ヘッダー分下にずらす
+    }
   };
 
   useEffect(() => {
@@ -525,6 +528,7 @@ export default function ChatPage() {
             
             {/* メッセージ表示エリア */}
             <div ref={messagesTopRef} />
+            <div className="h-[40px] sm:h-[60px]" /> {/* ヘッダー分の余白（レスポンシブ） */}
             {messages.map((msg, index) => (
               <div key={index} className={`flex items-end gap-2 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
                 {msg.sender === 'assistant' && (
