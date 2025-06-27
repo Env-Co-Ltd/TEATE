@@ -224,6 +224,40 @@ export default function LogPage() {
               created_at: new Date().toISOString()
             })
           }
+
+          // トレーニングデータをチェック
+          const trainingMoodKey = `training_moods_${dateStr}`
+          const trainingMoodValue = localStorage.getItem(trainingMoodKey)
+          if (trainingMoodValue) {
+            try {
+              const trainingMoods = JSON.parse(trainingMoodValue)
+              if (Array.isArray(trainingMoods)) {
+                trainingMoods.forEach((trainingMood: any) => {
+                  localMoodLogs.push({
+                    id: `local_training_${checkUserId}_${dateStr}_${Date.now()}`,
+                    mood: trainingMood.mood,
+                    created_at: trainingMood.created_at || new Date().toISOString(),
+                    source: 'training'
+                  })
+                })
+              }
+            } catch (error) {
+              console.error('Failed to parse training moods:', error)
+            }
+          }
+
+          // トレーニング完了フラグをチェック
+          const trainingCompletedKey = `training_completed_${dateStr}`
+          const trainingCompletedValue = localStorage.getItem(trainingCompletedKey)
+          if (trainingCompletedValue === 'true') {
+            // トレーニング完了フラグを設定するため、ダミーの気分データを追加
+            localMoodLogs.push({
+              id: `local_training_completed_${checkUserId}_${dateStr}`,
+              mood: 3, // デフォルト気分
+              created_at: new Date().toISOString(),
+              source: 'training'
+            })
+          }
         }
       }
 
@@ -467,6 +501,26 @@ export default function LogPage() {
               dayData.breathingSessions.push({ duration: arr.duration });
             }
           } catch {}
+        }
+
+        // トレーニング完了フラグをチェック
+        const trainingCompletedKey = `training_completed_${dateStr}`
+        const trainingCompletedValue = localStorage.getItem(trainingCompletedKey)
+        if (trainingCompletedValue === 'true') {
+          if (!dataMap.has(dateStr)) {
+            dataMap.set(dateStr, {
+              date: dateStr,
+              moods: [],
+              latestMood: null,
+              averageMood: null,
+              gratitude: false,
+              hasPanicAttack: false,
+              breathingSessions: [],
+              trainingCompleted: false
+            })
+          }
+          const dayData = dataMap.get(dateStr)!;
+          dayData.trainingCompleted = true;
         }
       }
 
@@ -816,6 +870,7 @@ export default function LogPage() {
                     )}
                     {log.gratitude && <span className="text-[10px] sm:text-xs">📝</span>}
                     {log.hasPanicAttack && <span className="text-[10px] sm:text-xs">⚡️</span>}
+                    {log.trainingCompleted && <span className="text-[10px] sm:text-xs">🧘‍♀️</span>}
                   </div>
                 </h4>
                 

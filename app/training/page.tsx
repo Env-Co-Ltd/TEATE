@@ -100,6 +100,8 @@ export default function TrainingPage() {
     if (Object.keys(reflectionAnswers).length === reflectionQuestions.length) {
       stopBgm();
       setCurrentStep('mood');
+      // ページの一番上にスクロール
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
 
@@ -110,7 +112,7 @@ export default function TrainingPage() {
     // BGM音楽を確実に停止
     stopBgm();
     
-    const userId = localStorage.getItem('user_id') || 'anonymous'
+    const userId = localStorage.getItem('user_id') || localStorage.getItem('guestUserId') || 'anonymous'
     const today = getLocalDateString(new Date())
     const now = new Date().toISOString()
     const currentTime = new Date().toLocaleTimeString('ja-JP', { 
@@ -120,25 +122,21 @@ export default function TrainingPage() {
 
     // 1. 常にローカルストレージに保存する
     try {
-      // --- 気分ログの保存 ---
+      // --- 気分ログの保存（統一されたキー形式） ---
       if (finalMood && finalMood > 0) {
-        // トレーニングごとに個別保存（複数回のトレーニングに対応）
-        const trainingMoodKey = `training_moods_${today}`;
-        const existingTrainingMoods = JSON.parse(localStorage.getItem(trainingMoodKey) || '[]');
-        existingTrainingMoods.push({
-          mood: finalMood,
-        created_at: now,
-          time: currentTime,
-          source: 'training'
-        });
-        localStorage.setItem(trainingMoodKey, JSON.stringify(existingTrainingMoods));
+        const moodKey = `mood_${userId}_${today}`
+        const moodTimeKey = `mood_time_${userId}_${today}`
+        const moodSourceKey = `mood_source_${userId}_${today}`
+        
+        localStorage.setItem(moodKey, finalMood.toString())
+        localStorage.setItem(moodTimeKey, now)
+        localStorage.setItem(moodSourceKey, 'training')
       }
 
-      // --- 日記(Gratitude)の保存 ---
+      // --- 日記(Gratitude)の保存（統一されたキー形式） ---
       if (gratitudeText) {
         const diaryWithTime = `[${currentTime}] ${gratitudeText}`;
-        // 当日の記録のみ保存（重複を避けるため）
-        localStorage.setItem(`gratitude_${today}`, diaryWithTime);
+        localStorage.setItem(`gratitude_${userId}_${today}`, diaryWithTime);
       }
 
       // --- 呼吸トレーニング合計時間の保存 ---
@@ -155,6 +153,9 @@ export default function TrainingPage() {
       const existingSessions = JSON.parse(localStorage.getItem(breathingSessionKey) || '[]');
       existingSessions.push(breathingSession);
       localStorage.setItem(breathingSessionKey, JSON.stringify(existingSessions));
+
+      // --- トレーニング完了フラグを設定 ---
+      localStorage.setItem(`training_completed_${today}`, 'true');
 
       // 保存後にログ画面を即時リフレッシュ
       if (typeof window !== 'undefined') {
@@ -221,6 +222,8 @@ export default function TrainingPage() {
     
     setCurrentStep('complete')
     setTotalTime(0);
+    // ページの一番上にスクロール
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   const getMoodColor = (value: number) => {
@@ -383,6 +386,8 @@ export default function TrainingPage() {
               onClick={() => {
                 stopBgm();
                 setCurrentStep('reflection');
+                // ページの一番上にスクロール
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               className="w-1/2 bg-primary text-white px-8 py-3 rounded-full font-medium hover:bg-primary/80 transition-colors text-lg shadow-md mx-auto block"
       >
@@ -623,19 +628,17 @@ export default function TrainingPage() {
         </div>
       ))}
       
-      {Object.keys(reflectionAnswers).length === reflectionQuestions.length && (
-        <motion.button
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={handleReflectionComplete}
-          className="w-full bg-primary text-white py-3 rounded-full font-medium hover:bg-primary/80 transition-colors flex items-center justify-center space-x-2"
-        >
-          <span>{t('training.next')}</span>
-          <ChevronRight size={20} />
-        </motion.button>
-      )}
+      <motion.button
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        onClick={handleReflectionComplete}
+        className="w-full bg-primary text-white py-3 rounded-full font-medium hover:bg-primary/80 transition-colors flex items-center justify-center space-x-2"
+      >
+        <span>{t('training.next')}</span>
+        <ChevronRight size={20} />
+      </motion.button>
     </motion.div>
   )
 
