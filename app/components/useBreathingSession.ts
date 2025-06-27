@@ -32,7 +32,7 @@ export const useBreathingSession = (config: BreathingConfig) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
 
-      const beepResponse = await fetch('/beep-313342.mp3');
+      const beepResponse = await fetch('/sound/beep-313342.mp3');
       const beepArrayBuffer = await beepResponse.arrayBuffer();
       beepBuffer = await audioCtx.decodeAudioData(beepArrayBuffer);
 
