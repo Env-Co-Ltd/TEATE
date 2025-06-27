@@ -74,6 +74,7 @@ export default function ChatPage() {
   const messagesTopRef = useRef<HTMLDivElement>(null);
   const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const [isTTSPlaying, setIsTTSPlaying] = useState(false);
+  const prevMessagesLength = useRef<number>(0);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -92,9 +93,12 @@ export default function ChatPage() {
   }, [user, language])
 
   useEffect(() => {
-    console.log('スクロール位置調整')
-    scrollToBottom()
-  }, [messages])
+    // 新しいメッセージが追加されたときだけ下にスクロール
+    if (messages.length > prevMessagesLength.current) {
+      scrollToBottom();
+    }
+    prevMessagesLength.current = messages.length;
+  }, [messages]);
 
   // セッションIDを生成
   useEffect(() => {
@@ -265,11 +269,6 @@ export default function ChatPage() {
     console.log('チャットページ初期化:', { user, language, rabbitName })
   }, [user, language, rabbitName])
 
-  useEffect(() => {
-    console.log('スクロール位置調整')
-    scrollToBottom()
-  }, [messages])
-
   // メッセージをデータベースに保存する関数
   const saveMessageToDatabase = async (message: string, sender: 'user' | 'assistant') => {
     if (!user || !sessionId) {
@@ -376,19 +375,8 @@ export default function ChatPage() {
 
   // TTSで音声を再生する関数
   const playTTS = async (text: string) => {
-    // すでに再生中なら停止
-    if (isTTSPlaying) {
-      if (ttsAudioRef.current) {
-        ttsAudioRef.current.pause();
-        ttsAudioRef.current.currentTime = 0;
-        ttsAudioRef.current = null;
-      }
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-      setIsTTSPlaying(false);
-      return;
-    }
+    // すでに再生中なら何もしない
+    if (isTTSPlaying) return;
     // 再生前に必ず停止
     if (ttsAudioRef.current) {
       ttsAudioRef.current.pause();
@@ -574,11 +562,12 @@ export default function ChatPage() {
       <Header />
       <div className="flex flex-col min-h-screen bg-background">
         <main className="flex-1 flex flex-col">
-          <div className="flex-1 flex flex-col p-4 overflow-y-auto" style={{ paddingTop: '60px', paddingBottom: '100px' }}>
-            <div className="max-w-3xl w-full mx-auto space-y-6">
+          <div className="flex-1 flex flex-col p-4 overflow-y-auto " style={{ paddingBottom: '100px' }}>
+            <div className="max-w-3xl w-full">
               
               {/* メッセージ表示エリア */}
               <div ref={messagesTopRef} />
+              <div/>
               <div className="h-[40px] sm:h-[60px]" /> {/* ヘッダー分の余白（レスポンシブ） */}
               {messages.map((msg, index) => (
                 <div key={index} className={`flex items-end gap-2 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
