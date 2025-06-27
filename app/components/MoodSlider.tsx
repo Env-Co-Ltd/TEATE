@@ -33,9 +33,29 @@ export function MoodSlider({
   const [todayLogTime, setTodayLogTime] = useState<string | null>(null)
   const lastDateRef = useRef(getLocalDateString(new Date()));
 
+  // ユーザーIDを取得する関数（ゲストモード対応）
+  const getUserId = (): string => {
+    let userId = user?.id || localStorage.getItem('userId')
+    
+    // ゲストモードの場合、一意なIDを生成・保存
+    if (!userId) {
+      userId = localStorage.getItem('guestUserId')
+      if (!userId) {
+        userId = 'guest_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9)
+        localStorage.setItem('guestUserId', userId)
+        console.log('Generated new guest user ID:', userId)
+      }
+    }
+    
+    return userId
+  }
+
   useEffect(() => {
-    checkSupabaseConnection()
+    // 即座にローカルストレージから読み込み
     checkTodaysMoodLog()
+    
+    // その後Supabaseコネクションをチェック
+    checkSupabaseConnection()
     calculateWeeklyStats()
 
     const intervalId = setInterval(() => {
@@ -112,8 +132,7 @@ export function MoodSlider({
 
   const checkTodaysMoodLog = async () => {
     const today = getLocalDateString(new Date());
-    // Supabaseユーザーがログインしている場合は実際のユーザーIDを使用
-    const userId = user?.id || localStorage.getItem('userId') || 'anonymous'
+    const userId = getUserId()
 
     console.log('Checking today mood log:', { today, userId, isConnected })
 
@@ -121,7 +140,18 @@ export function MoodSlider({
     let logTime: string | null = null
     let todaysMood: number | null = null
 
-    // Supabaseから今日の「ホーム」のログをチェック
+    // まずローカルストレージから確認（即座に利用可能）
+    const homeMoodTime = localStorage.getItem(`mood_time_${userId}_${today}`)
+    const savedMood = localStorage.getItem(`mood_${userId}_${today}`);
+    console.log('Local storage check:', { homeMoodTime, savedMood, storageKey: `mood_${userId}_${today}` })
+    if (homeMoodTime && savedMood) {
+      todaysMood = parseInt(savedMood, 10);
+      logTime = homeMoodTime;
+      logged = true;
+      console.log('Found mood in localStorage:', { todaysMood, logTime })
+    }
+
+    // Supabaseから今日の記録をチェック（上書きの可能性）
     if (isConnected) {
       try {
         const { data } = await supabase.from('mood_logs').select('score, created_at').eq('user_id', userId).eq('date', today).limit(1)
@@ -130,25 +160,11 @@ export function MoodSlider({
           todaysMood = data[0].score
           logTime = data[0].created_at
           logged = true
-          console.log('Found mood in Supabase:', { todaysMood, logTime })
+          console.log('Found mood in Supabase (overriding localStorage):', { todaysMood, logTime })
         }
       } catch (error) {
         console.error('Supabase error checking home mood:', error)
-      }
-    }
-
-    // Supabaseに記録がなくても、ローカルストレージをチェック
-    if (!logged) {
-      const homeMoodTime = localStorage.getItem(`mood_time_${today}`)
-      const savedMood = localStorage.getItem(`mood_${today}`);
-      console.log('Local storage check:', { homeMoodTime, savedMood })
-      if (homeMoodTime) {
-        if (savedMood) {
-          todaysMood = parseInt(savedMood, 10);
-          logTime = homeMoodTime;
-          logged = true;
-          console.log('Found mood in localStorage:', { todaysMood, logTime })
-        }
+        // Supabaseエラーがあっても、ローカルストレージの結果を使用
       }
     }
 
@@ -168,34 +184,85 @@ export function MoodSlider({
   }
 
   const calculateWeeklyStats = async () => {
-    const userId = user?.id || localStorage.getItem('userId') || 'anonymous'
+    const userId = getUserId()
     const today = new Date()
     const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000)
 
+    let weeklyData: Array<{score: number, date: string}> = []
+
+    // まずローカルストレージから過去1週間のデータを取得
+    for (let i = 0; i < 7; i++) {
+      const checkDate = new Date(today.getTime() - i * 24 * 60 * 60 * 1000)
+      const dateStr = getLocalDateString(checkDate)
+      const savedMood = localStorage.getItem(`mood_${userId}_${dateStr}`)
+      if (savedMood) {
+        weeklyData.push({
+          score: parseInt(savedMood, 10),
+          date: dateStr
+        })
+      }
+    }
+    console.log('Local weekly data:', weeklyData, { userId, searchPattern: `mood_${userId}_*` })
+
+    // Supabaseに接続されている場合は、データを上書き/補完
     if (isConnected) {
       try {
         const { data } = await supabase.from('mood_logs').select('score, date').eq('user_id', userId).gte('date', getLocalDateString(weekAgo)).order('date', { ascending: false })
-
+        
         if (data && data.length > 0) {
-          const average = data.reduce((sum, log) => sum + log.score, 0) / data.length
-          setWeeklyAverage(Math.round(average * 10) / 10)
-
-          let currentStreak = 0
-          const sortedData = data.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-          for (let i = 0; i < sortedData.length; i++) {
-            const logDate = new Date(sortedData[i].date)
-            const expectedDate = new Date(today.getTime() - i * 24 * 60 * 60 * 1000)
-            if (logDate.toDateString() === expectedDate.toDateString()) {
-              currentStreak++
-            } else {
-              break
+          // Supabaseのデータでローカルデータを上書き/補完
+          const supabaseMap = new Map(data.map(item => [item.date, item]))
+          
+          // 既存のローカルデータをSupabaseデータで更新
+          weeklyData = weeklyData.map(localItem => {
+            const supabaseItem = supabaseMap.get(localItem.date)
+            return supabaseItem || localItem
+          })
+          
+          // Supabaseにあってローカルにないデータを追加
+          data.forEach(supabaseItem => {
+            if (!weeklyData.some(item => item.date === supabaseItem.date)) {
+              weeklyData.push(supabaseItem)
             }
-          }
-          setStreak(currentStreak)
+          })
+          
+          console.log('Combined weekly data (Supabase + Local):', weeklyData)
         }
       } catch (error) {
-        console.error('Error calculating weekly stats:', error)
+        console.error('Error fetching from Supabase, using local data only:', error)
       }
+    }
+
+    // 統計を計算
+    if (weeklyData.length > 0) {
+      const average = weeklyData.reduce((sum, log) => sum + log.score, 0) / weeklyData.length
+      setWeeklyAverage(Math.round(average * 10) / 10)
+
+      // 連続記録を計算
+      let currentStreak = 0
+      const sortedData = weeklyData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      
+      for (let i = 0; i < sortedData.length; i++) {
+        const logDate = new Date(sortedData[i].date)
+        const expectedDate = new Date(today.getTime() - i * 24 * 60 * 60 * 1000)
+        if (logDate.toDateString() === expectedDate.toDateString()) {
+          currentStreak++
+        } else {
+          break
+        }
+      }
+      setStreak(currentStreak)
+      
+      console.log('Calculated stats:', { 
+        average: Math.round(average * 10) / 10, 
+        streak: currentStreak,
+        dataCount: weeklyData.length 
+      })
+    } else {
+      // データがない場合は0にリセット
+      setWeeklyAverage(null)
+      setStreak(0)
+      console.log('No weekly data found, resetting stats')
     }
   }
 
@@ -212,7 +279,7 @@ export function MoodSlider({
     setIsLoading(true)
     const today = getLocalDateString(new Date());
     const now = new Date().toISOString()
-    const userId = user?.id || localStorage.getItem('userId') || 'anonymous'
+    const userId = getUserId()
 
     // 最初にSupabaseに重複がないかチェック
     if (isConnected) {
@@ -259,14 +326,14 @@ export function MoodSlider({
         window.dispatchEvent(new CustomEvent('refreshLogData'))
       } catch (error) {
         console.error('Error saving to Supabase, saving to localStorage:', error)
-        console.log('Saving mood to localStorage:', { today, mood, now })
-        localStorage.setItem(`mood_${today}`, mood.toString())
-        localStorage.setItem(`mood_time_${today}`, now)
-        localStorage.setItem(`mood_source_${today}`, 'home')
+        console.log('Saving mood to localStorage:', { today, mood, now, userId })
+        localStorage.setItem(`mood_${userId}_${today}`, mood.toString())
+        localStorage.setItem(`mood_time_${userId}_${today}`, now)
+        localStorage.setItem(`mood_source_${userId}_${today}`, 'home')
         console.log('localStorage save completed, verifying:', {
-          mood: localStorage.getItem(`mood_${today}`),
-          time: localStorage.getItem(`mood_time_${today}`),
-          source: localStorage.getItem(`mood_source_${today}`)
+          mood: localStorage.getItem(`mood_${userId}_${today}`),
+          time: localStorage.getItem(`mood_time_${userId}_${today}`),
+          source: localStorage.getItem(`mood_source_${userId}_${today}`)
         })
         setHasLoggedToday(true)
         setTodayLogTime(now)
@@ -275,14 +342,14 @@ export function MoodSlider({
       }
     } else {
       console.log('Supabase not connected, saving to localStorage')
-      console.log('Saving mood to localStorage:', { today, mood, now })
-      localStorage.setItem(`mood_${today}`, mood.toString())
-      localStorage.setItem(`mood_time_${today}`, now)
-      localStorage.setItem(`mood_source_${today}`, 'home')
+      console.log('Saving mood to localStorage:', { today, mood, now, userId })
+      localStorage.setItem(`mood_${userId}_${today}`, mood.toString())
+      localStorage.setItem(`mood_time_${userId}_${today}`, now)
+      localStorage.setItem(`mood_source_${userId}_${today}`, 'home')
       console.log('localStorage save completed, verifying:', {
-        mood: localStorage.getItem(`mood_${today}`),
-        time: localStorage.getItem(`mood_time_${today}`),
-        source: localStorage.getItem(`mood_source_${today}`)
+        mood: localStorage.getItem(`mood_${userId}_${today}`),
+        time: localStorage.getItem(`mood_time_${userId}_${today}`),
+        source: localStorage.getItem(`mood_source_${userId}_${today}`)
       })
       setHasLoggedToday(true)
       setTodayLogTime(now)
@@ -295,11 +362,13 @@ export function MoodSlider({
   const handleResetMood = async () => {
     if (!window.confirm(t('mood.reset_confirm') || '本日の記録をリセットしますか？')) return;
     const today = getLocalDateString(new Date());
-    const userId = user?.id || localStorage.getItem('userId') || 'anonymous';
+    const userId = getUserId()
+    
     // ローカルストレージから削除
-    localStorage.removeItem(`mood_${today}`);
-    localStorage.removeItem(`mood_time_${today}`);
-    localStorage.removeItem(`mood_source_${today}`);
+    localStorage.removeItem(`mood_${userId}_${today}`);
+    localStorage.removeItem(`mood_time_${userId}_${today}`);
+    localStorage.removeItem(`mood_source_${userId}_${today}`);
+    
     // Supabaseからも削除
     if (isConnected) {
       try {
@@ -347,6 +416,8 @@ export function MoodSlider({
     background: `linear-gradient(to right, ${sliderTrackColor} ${sliderPercentage}%, #e2e8f0 ${sliderPercentage}%)`,
     '--thumb-color': '#ffffff',
   } as React.CSSProperties
+
+
 
 
   return (
@@ -458,7 +529,7 @@ export function MoodSlider({
         </div>
       )}
 
-      {hasLoggedToday && todayLogTime && (
+      {hasLoggedToday && (
         <div className="mt-2 text-center">
           <p className="text-sm text-text/70">{t('home.logged_time')}</p>
           <div className="flex items-center justify-center gap-2">
@@ -467,7 +538,7 @@ export function MoodSlider({
                 hour: 'numeric',
                 minute: '2-digit',
                 hour12: true
-              }) : ''}
+              }) : t('home.logged_time')}
             </p>
             <button onClick={handleResetMood} className="text-red-500 hover:text-red-700 p-1">
               <Trash2 size={16} />
