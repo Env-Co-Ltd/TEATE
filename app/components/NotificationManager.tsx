@@ -30,7 +30,7 @@ interface Notification {
   isRead: boolean
 }
 
-export function NotificationManager() {
+export function NotificationManager({ open, onOpen, onClose }: { open?: boolean, onOpen?: () => void, onClose?: () => void } = {}) {
   const { t } = useLanguage()
   const { user } = useSupabase()
   const [isSupported, setIsSupported] = useState(false)
@@ -46,6 +46,22 @@ export function NotificationManager() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [showNotifications, setShowNotifications] = useState(false)
+
+  // 外部制御と同期
+  useEffect(() => {
+    if (typeof open === 'boolean') {
+      setShowNotifications(open)
+    }
+  }, [open])
+
+  const handleOpen = () => {
+    setShowNotifications(true)
+    if (onOpen) onOpen()
+  }
+  const handleClose = () => {
+    setShowNotifications(false)
+    if (onClose) onClose()
+  }
 
   // 通知権限を確認・要求
   useEffect(() => {
@@ -383,7 +399,6 @@ export function NotificationManager() {
           onClick={() => {
             if ('Notification' in window) {
               const currentPermission = Notification.permission;
-              
               if (currentPermission === 'denied') {
                 // モバイルでの詳細な案内
                 const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
@@ -407,10 +422,10 @@ export function NotificationManager() {
                 });
               } else if (currentPermission === 'granted') {
                 // 通知が許可されている場合は通知パネルを表示
-                setShowNotifications(!showNotifications);
+                showNotifications ? handleClose() : handleOpen();
               }
             } else {
-              setShowNotifications(!showNotifications);
+              showNotifications ? handleClose() : handleOpen();
             }
           }}
           className={`p-1.5 sm:p-2 rounded-full shadow-lg hover:bg-gray-50 transition-colors relative ${
@@ -429,7 +444,7 @@ export function NotificationManager() {
               <div className="flex items-center justify-between">
                 <h3 className="font-medium text-gray-900 text-xs sm:text-base">{t('notification.title')}</h3>
                 <button
-                  onClick={() => setShowNotifications(false)}
+                  onClick={handleClose}
                   className="text-gray-400 hover:text-gray-600"
                 >
                   <X className="w-3 h-3 sm:w-4 sm:h-4" />

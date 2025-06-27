@@ -105,7 +105,7 @@ export default function TrainingPage() {
     }
   }
 
-  const handleTrainingComplete = async () => {
+  const handleTrainingComplete = async (skipMood = false) => {
     // トレーニング完了時に呼吸セッションを停止
     stopBreathingSession();
     
@@ -123,7 +123,7 @@ export default function TrainingPage() {
     // 1. 常にローカルストレージに保存する
     try {
       // --- 気分ログの保存（統一されたキー形式） ---
-      if (finalMood && finalMood > 0) {
+      if (!skipMood && finalMood && finalMood > 0) {
         const moodKey = `mood_${userId}_${today}`
         const moodTimeKey = `mood_time_${userId}_${today}`
         const moodSourceKey = `mood_source_${userId}_${today}`
@@ -147,7 +147,7 @@ export default function TrainingPage() {
         created_at: now,
         user_id: userId,
         date: today,
-        activityType: (finalMood && finalMood > 0) ? 'training' : 'meditation'
+        activityType: (!skipMood && finalMood && finalMood > 0) ? 'training' : 'meditation'
       };
       // 既存のセッションがあれば合計
       const existingSessions = JSON.parse(localStorage.getItem(breathingSessionKey) || '[]');
@@ -184,17 +184,19 @@ export default function TrainingPage() {
         }
 
         // 気分ログを保存
-        const { error: moodError } = await supabase
-          .from('mood_logs')
-          .insert({
-            user_id: user.id,
-            score: finalMood,
-            date: today,
-            created_at: now,
-            source: 'training'
-          });
-        if (moodError) {
-          console.error('Error saving mood log:', moodError);
+        if (!skipMood && finalMood && finalMood > 0) {
+          const { error: moodError } = await supabase
+            .from('mood_logs')
+            .insert({
+              user_id: user.id,
+              score: finalMood,
+              date: today,
+              created_at: now,
+              source: 'training'
+            });
+          if (moodError) {
+            console.error('Error saving mood log:', moodError);
+          }
         }
 
         // 呼吸トレーニング合計時間の保存
@@ -397,7 +399,7 @@ export default function TrainingPage() {
             <div className="mt-2 text-center">
               <p className="text-xs text-gray-500 mb-2">{t('training.breathing_only_complete_guide')}</p>
               <button
-                onClick={handleTrainingComplete}
+                onClick={() => handleTrainingComplete(true)}
                 className="w-1/2 text-white px-8 py-3 rounded-full font-medium transition-all text-lg shadow-md mx-auto block"
                 style={{
                   backgroundColor: 'rgb(136, 166, 218)',
@@ -786,7 +788,7 @@ export default function TrainingPage() {
       <motion.button
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
-        onClick={handleTrainingComplete}
+        onClick={() => handleTrainingComplete(false)}
         className="w-full bg-primary text-white py-3 rounded-full font-medium hover:bg-primary/80 transition-colors"
       >
         次へ

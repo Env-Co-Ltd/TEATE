@@ -72,6 +72,8 @@ export default function ChatPage() {
   const recognitionRef = useRef<MySpeechRecognition | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesTopRef = useRef<HTMLDivElement>(null);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [isTTSPlaying, setIsTTSPlaying] = useState(false);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -374,8 +376,29 @@ export default function ChatPage() {
 
   // TTSで音声を再生する関数
   const playTTS = async (text: string) => {
-    if (!isSpeechSupported) return
-
+    // すでに再生中なら停止
+    if (isTTSPlaying) {
+      if (ttsAudioRef.current) {
+        ttsAudioRef.current.pause();
+        ttsAudioRef.current.currentTime = 0;
+        ttsAudioRef.current = null;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      setIsTTSPlaying(false);
+      return;
+    }
+    // 再生前に必ず停止
+    if (ttsAudioRef.current) {
+      ttsAudioRef.current.pause();
+      ttsAudioRef.current.currentTime = 0;
+      ttsAudioRef.current = null;
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsTTSPlaying(true);
     try {
       const response = await fetch('/api/openai', {
         method: 'POST',
@@ -387,11 +410,19 @@ export default function ChatPage() {
           rabbitName
         }),
       })
-
       if (response.ok) {
         const audioBlob = await response.blob()
         const audioUrl = URL.createObjectURL(audioBlob)
         const audio = new Audio(audioUrl)
+        ttsAudioRef.current = audio;
+        audio.onended = () => {
+          setIsTTSPlaying(false);
+          ttsAudioRef.current = null;
+        };
+        audio.onerror = () => {
+          setIsTTSPlaying(false);
+          ttsAudioRef.current = null;
+        };
         await audio.play()
       } else {
         // Fallback to browser speech synthesis
@@ -404,18 +435,38 @@ export default function ChatPage() {
           }
           utterance.rate = 0.9
           utterance.pitch = 1.1
+          utterance.onend = () => setIsTTSPlaying(false);
+          utterance.onerror = () => setIsTTSPlaying(false);
           speechSynthesis.speak(utterance)
         }
       }
     } catch (error) {
+      setIsTTSPlaying(false);
       console.error('TTS error:', error)
       // Fallback to browser speech synthesis
       if ('speechSynthesis' in window) {
         const utterance = new SpeechSynthesisUtterance(text)
+        utterance.onend = () => setIsTTSPlaying(false);
+        utterance.onerror = () => setIsTTSPlaying(false);
         speechSynthesis.speak(utterance)
       }
     }
   }
+
+  // 画面遷移時・アンマウント時にTTSを必ず停止
+  useEffect(() => {
+    return () => {
+      if (ttsAudioRef.current) {
+        ttsAudioRef.current.pause();
+        ttsAudioRef.current.currentTime = 0;
+        ttsAudioRef.current = null;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      setIsTTSPlaying(false);
+    };
+  }, []);
 
   const handleSendMessage = async () => {
     if (inputValue.trim() === '' || isLoading) return;
@@ -579,9 +630,9 @@ export default function ChatPage() {
                           <button 
                             onClick={() => playTTS(msg.textKey ? t(msg.textKey) : msg.text || '')}
                             className="flex-shrink-0 p-2 rounded-full bg-blue-100 hover:bg-blue-200 transition-colors text-blue-600"
-                            title={isPlaying && currentPlayingMessage === index ? '音声を停止' : '音声で再生'}
+                            title={isTTSPlaying ? '音声を停止' : '音声で再生'}
                           >
-                            {isPlaying && currentPlayingMessage === index ? (
+                            {isTTSPlaying ? (
                               <VolumeX size={16} />
                             ) : (
                               <Volume2 size={16} />

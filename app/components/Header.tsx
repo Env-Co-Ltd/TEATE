@@ -20,8 +20,7 @@ export function Header() {
   const { isConnected, user } = useSupabase()
   const { t, language, setLanguage } = useLanguage()
   const router = useRouter()
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const [isLanguageMenuOpen, setIsLanguageMenuOpen] = useState(false)
+  const [openMenu, setOpenMenu] = useState<null | 'user' | 'language'>(null)
   const [showInstallPrompt, setShowInstallPrompt] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
   const pathname = usePathname()
@@ -83,7 +82,11 @@ export function Header() {
 
   const handleLanguageChange = (newLanguage: Language) => {
     setLanguage(newLanguage)
-    setIsLanguageMenuOpen(false)
+    setOpenMenu(null)
+  }
+
+  const handleLanguageMenuToggle = () => {
+    setOpenMenu(openMenu === 'language' ? null : 'language');
   }
 
   return (
@@ -156,26 +159,23 @@ export function Header() {
               <Link href="/" className="flex items-center text-white p-2 rounded-l-md hover:bg-black/20 transition-colors" aria-label="ホーム">
                   <Home size={16} className="w-4 h-4 sm:w-7 sm:h-7" />
               </Link>
-
-              {/* Separator - モバイルとデスクトップ両方で表示 */}
               <div className="w-px h-5 bg-white/20 mx-1"></div>
-              
               {/* Language Dropdown */}
               <div className="relative">
                 <button
-                  onClick={() => setIsLanguageMenuOpen(!isLanguageMenuOpen)}
+                  onClick={handleLanguageMenuToggle}
                   className="flex items-center text-white bg-transparent border-none cursor-pointer p-2 rounded-r-md hover:bg-black/20 transition-colors"
                 >
                   <Globe size={16} className="w-4 h-4 sm:w-7 sm:h-7" />
                   <span className="ml-3 text-xs hidden sm:inline">{getCurrentLanguage().native}</span>
                   <ChevronDown size={12} className="ml-3 sm:w-5 sm:h-5"/>
                 </button>
-                {isLanguageMenuOpen && (
+                {openMenu === 'language' && (
                   <div className="absolute top-full right-0 mt-2 min-w-[140px] bg-[#3a4664] border border-[#2d3548] rounded-lg shadow-lg z-[110] max-h-[300px] overflow-y-auto">
                     {languages.map((lang) => (
                       <button
                         key={lang.code}
-                        onClick={() => handleLanguageChange(lang.code as Language)}
+                        onClick={() => { handleLanguageChange(lang.code as Language); setOpenMenu(null); }}
                         className={`block w-full px-3 py-2.5 text-left text-xs ${language === lang.code ? 'text-white bg-[#2d3548]' : 'text-gray-200 hover:bg-[#7e8eba] hover:text-white'}`}
                       >
                         {lang.native}
@@ -193,8 +193,8 @@ export function Header() {
 
           {/* 挨拶・ユーザー名・通知アイコンを横並びに */}
           <div className="flex items-center gap-1 sm:gap-2">
-            <UserMenu />
-            <NotificationManager />
+            <UserMenu open={openMenu === 'user'} onOpen={() => setOpenMenu('user')} onClose={() => setOpenMenu(null)} />
+            <NotificationManager open={openMenu === 'notification'} onOpen={() => setOpenMenu('notification')} onClose={() => setOpenMenu(null)} />
           </div>
         </div>
       </header>

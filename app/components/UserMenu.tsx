@@ -6,12 +6,19 @@ import { useSupabase } from '../providers/SupabaseProvider'
 import { useRouter } from 'next/navigation'
 import { User, ChevronDown, LogOut, Settings, UserCircle } from 'lucide-react'
 
-export function UserMenu() {
+export function UserMenu({ open, onOpen, onClose }: { open?: boolean, onOpen?: () => void, onClose?: () => void } = {}) {
   const { t } = useLanguage()
   const { supabase, user, isConnected } = useSupabase()
   const router = useRouter()
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false)
   const userDropdownRef = useRef<HTMLDivElement>(null)
+
+  // 外部制御と同期
+  useEffect(() => {
+    if (typeof open === 'boolean') {
+      setIsUserDropdownOpen(open)
+    }
+  }, [open])
 
   const handleLogin = () => {
     console.log('Login button clicked, navigating to /login')
@@ -70,10 +77,19 @@ export function UserMenu() {
     setIsUserDropdownOpen(false)
   }
 
+  const handleOpen = () => {
+    setIsUserDropdownOpen(true)
+    if (onOpen) onOpen()
+  }
+  const handleClose = () => {
+    setIsUserDropdownOpen(false)
+    if (onClose) onClose()
+  }
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (userDropdownRef.current && !userDropdownRef.current.contains(event.target as Node)) {
-        setIsUserDropdownOpen(false)
+        handleClose()
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -88,7 +104,7 @@ export function UserMenu() {
   return (
     <div className="relative" ref={userDropdownRef}>
       <button
-        onClick={() => setIsUserDropdownOpen(prev => !prev)}
+        onClick={() => isUserDropdownOpen ? handleClose() : handleOpen()}
         className="flex items-center text-white p-2 rounded-md hover:bg-black/20 transition-colors"
         aria-label={t('header.user_menu')}
       >
