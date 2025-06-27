@@ -13,6 +13,15 @@ export async function POST(request: NextRequest) {
     const { message, type, language, rabbitName } = await request.json()
 
     console.log('OpenAI API Request:', { message, type, language, rabbitName })
+    
+    // APIキーの状態をデバッグ
+    console.log('🔍 OpenAI API Key Status:', {
+      hasApiKey: !!process.env.OPENAI_API_KEY,
+      apiKeyLength: process.env.OPENAI_API_KEY?.length || 0,
+      apiKeyPrefix: process.env.OPENAI_API_KEY?.substring(0, 10) + '...',
+      isDummyKey: process.env.OPENAI_API_KEY === 'dummy-key-for-build',
+      environment: process.env.NODE_ENV
+    })
 
     // 実際のAPIキーがない場合はフォールバック応答を返す
     if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'dummy-key-for-build') {
@@ -323,6 +332,14 @@ Please respond in ${language || 'ja'}.`
 
   } catch (error) {
     console.error('OpenAI API error:', error)
+    console.error('🔍 Error Details:', {
+      name: error.name,
+      message: error.message,
+      code: error.code,
+      status: error.status,
+      type: error.type,
+      stack: error.stack?.split('\n').slice(0, 3)
+    })
     
     // JSON解析エラーの場合
     if (error instanceof SyntaxError) {
@@ -333,7 +350,12 @@ Please respond in ${language || 'ja'}.`
     }
     
     // OpenAI APIエラーの場合
-    if (error.code === 'invalid_api_key') {
+    if (error.code === 'invalid_api_key' || error.status === 401) {
+      console.error('🚨 OpenAI API Key Error:', {
+        code: error.code,
+        status: error.status,
+        message: error.message
+      })
       return NextResponse.json(
         { error: 'API key configuration error' },
         { status: 401 }
