@@ -71,9 +71,14 @@ export default function ChatPage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const recognitionRef = useRef<MySpeechRecognition | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesTopRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const scrollToTop = () => {
+    messagesTopRef.current?.scrollIntoView({ behavior: "auto" });
   };
 
   useEffect(() => {
@@ -491,6 +496,11 @@ export default function ChatPage() {
     }
   };
 
+  // チャット履歴や初期化時に一番上へスクロール
+  useEffect(() => {
+    scrollToTop();
+  }, [messages.length]);
+
   if (isLoadingHistory) {
     return (
       <div className="flex flex-col h-screen bg-gray-50">
@@ -514,6 +524,7 @@ export default function ChatPage() {
           <div className="max-w-3xl w-full mx-auto space-y-6">
             
             {/* メッセージ表示エリア */}
+            <div ref={messagesTopRef} />
             {messages.map((msg, index) => (
               <div key={index} className={`flex items-end gap-2 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
                 {msg.sender === 'assistant' && (
