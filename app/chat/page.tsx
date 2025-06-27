@@ -521,132 +521,132 @@ export default function ChatPage() {
   return (
     <>
       <Header />
-      <main className="flex flex-col h-screen bg-background relative">
-        
-        <div className="flex-1 flex flex-col p-4 overflow-y-auto" style={{ paddingTop: '60px', paddingBottom: '100px' }}>
-          <div className="max-w-3xl w-full mx-auto space-y-6">
-            
-            {/* メッセージ表示エリア */}
-            <div ref={messagesTopRef} />
-            <div className="h-[40px] sm:h-[60px]" /> {/* ヘッダー分の余白（レスポンシブ） */}
-            {messages.map((msg, index) => (
-              <div key={index} className={`flex items-end gap-2 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
-                {msg.sender === 'assistant' && (
-                  <div className="w-10 h-10 rounded-full bg-text flex items-center justify-center flex-shrink-0">
-                    <img src="/app_images/rabbit-chat.png" alt="assistant" className="w-9 h-9 object-cover" />
-                  </div>
-                )}
-                
-                <div 
-                  className={`px-4 py-2 rounded-2xl max-w-[70%] text-white ${msg.sender === 'user' ? 'rounded-br-none' : 'rounded-bl-none'} ${msg.isDangerous ? 'border-2 border-red-400 shadow-lg' : ''}`}
-                  style={{ 
-                    backgroundColor: msg.sender === 'user' ? 'rgb(58, 70, 100)' : msg.isDangerous ? '#fef2f2' : 'white',
-                    color: msg.sender === 'user' ? 'white' : msg.isDangerous ? '#dc2626' : 'rgb(58, 70, 100)',
-                    border: msg.sender === 'assistant' && !msg.isDangerous ? '1px solid #e5e7eb' : 'none'
-                  }}
-                >
-                  {msg.isTyping ? (
-                    <div className="flex items-center justify-center space-x-1">
-                      <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.3s]"></span>
-                      <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.15s]"></span>
-                      <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></span>
-                    </div>
-                  ) : (
-                    <div className="flex items-start gap-2">
-                      <div className="text-sm leading-relaxed flex-1">
-                        {msg.isDangerous ? (
-                          // 危険な内容の場合は改行を適切に表示
-                          <div className="space-y-2">
-                            {(msg.textKey ? t(msg.textKey) : msg.text || '').split('\n').map((line, lineIndex) => (
-                              <div key={lineIndex}>
-                                {line.startsWith('📞 **') ? (
-                                  <div className="font-semibold text-red-700 mt-2">{line}</div>
-                                ) : line.startsWith('⚠️') ? (
-                                  <div className="font-semibold text-red-800 mt-3 p-2 bg-red-100 rounded">{line}</div>
-                                ) : line.startsWith('🚨') ? (
-                                  <div className="font-bold text-red-800 text-lg">{line}</div>
-                                ) : (
-                                  <div>{line}</div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <p>{msg.textKey ? t(msg.textKey) : msg.text}</p>
-                        )}
-                      </div>
-                      {msg.sender === 'assistant' && (
-                        <button 
-                          onClick={() => playTTS(msg.textKey ? t(msg.textKey) : msg.text || '')}
-                          className="flex-shrink-0 p-2 rounded-full bg-blue-100 hover:bg-blue-200 transition-colors text-blue-600"
-                          title={isPlaying && currentPlayingMessage === index ? '音声を停止' : '音声で再生'}
-                        >
-                          {isPlaying && currentPlayingMessage === index ? (
-                            <VolumeX size={16} />
-                          ) : (
-                            <Volume2 size={16} />
-                          )}
-                        </button>
-                      )}
+      <div className="flex flex-col min-h-screen bg-background">
+        <main className="flex-1 flex flex-col">
+          <div className="flex-1 flex flex-col p-4 overflow-y-auto" style={{ paddingTop: '60px', paddingBottom: '100px' }}>
+            <div className="max-w-3xl w-full mx-auto space-y-6">
+              
+              {/* メッセージ表示エリア */}
+              <div ref={messagesTopRef} />
+              <div className="h-[40px] sm:h-[60px]" /> {/* ヘッダー分の余白（レスポンシブ） */}
+              {messages.map((msg, index) => (
+                <div key={index} className={`flex items-end gap-2 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
+                  {msg.sender === 'assistant' && (
+                    <div className="w-10 h-10 rounded-full bg-text flex items-center justify-center flex-shrink-0">
+                      <img src="/app_images/rabbit-chat.png" alt="assistant" className="w-9 h-9 object-cover" />
                     </div>
                   )}
-                </div>
-
-                {msg.sender === 'user' && (
-                  <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-white flex-shrink-0 self-start">
-                    <User size={20} />
+                  
+                  <div 
+                    className={`px-4 py-2 rounded-2xl max-w-[70%] text-white ${msg.sender === 'user' ? 'rounded-br-none' : 'rounded-bl-none'} ${msg.isDangerous ? 'border-2 border-red-400 shadow-lg' : ''}`}
+                    style={{ 
+                      backgroundColor: msg.sender === 'user' ? 'rgb(58, 70, 100)' : msg.isDangerous ? '#fef2f2' : 'white',
+                      color: msg.sender === 'user' ? 'white' : msg.isDangerous ? '#dc2626' : 'rgb(58, 70, 100)',
+                      border: msg.sender === 'assistant' && !msg.isDangerous ? '1px solid #e5e7eb' : 'none'
+                    }}
+                  >
+                    {msg.isTyping ? (
+                      <div className="flex items-center justify-center space-x-1">
+                        <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.3s]"></span>
+                        <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.15s]"></span>
+                        <span className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></span>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-2">
+                        <div className="text-sm leading-relaxed flex-1">
+                          {msg.isDangerous ? (
+                            // 危険な内容の場合は改行を適切に表示
+                            <div className="space-y-2">
+                              {(msg.textKey ? t(msg.textKey) : msg.text || '').split('\n').map((line, lineIndex) => (
+                                <div key={lineIndex}>
+                                  {line.startsWith('📞 **') ? (
+                                    <div className="font-semibold text-red-700 mt-2">{line}</div>
+                                  ) : line.startsWith('⚠️') ? (
+                                    <div className="font-semibold text-red-800 mt-3 p-2 bg-red-100 rounded">{line}</div>
+                                  ) : line.startsWith('🚨') ? (
+                                    <div className="font-bold text-red-800 text-lg">{line}</div>
+                                  ) : (
+                                    <div>{line}</div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p>{msg.textKey ? t(msg.textKey) : msg.text}</p>
+                          )}
+                        </div>
+                        {msg.sender === 'assistant' && (
+                          <button 
+                            onClick={() => playTTS(msg.textKey ? t(msg.textKey) : msg.text || '')}
+                            className="flex-shrink-0 p-2 rounded-full bg-blue-100 hover:bg-blue-200 transition-colors text-blue-600"
+                            title={isPlaying && currentPlayingMessage === index ? '音声を停止' : '音声で再生'}
+                          >
+                            {isPlaying && currentPlayingMessage === index ? (
+                              <VolumeX size={16} />
+                            ) : (
+                              <Volume2 size={16} />
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                )}
-                <span className="text-xs text-gray-400 self-end">{msg.timestamp}</span>
-              </div>
-            ))}
-            <div ref={messagesEndRef} />
-          </div>
-        </div>
-      </main>
 
-      {/* フッター */}
-      <footer className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t border-border-color">
-        <div className="max-w-3xl mx-auto flex items-center space-x-2 sm:space-x-4">
-          <button
-            onClick={() => setShowHistoryModal(true)}
-            className="p-2 text-text/70 hover:text-primary transition-colors"
-          >
-            <History size={20} />
-          </button>
-          <input
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyPress={handleKeyPress}
-            placeholder={t('chat.placeholder')}
-            className="flex-1 w-full px-4 py-2 text-xs sm:text-sm text-gray-800 bg-gray-100 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-400 placeholder:text-xs sm:placeholder:text-sm"
-            disabled={isLoading}
-          />
-          {isSpeechSupported && (
-            <button 
-              onClick={toggleSpeechRecognition}
-              className={`p-2 rounded-full transition-colors ${
-                isListening 
-                  ? 'bg-red-500 text-white' 
-                  : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
-              }`}
-              title={isListening ? '音声認識を停止' : '音声で入力'}
-              disabled={isLoading}
+                  {msg.sender === 'user' && (
+                    <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center text-white flex-shrink-0 self-start">
+                      <User size={20} />
+                    </div>
+                  )}
+                  <span className="text-xs text-gray-400 self-end">{msg.timestamp}</span>
+                </div>
+              ))}
+              <div ref={messagesEndRef} />
+            </div>
+          </div>
+        </main>
+        {/* フッター */}
+        <footer className="relative mt-auto p-4 bg-background border-t border-border-color">
+          <div className="max-w-3xl mx-auto flex items-center space-x-2 sm:space-x-4">
+            <button
+              onClick={() => setShowHistoryModal(true)}
+              className="p-2 text-text/70 hover:text-primary transition-colors"
             >
-              {isListening ? <MicOff size={20} /> : <Mic size={20} />}
+              <History size={20} />
             </button>
-          )}
-          <button
-            onClick={handleSendMessage}
-            className="p-2 rounded-full text-white transition-colors disabled:opacity-50"
-            style={{ backgroundColor: 'rgb(58, 70, 100)' }}
-            disabled={!inputValue.trim() || isLoading}
-          >
-            <Send size={20} />
-          </button>
-        </div>
-      </footer>
+            <input
+              type="text"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              onKeyPress={handleKeyPress}
+              placeholder={t('chat.placeholder')}
+              className="flex-1 w-full px-4 py-2 text-xs sm:text-sm text-gray-800 bg-gray-100 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-400 placeholder:text-xs sm:placeholder:text-sm"
+              disabled={isLoading}
+            />
+            {isSpeechSupported && (
+              <button 
+                onClick={toggleSpeechRecognition}
+                className={`p-2 rounded-full transition-colors ${
+                  isListening 
+                    ? 'bg-red-500 text-white' 
+                    : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                }`}
+                title={isListening ? '音声認識を停止' : '音声で入力'}
+                disabled={isLoading}
+              >
+                {isListening ? <MicOff size={20} /> : <Mic size={20} />}
+              </button>
+            )}
+            <button
+              onClick={handleSendMessage}
+              className="p-2 rounded-full text-white transition-colors disabled:opacity-50"
+              style={{ backgroundColor: 'rgb(58, 70, 100)' }}
+              disabled={!inputValue.trim() || isLoading}
+            >
+              <Send size={20} />
+            </button>
+          </div>
+        </footer>
+      </div>
 
       {/* 履歴モーダル */}
       {showHistoryModal && (
