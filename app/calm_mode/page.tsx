@@ -92,9 +92,9 @@ export default function CalmModePage() {
 
   const [audioElements, setAudioElements] = useState<AudioElements>({});
 
-  const getCountVolume = useCallback(() => {
+  const getCountVolume = () => {
     return countSoundLevel === 0 ? 0 : 0.8;
-  }, [countSoundLevel]);
+  };
 
   // カウント音レベルを切り替え（0:ミュート, 1:オン）
   const toggleCountSoundLevel = () => {
@@ -135,8 +135,8 @@ export default function CalmModePage() {
     // Web Audio APIの音量を更新
     if (beepGain) {
       beepGain.gain.value = newVolume;
-      }
-  }, [getCountVolume]);
+    }
+  }, [countSoundLevel]);
 
   // Web Audio APIでbeep音再生
   const playBeepWebAudio = () => {
@@ -148,9 +148,6 @@ export default function CalmModePage() {
     if (audioCtx.state === 'suspended') {
       audioCtx.resume();
     }
-    
-    const volume = getCountVolume();
-    beepGain.gain.value = volume;
     
     const src = audioCtx.createBufferSource();
     src.buffer = beepBuffer;
@@ -219,7 +216,7 @@ export default function CalmModePage() {
       });
       activeBeepSources.current = [];
     }
-  }, [getCountVolume]);
+  }, [countSoundLevel]);
 
   // runAccurateAnimation内でフェーズ切り替え時のみbeep音を鳴らす
   const runAccurateAnimation = () => {
