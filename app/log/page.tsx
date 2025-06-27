@@ -286,7 +286,7 @@ export default function LogPage() {
               id: item.id,
               mood: item.score || item.mood, // scoreまたはmoodフィールドを使用
               created_at: item.created_at,
-              source: 'home' // デフォルトでhomeとして扱う
+              source: item.source || 'home' // sourceカラムを取得、nullの場合は'home'をデフォルト
             }))
             console.log('Converted Supabase mood logs:', moodLogs.length, 'first item:', moodLogs[0])
           }
@@ -305,7 +305,7 @@ export default function LogPage() {
       const allPanicLogs = [...localPanicLogs, ...supabasePanicLogs]
       const allBreathingSessions = [...supabaseBreathingSessions]
 
-      // 重複データを除去（最新のデータを優先）
+      // 重複データを除去（日付＋sourceごとに最新のデータを優先）
       const deduplicatedMoodLogs = deduplicateMoodLogs(allMoodLogs)
       const deduplicatedGratitudeLogs = deduplicateGratitudeLogs(allGratitudeLogs)
 
@@ -858,20 +858,22 @@ export default function LogPage() {
       </motion.div>
     )
 
-  // 気分ログの重複を除去（最新のデータを優先）
+  // 気分ログの重複を除去（日付＋sourceごとに最新のデータを優先）
   const deduplicateMoodLogs = (logs: MoodLog[]): MoodLog[] => {
-    const dateMap = new Map<string, MoodLog>()
+    const map = new Map<string, MoodLog>()
     
     logs.forEach(log => {
       const date = getLocalDateString(log.created_at)
-      const existing = dateMap.get(date)
+      const source = log.source || 'home'
+      const key = `${date}_${source}`
+      const existing = map.get(key)
       
       if (!existing || new Date(log.created_at) > new Date(existing.created_at)) {
-        dateMap.set(date, log)
+        map.set(key, log)
       }
     })
     
-    return Array.from(dateMap.values())
+    return Array.from(map.values())
   }
 
   // 感謝ログの重複を除去（最新のデータを優先）
