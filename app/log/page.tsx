@@ -305,33 +305,37 @@ export default function LogPage() {
       const allPanicLogs = [...localPanicLogs, ...supabasePanicLogs]
       const allBreathingSessions = [...supabaseBreathingSessions]
 
+      // 重複データを除去（最新のデータを優先）
+      const deduplicatedMoodLogs = deduplicateMoodLogs(allMoodLogs)
+      const deduplicatedGratitudeLogs = deduplicateGratitudeLogs(allGratitudeLogs)
+
       console.log('Data integration summary:', {
         supabaseMoods: moodLogs.length,
         localMoods: localMoodLogs.length,
         totalMoods: allMoodLogs.length,
+        deduplicatedMoods: deduplicatedMoodLogs.length,
         supabaseGratitude: gratitudeLogs.length,
         localGratitude: localGratitudeLogs.length,
         totalGratitude: allGratitudeLogs.length,
+        deduplicatedGratitude: deduplicatedGratitudeLogs.length,
         supabasePanic: supabasePanicLogs.length,
         localPanic: localPanicLogs.length,
         totalPanic: allPanicLogs.length
       })
-      console.log('Sample mood log:', allMoodLogs[0])
-      if (allMoodLogs.length > 1) {
-        console.log('Second mood log:', allMoodLogs[1])
-      }
+      console.log('Sample mood log:', deduplicatedMoodLogs[0])
+      console.log('Second mood log:', deduplicatedMoodLogs[1])
 
       // データマップを作成
       const dataMap = new Map<string, LogData>()
 
       // 気分データを処理
       let processedMoodCount = 0;
-      allMoodLogs.forEach((log: MoodLog) => {
+      deduplicatedMoodLogs.forEach((log: MoodLog) => {
         const date = getLocalDateString(log.created_at);
         if (processedMoodCount < 5) {  // 最初の5件のみログ出力
-          console.log('Processing mood log for date:', date, 'mood:', log.mood, 'source:', log.source)
+          console.log(`Processing mood log for date: ${date} mood: ${log.mood} source: ${log.source}`);
+          processedMoodCount++;
         }
-        processedMoodCount++;
         
         if (!dataMap.has(date)) {
           dataMap.set(date, {
@@ -348,15 +352,15 @@ export default function LogPage() {
         const dayData = dataMap.get(date)!
         dayData.moods.push({
           score: log.mood,
-          time: new Date(log.created_at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
+          time: new Date(log.created_at).toLocaleTimeString(getLocaleString(language), { hour: '2-digit', minute: '2-digit' }),
           source: log.source || 'home'
         })
       })
       
-      console.log('Processed', processedMoodCount, 'mood logs into', dataMap.size, 'unique dates')
+      console.log(`Processed ${deduplicatedMoodLogs.length} mood logs into ${dataMap.size} unique dates`)
 
       // 感謝データを処理
-      allGratitudeLogs.forEach((log: GratitudeLog) => {
+      deduplicatedGratitudeLogs.forEach((log: GratitudeLog) => {
         const date = getLocalDateString(log.created_at);
         if (!dataMap.has(date)) {
           dataMap.set(date, {
@@ -853,6 +857,38 @@ export default function LogPage() {
     </div>
       </motion.div>
     )
+
+  // 気分ログの重複を除去（最新のデータを優先）
+  const deduplicateMoodLogs = (logs: MoodLog[]): MoodLog[] => {
+    const dateMap = new Map<string, MoodLog>()
+    
+    logs.forEach(log => {
+      const date = getLocalDateString(log.created_at)
+      const existing = dateMap.get(date)
+      
+      if (!existing || new Date(log.created_at) > new Date(existing.created_at)) {
+        dateMap.set(date, log)
+      }
+    })
+    
+    return Array.from(dateMap.values())
+  }
+
+  // 感謝ログの重複を除去（最新のデータを優先）
+  const deduplicateGratitudeLogs = (logs: GratitudeLog[]): GratitudeLog[] => {
+    const dateMap = new Map<string, GratitudeLog>()
+    
+    logs.forEach(log => {
+      const date = getLocalDateString(log.created_at)
+      const existing = dateMap.get(date)
+      
+      if (!existing || new Date(log.created_at) > new Date(existing.created_at)) {
+        dateMap.set(date, log)
+      }
+    })
+    
+    return Array.from(dateMap.values())
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-secondary/20">
