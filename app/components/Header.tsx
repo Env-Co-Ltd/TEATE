@@ -20,7 +20,7 @@ export function Header() {
   const { isConnected, user } = useSupabase()
   const { t, language, setLanguage } = useLanguage()
   const router = useRouter()
-  const [openMenu, setOpenMenu] = useState<null | 'user' | 'language'>(null)
+  const [openMenu, setOpenMenu] = useState<null | 'user' | 'language' | 'notification'>(null)
   const [showInstallPrompt, setShowInstallPrompt] = useState(false)
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
   const pathname = usePathname()
@@ -59,6 +59,8 @@ export function Header() {
     }
   }, [])
 
+
+
   const handleInstallClick = async () => {
     if (deferredPrompt) {
       deferredPrompt.prompt()
@@ -86,7 +88,7 @@ export function Header() {
   }
 
   const handleLanguageMenuToggle = () => {
-    setOpenMenu(openMenu === 'language' ? null : 'language');
+    setOpenMenu(openMenu === 'language' ? null : 'language')
   }
 
   return (
@@ -161,7 +163,7 @@ export function Header() {
               </Link>
               <div className="w-px h-5 bg-white/20 mx-1"></div>
               {/* Language Dropdown */}
-              <div className="relative">
+              <div className="relative language-dropdown" onClick={(e) => e.stopPropagation()}>
                 <button
                   onClick={handleLanguageMenuToggle}
                   className="flex items-center text-white bg-transparent border-none cursor-pointer p-2 rounded-r-md hover:bg-black/20 transition-colors"
@@ -175,14 +177,19 @@ export function Header() {
                     {languages.map((lang) => (
                       <button
                         key={lang.code}
-                        onClick={() => { handleLanguageChange(lang.code as Language); setOpenMenu(null); }}
-                        className={`block w-full px-3 py-2.5 text-left text-xs ${language === lang.code ? 'text-white bg-[#2d3548]' : 'text-gray-200 hover:bg-[#7e8eba] hover:text-white'}`}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          handleLanguageChange(lang.code as Language)
+                        }}
+                        className={`block w-full px-3 py-2.5 text-left text-xs cursor-pointer ${language === lang.code ? 'text-white bg-[#2d3548]' : 'text-gray-200 hover:bg-[#7e8eba] hover:text-white'}`}
                       >
                         {lang.native}
                       </button>
                     ))}
                   </div>
                 )}
+
               </div>
               {/* PC時のみ表示する設定ボタン */}
               <Link href="/settings" className="hidden sm:inline-flex items-center ml-2 p-2 rounded-md hover:bg-black/20 transition-colors">
@@ -193,8 +200,24 @@ export function Header() {
 
           {/* 挨拶・ユーザー名・通知アイコンを横並びに */}
           <div className="flex items-center gap-1 sm:gap-2">
-            <UserMenu open={openMenu === 'user'} onOpen={() => setOpenMenu('user')} onClose={() => setOpenMenu(null)} />
-            <NotificationManager open={openMenu === 'notification'} onOpen={() => setOpenMenu('notification')} onClose={() => setOpenMenu(null)} />
+            <UserMenu 
+              open={openMenu === 'user'} 
+              onOpen={() => setOpenMenu('user')} 
+              onClose={() => {
+                if (openMenu === 'user') {
+                  setOpenMenu(null)
+                }
+              }} 
+            />
+            <NotificationManager 
+              open={openMenu === 'notification'} 
+              onOpen={() => setOpenMenu('notification')} 
+              onClose={() => {
+                if (openMenu === 'notification') {
+                  setOpenMenu(null)
+                }
+              }} 
+            />
           </div>
         </div>
       </header>

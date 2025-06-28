@@ -4254,7 +4254,6 @@ export function LanguageProvider({ children }: { children?: React.ReactNode }) {
     setLanguage(lang);
     if (typeof window !== 'undefined') {
       localStorage.setItem('preferred_language', lang);
-      console.log('Language changed to:', lang);
     }
   };
 
