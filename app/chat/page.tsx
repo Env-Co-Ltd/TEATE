@@ -563,7 +563,7 @@ export default function ChatPage() {
   return (
     <div className="flex flex-col h-screen bg-background">
       <Header />
-      <main className="flex-1 min-h-0 flex flex-col">
+      <main className="flex-1 min-h-0 flex flex-col relative z-0">
         <div className="flex-1 overflow-y-auto">
           <div className="w-full pl-2 pr-2 space-y-3 py-4 pb-4">
             {/* メッセージ表示エリア */}
@@ -698,7 +698,7 @@ export default function ChatPage() {
 
         {/* 履歴モーダル */}
         {showHistoryModal && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[120] p-4">
             <div className="bg-white rounded-2xl p-6 max-w-md w-full max-h-96 overflow-y-auto">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-medium text-text">{t('chat.history.title')}</h3>
