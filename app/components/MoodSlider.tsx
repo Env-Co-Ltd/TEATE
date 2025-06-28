@@ -58,6 +58,8 @@ export function MoodSlider({
     checkSupabaseConnection()
     calculateWeeklyStats()
 
+
+
     const intervalId = setInterval(() => {
       const todayStr = getLocalDateString(new Date());
       if (todayStr !== lastDateRef.current) {
@@ -341,13 +343,11 @@ export function MoodSlider({
     >
       <div className="flex justify-center mb-4 sm:mb-6">
         <motion.div
-          className="relative px-1 sm:px-4 py-2 sm:py-4 rounded-3xl w-full max-w-3xl flex items-center gap-2 sm:gap-4"
+          className="relative px-4 sm:px-6 lg:px-8 py-3 sm:py-4 lg:py-6 rounded-3xl w-full max-w-4xl lg:max-w-5xl flex items-center gap-3 sm:gap-4 lg:gap-6"
           style={{
             background: `radial-gradient(circle, ${getMoodColor(mood)}1A 0%, ${getMoodColor(mood)}0D 50%, transparent 100%)`,
             border: `1px solid ${getMoodColor(mood)}40`,
-            justifyContent: 'center',
-            paddingLeft: '8%',
-            paddingRight: '8%'
+            justifyContent: 'center'
           }}
         >
           <motion.div
@@ -359,11 +359,11 @@ export function MoodSlider({
           >
             {getMoodEmoji(mood)}
           </motion.div>
-          <div className="flex-1 min-w-0 flex flex-col items-center gap-2">
-            <span className="text-xs font-semibold whitespace-nowrap" style={{ color: getMoodColor(mood) }}>
+          <div className="flex-1 min-w-0 flex flex-col items-center gap-2 lg:gap-3">
+            <span className="text-sm sm:text-base lg:text-lg font-semibold whitespace-nowrap" style={{ color: getMoodColor(mood) }}>
               {getMoodText(mood)}
             </span>
-            <div className="flex justify-center w-full">
+            <div className="flex justify-center w-full max-w-none">
               <input
                 id="mood-slider"
                 type="range"
@@ -373,7 +373,7 @@ export function MoodSlider({
                 value={mood}
                 onChange={(e) => handleMoodChange(parseInt(e.target.value))}
                 disabled={hasLoggedToday}
-                className="h-2 sm:h-4 rounded-lg appearance-none cursor-pointer mood-slider w-28 sm:w-[98%] custom-mood-thumb-pc mx-auto"
+                className="h-2 sm:h-4 rounded-lg appearance-none cursor-pointer mood-slider mx-auto w-full max-w-xs sm:max-w-sm md:max-w-md lg:max-w-lg xl:max-w-xl"
                 style={sliderStyle}
               />
             </div>

@@ -716,21 +716,19 @@ export default function TrainingPage() {
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="space-y-6 max-w-[1200px] mx-auto"
+      className="space-y-6 w-4/5 mx-auto"
     >
       <h2 className="text-xl font-medium text-text text-center mb-6">
         {t('training.mood_title')}
       </h2>
       {/* 気分スライダー */}
-      <div className="glass-effect rounded-2xl p-6 max-w-[1200px] w-full mx-auto">
+      <div className="glass-effect rounded-2xl p-6 w-4/5 mx-auto">
         <div className="flex justify-center mb-4">
-          <div className="relative px-4 py-4 rounded-3xl w-full flex items-center gap-4"
+          <div className="relative px-6 sm:px-8 lg:px-12 py-4 lg:py-6 rounded-3xl w-full flex items-center gap-4 lg:gap-6"
             style={{
               background: `radial-gradient(circle, ${getMoodColor(finalMood)}1A 0%, ${getMoodColor(finalMood)}0D 50%, transparent 100%)`,
               border: `1px solid ${getMoodColor(finalMood)}40`,
-              justifyContent: 'center',
-              paddingLeft: '8%',
-              paddingRight: '8%'
+              justifyContent: 'center'
             }}
           >
             <motion.div
@@ -753,7 +751,7 @@ export default function TrainingPage() {
           max="5"
           value={finalMood}
           onChange={(e) => setFinalMood(parseInt(e.target.value))}
-                  className="mood-slider w-full mx-auto"
+                  className="mood-slider w-full max-w-xs sm:max-w-sm md:max-w-md lg:max-w-lg xl:max-w-xl mx-auto"
           style={{ '--mood-color': getMoodColor(finalMood) } as React.CSSProperties}
         />
         </div>
