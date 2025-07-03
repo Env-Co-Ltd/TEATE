@@ -271,43 +271,28 @@ export function SupabaseProvider({ children }: { children?: React.ReactNode }) {
       const userName = localStorage.getItem('userName') || '';
       const rabbitName = localStorage.getItem('rabbitName') || 'ぴょん';
       
-      // 既存のプロファイルを確認
-      const { data: existingProfile } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .eq('user_id', userId)
-        .single();
-      
-      if (existingProfile) {
-        // プロファイルが存在する場合は更新
-        const { error } = await supabase
-          .from('user_profiles')
-          .update({
-            user_name: userName,
-            rabbit_name: rabbitName
-          })
-          .eq('user_id', userId);
+      // ローカルストレージに名前がある場合のみ同期
+      if (userName || rabbitName !== 'ぴょん') {
+        console.log('Syncing local user profile:', { userName, rabbitName });
         
-        if (error) {
-          console.error('Error updating user profile:', error);
-        } else {
-          console.log('User profile updated successfully');
-        }
-      } else {
-        // プロファイルが存在しない場合は作成
+        // upsertを使用してより確実に更新
         const { error } = await supabase
           .from('user_profiles')
-          .insert({
+          .upsert({
             user_id: userId,
             user_name: userName,
             rabbit_name: rabbitName
+          }, {
+            onConflict: 'user_id'
           });
         
         if (error) {
-          console.error('Error creating user profile:', error);
+          console.error('Error syncing user profile:', error);
         } else {
-          console.log('User profile created successfully');
+          console.log('User profile synced successfully with local data');
         }
+      } else {
+        console.log('No local user profile data to sync');
       }
     } catch (error) {
       console.error('Error syncing user profile:', error);

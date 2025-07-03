@@ -128,8 +128,12 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
 
   // テスト用の通知送信関数
   const sendTestNotification = () => {
+    // 最新の言語設定で通知テキストを取得
     const title = t('notification.bedtime.title')
     const message = t('notification.bedtime.message')
+    
+    console.log('Sending test notification with current language:', { title, message })
+    
     sendNotification(title, {
       body: message,
       icon: '/icon-192x192.png',
@@ -276,8 +280,12 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
       
       // お昼の通知（設定時間の1時間前）
       if (notificationsEnabled && hour === (lunchTime - 1) && minute === 0) {
+        // 最新の言語設定で通知テキストを取得
         const title = t('notification.lunch.title')
         const message = t('notification.lunch.message')
+        
+        console.log('Sending lunch notification with current language:', { title, message, hour, minute })
+        
         sendNotification(title, {
           body: message,
           icon: '/icon-192x192.png',
@@ -289,11 +297,11 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
       
       // 寝る時間の通知（設定時間の1時間前）
       if (notificationsEnabled && hour === (bedtimeTime - 1) && minute === 0) {
+        // 最新の言語設定で通知テキストを取得
         const title = t('notification.bedtime.title')
         const message = t('notification.bedtime.message')
         
-        // デバッグログ
-        console.log('Sending bedtime notification:', { title, message, hour, minute })
+        console.log('Sending bedtime notification with current language:', { title, message, hour, minute })
         
         sendNotification(title, {
           body: message,
@@ -346,8 +354,12 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
       if (timeUntilNotification > 0) {
         const timeoutId = setTimeout(() => {
           if ('Notification' in window && Notification.permission === 'granted') {
+            // 通知送信時に最新の言語設定を取得
             const title = t('notification.bedtime.title')
             const message = t('notification.bedtime.message')
+            
+            console.log('Sending scheduled bedtime notification with current language:', { title, message })
+            
             sendNotification(title, {
               body: message,
               icon: '/icon-192x192.png',

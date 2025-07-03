@@ -23,7 +23,7 @@ export default function PrivacyPage() {
           
           <div className="prose prose-lg max-w-none text-text">
             <p className="text-sm text-gray-600 mb-6">
-              {t('privacy.last_updated')}: 2024年1月17日
+              {t('privacy.last_updated')}: 2025年6月30日
             </p>
 
             <section className="mb-8">
