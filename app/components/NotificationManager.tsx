@@ -147,21 +147,17 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
   function getNotificationText(type: NotificationType, t: (key: string) => string) {
     switch (type) {
       case 'bedtime':
+      case 'gratitude':
         return {
           title: t('notification.bedtime.title'),
           message: t('notification.bedtime.message'),
         };
       case 'lunch':
-        return {
-          title: t('notification.lunch.title'),
-          message: t('notification.lunch.message'),
-        };
       case 'mood':
         return {
           title: t('notification.lunch.title'),
           message: t('notification.lunch.message'),
         };
-      // 必要に応じて他のタイプも追加
       default:
         return { title: '', message: '' };
     }
