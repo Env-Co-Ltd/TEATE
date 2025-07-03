@@ -21,13 +21,13 @@ declare global {
   }
 }
 
+// Notification型を修正
+type NotificationType = 'mood' | 'training' | 'chat' | 'gratitude' | 'bedtime' | 'lunch';
 interface Notification {
-  id: string
-  title: string
-  message: string
-  type: 'mood' | 'training' | 'chat' | 'gratitude'
-  timestamp: Date
-  isRead: boolean
+  id: string;
+  type: NotificationType;
+  timestamp: Date;
+  isRead: boolean;
 }
 
 export function NotificationManager({ open, onOpen, onClose }: { open?: boolean, onOpen?: () => void, onClose?: () => void } = {}) {
@@ -140,46 +140,59 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
       badge: '/icon-192x192.png',
       tag: 'teate-notification'
     })
-    addLocalNotification(title, message, 'gratitude')
+    addLocalNotification('bedtime')
+  }
+
+  // 通知テキストをtypeから取得する関数
+  function getNotificationText(type: NotificationType, t: (key: string) => string) {
+    switch (type) {
+      case 'bedtime':
+        return {
+          title: t('notification.bedtime.title'),
+          message: t('notification.bedtime.message'),
+        };
+      case 'lunch':
+        return {
+          title: t('notification.lunch.title'),
+          message: t('notification.lunch.message'),
+        };
+      case 'mood':
+        return {
+          title: t('notification.lunch.title'),
+          message: t('notification.lunch.message'),
+        };
+      // 必要に応じて他のタイプも追加
+      default:
+        return { title: '', message: '' };
+    }
   }
 
   // ローカル通知を追加
-  const addLocalNotification = (title: string, message: string, type: Notification['type']) => {
+  const addLocalNotification = (type: NotificationType) => {
     const newNotification: Notification = {
       id: Date.now().toString(),
-      title,
-      message,
       type,
       timestamp: new Date(),
-      isRead: false
-    }
-    
-    setNotifications(prev => [newNotification, ...prev])
-    
-    // ローカルストレージに保存
+      isRead: false,
+    };
+    setNotifications(prev => [newNotification, ...prev]);
     try {
-      const storedData = localStorage.getItem('notifications')
-      let storedNotifications: Notification[] = []
-      
+      const storedData = localStorage.getItem('notifications');
+      let storedNotifications: Notification[] = [];
       if (storedData) {
-        const parsed = JSON.parse(storedData)
-        // 配列であることを確認
+        const parsed = JSON.parse(storedData);
         if (Array.isArray(parsed)) {
-          storedNotifications = parsed
+          storedNotifications = parsed;
         } else {
-          console.warn('Stored notifications is not an array, resetting to empty array')
-          storedNotifications = []
+          storedNotifications = [];
         }
       }
-      
-      storedNotifications.unshift(newNotification)
-      localStorage.setItem('notifications', JSON.stringify(storedNotifications.slice(0, 50))) // 最新50件まで
+      storedNotifications.unshift(newNotification);
+      localStorage.setItem('notifications', JSON.stringify(storedNotifications.slice(0, 50)));
     } catch (error) {
-      console.error('Error saving notification to localStorage:', error)
-      // エラーが発生した場合は新しい配列で保存
-      localStorage.setItem('notifications', JSON.stringify([newNotification]))
+      localStorage.setItem('notifications', JSON.stringify([newNotification]));
     }
-  }
+  };
 
   // 通知を既読にする
   const markAsRead = (id: string) => {
@@ -229,36 +242,31 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
     }
   }
 
-  // 通知を読み込み
+  // 通知を読み込み（初回マウント時に古いデータをクリア）
   useEffect(() => {
     try {
-      const storedData = localStorage.getItem('notifications')
-      let validNotifications: Notification[] = []
-      
+      const storedData = localStorage.getItem('notifications');
+      let validNotifications: Notification[] = [];
       if (storedData) {
-        const parsed = JSON.parse(storedData)
-        
-        // 配列であることを確認し、timestampをDateオブジェクトに変換
-        if (Array.isArray(parsed)) {
+        const parsed = JSON.parse(storedData);
+        // 新しい型かどうか判定
+        if (Array.isArray(parsed) && parsed.every(n => n.type && n.timestamp)) {
           validNotifications = parsed.map((notification: any) => ({
             ...notification,
             timestamp: new Date(notification.timestamp),
-            isRead: Boolean(notification.isRead)
-          }))
+            isRead: Boolean(notification.isRead),
+          }));
         } else {
-          console.warn('Stored notifications is not an array, resetting to empty array')
-          localStorage.removeItem('notifications')
+          // 古いデータはクリア
+          localStorage.removeItem('notifications');
         }
       }
-      
-      setNotifications(validNotifications)
+      setNotifications(validNotifications);
     } catch (error) {
-      console.error('Failed to load notifications:', error)
-      setNotifications([])
-      // 破損したデータをクリア
-      localStorage.removeItem('notifications')
+      setNotifications([]);
+      localStorage.removeItem('notifications');
     }
-  }, [])
+  }, []);
 
   // 定期的な通知チェック
   useEffect(() => {
@@ -292,7 +300,7 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
           badge: '/icon-192x192.png',
           tag: 'teate-notification'
         })
-        addLocalNotification(title, message, 'mood')
+        addLocalNotification('lunch')
       }
       
       // 寝る時間の通知（設定時間の1時間前）
@@ -309,7 +317,7 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
           badge: '/icon-192x192.png',
           tag: 'teate-notification'
         })
-        addLocalNotification(title, message, 'gratitude')
+        addLocalNotification('bedtime')
       }
     }
 
@@ -366,7 +374,7 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
               badge: '/icon-192x192.png',
               tag: 'teate-notification'
             })
-            addLocalNotification(title, message, 'gratitude')
+            addLocalNotification('bedtime')
             
             // 次の日の通知もスケジュール
             scheduleBedtimeNotification()
@@ -470,48 +478,51 @@ export function NotificationManager({ open, onOpen, onClose }: { open?: boolean,
                   <p className="text-xs sm:text-sm">{t('notification.no_notifications')}</p>
                 </div>
               ) : (
-                notifications.map(notification => (
-                  <div
-                    key={notification.id}
-                    className={`p-2 sm:p-3 rounded-lg mb-2 cursor-pointer transition-colors ${
-                      notification.isRead 
-                        ? 'bg-gray-50 hover:bg-gray-100' 
-                        : 'bg-blue-50 hover:bg-blue-100'
-                    }`}
-                    onClick={() => markAsRead(notification.id)}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <h4 className={`font-medium text-xs sm:text-sm ${
-                          notification.isRead ? 'text-gray-700' : 'text-blue-900'
-                        }`}>
-                          {notification.title}
-                        </h4>
-                        <p className={`text-[10px] sm:text-xs mt-1 ${
-                          notification.isRead ? 'text-gray-500' : 'text-blue-700'
-                        }`}>
-                          {notification.message}
-                        </p>
-                        <p className="text-[10px] sm:text-xs text-gray-400 mt-2">
-                          {notification.timestamp.toLocaleTimeString([], { 
-                            hour: 'numeric', 
-                            minute: '2-digit',
-                            hour12: true
-                          })}
-                        </p>
+                notifications.map(notification => {
+                  const { title, message } = getNotificationText(notification.type, t);
+                  return (
+                    <div
+                      key={notification.id}
+                      className={`p-2 sm:p-3 rounded-lg mb-2 cursor-pointer transition-colors ${
+                        notification.isRead 
+                          ? 'bg-gray-50 hover:bg-gray-100' 
+                          : 'bg-blue-50 hover:bg-blue-100'
+                      }`}
+                      onClick={() => markAsRead(notification.id)}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <h4 className={`font-medium text-xs sm:text-sm ${
+                            notification.isRead ? 'text-gray-700' : 'text-blue-900'
+                          }`}>
+                            {title}
+                          </h4>
+                          <p className={`text-[10px] sm:text-xs mt-1 ${
+                            notification.isRead ? 'text-gray-500' : 'text-blue-700'
+                          }`}>
+                            {message}
+                          </p>
+                          <p className="text-[10px] sm:text-xs text-gray-400 mt-2">
+                            {notification.timestamp.toLocaleTimeString([], { 
+                              hour: 'numeric', 
+                              minute: '2-digit',
+                              hour12: true
+                            })}
+                          </p>
+                        </div>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            removeNotification(notification.id)
+                          }}
+                          className="text-gray-400 hover:text-gray-600 ml-2"
+                        >
+                          <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                        </button>
                       </div>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          removeNotification(notification.id)
-                        }}
-                        className="text-gray-400 hover:text-gray-600 ml-2"
-                      >
-                        <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                      </button>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
