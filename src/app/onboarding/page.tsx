@@ -1,0 +1,279 @@
+'use client'
+
+import React, { useState, useEffect, useCallback } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { useRouter } from 'next/navigation'
+import { useLanguage, Language } from '../../providers/LanguageProvider'
+import { ArrowRight } from 'lucide-react'
+
+interface NameInputFormProps {
+  title: string;
+  description: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  buttonText: string;
+  placeholder: string;
+  maxLength: number;
+  t: (key: string) => string;
+}
+
+const NameInputForm: React.FC<NameInputFormProps> = ({ title, description, value, onChange, onSubmit, buttonText, placeholder, maxLength, t }) => (
+  <motion.div key={title} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
+    className="w-full flex justify-center items-center px-4">
+    <form onSubmit={onSubmit} className="w-full max-w-sm">
+      <div className="glass-effect p-8 rounded-2xl shadow-xl text-center">
+        <h1 className="text-2xl font-bold text-text mb-3">{title}</h1>
+        <p className="text-sm text-text/80 mb-6">{description}</p>
+        <input
+          type="text"
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          maxLength={maxLength}
+          className="w-full px-4 py-3 mb-4 text-center text-text bg-white/80 rounded-xl border-none focus:ring-2 focus:ring-white/80 outline-none"
+        />
+        <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+          <button
+            type="submit"
+            disabled={!value.trim()}
+            className="w-full px-6 py-3 bg-slate-600 text-white font-semibold rounded-xl shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span>{buttonText}</span>
+            <ArrowRight size={18} />
+          </button>
+        </motion.div>
+        <p className="text-xs text-gray-500 mt-4">{t('onboarding.can_change_later')}</p>
+      </div>
+    </form>
+  </motion.div>
+);
+
+interface Subtitle {
+  id: number
+  startTime: number
+  endTime: number
+  text: string
+}
+
+type OnboardingStep = 'language' | 'video' | 'rabbit-name' | 'user-name'
+
+export default function OnboardingPage() {
+  const router = useRouter()
+  const { t, language, setLanguage, getSupportedLanguages, getLanguageLabel } = useLanguage()
+
+  const [step, setStep] = useState<OnboardingStep>('language')
+  const [subtitles, setSubtitles] = useState<Subtitle[]>([])
+  const [currentCaption, setCurrentCaption] = useState('')
+  const [videoNode, setVideoNode] = useState<HTMLVideoElement | null>(null)
+  const [rabbitName, setRabbitName] = useState('')
+  const [userName, setUserName] = useState('')
+  const [videoSrc] = useState(`/opening.mp4?t=${new Date().getTime()}`)
+  const [isMobile, setIsMobile] = useState(false)
+
+  const videoRef = useCallback((node: HTMLVideoElement) => {
+    if (node !== null) {
+      setVideoNode(node)
+    }
+  }, [])
+
+  useEffect(() => {
+    const checkIsMobile = () => setIsMobile(window.innerWidth < 640)
+    checkIsMobile()
+    window.addEventListener('resize', checkIsMobile)
+    return () => window.removeEventListener('resize', checkIsMobile)
+  }, [])
+
+  useEffect(() => {
+    if (step === 'rabbit-name') {
+      const existingRabbitName = localStorage.getItem('rabbitName')
+      if (existingRabbitName) setRabbitName(existingRabbitName)
+    } else if (step === 'user-name') {
+      const existingUserName = localStorage.getItem('userName')
+      if (existingUserName) setUserName(existingUserName)
+    }
+  }, [step])
+
+  const parseSRT = (srtContent: string): Subtitle[] => {
+    const blocks = srtContent.trim().replace(/\r/g, '').split('\n\n')
+    return blocks.map(block => {
+      const lines = block.split('\n')
+      if (lines.length < 2) return null
+
+      const id = parseInt(lines[0], 10)
+      const timeLine = lines[1]
+      const text = lines.slice(2).join('<br/>')
+
+      const timeMatch = timeLine.match(/(\d{2}):(\d{2}):(\d{2}),(\d{3}) --> (\d{2}):(\d{2}):(\d{2}),(\d{3})/)
+      if (!timeMatch) return null
+
+      const timeToMs = (h: string, m: string, s: string, ms: string) =>
+        parseInt(h, 10) * 3600000 + parseInt(m, 10) * 60000 + parseInt(s, 10) * 1000 + parseInt(ms, 10)
+
+      const startTime = timeToMs(timeMatch[1], timeMatch[2], timeMatch[3], timeMatch[4])
+      const endTime = timeToMs(timeMatch[5], timeMatch[6], timeMatch[7], timeMatch[8])
+
+      return { id, startTime, endTime, text }
+    }).filter((sub): sub is Subtitle => sub !== null)
+  }
+
+  useEffect(() => {
+    if (step !== 'video' || !language) return
+
+    const getSubtitleFile = (lang: Language): string => {
+      const subtitleMap: Record<Language, string> = {
+        'en': '/opening_en.srt', 'ja': '/opening_ja.srt', 'zh': '/opening_zh.srt',
+        'ko': '/opening_ko.srt', 'es': '/opening_es.srt', 'fr': '/opening_fr.srt',
+        'de': '/opening_de.srt', 'hi': '/opening_hi.srt', 'ar': '/opening_ar.srt',
+      };
+      return subtitleMap[lang] || '/opening_en.srt';
+    }
+
+    const loadSubtitles = async () => {
+      try {
+        const subtitleFile = getSubtitleFile(language)
+        const response = await fetch(subtitleFile)
+        if (!response.ok) throw new Error(`Subtitle file not found for language: ${language}`);
+        const srtContent = await response.text()
+        const parsed = parseSRT(srtContent)
+        setSubtitles(parsed)
+      } catch (error) {
+        console.error('Error loading subtitles:', error)
+        setSubtitles([])
+      }
+    }
+    loadSubtitles()
+  }, [step, language])
+
+  useEffect(() => {
+    if (!videoNode || subtitles.length === 0) return
+
+    const updateCaption = () => {
+      const currentTime = videoNode.currentTime * 1000
+      const activeSubtitle = subtitles.find(
+        (s) => currentTime >= s.startTime && currentTime <= s.endTime
+      )
+      setCurrentCaption(activeSubtitle?.text || '')
+    }
+
+    videoNode.addEventListener('timeupdate', updateCaption)
+    return () => videoNode.removeEventListener('timeupdate', updateCaption)
+  }, [subtitles, videoNode])
+
+  const handleLanguageSelect = (lang: Language) => {
+    setLanguage(lang)
+    setStep('video') // Skip user-check and go straight to video
+  }
+
+  const handleVideoEnd = () => {
+    setStep('rabbit-name')
+  }
+
+  const handleRabbitNameSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (rabbitName.trim()) {
+      localStorage.setItem('rabbitName', rabbitName.trim())
+      setStep('user-name')
+    }
+  }
+
+  const handleUserNameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (userName.trim()) {
+      localStorage.setItem('userName', userName.trim())
+      localStorage.setItem('onboarding_completed', 'true')
+
+      // Local first: just redirect to home
+      setTimeout(() => {
+        window.location.href = '/'
+      }, 100)
+    }
+  }
+
+  const renderLanguageSelection = () => (
+    <motion.div key="language-select" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="flex flex-col items-center justify-center min-h-screen p-4">
+      <div className="w-full max-w-sm">
+        <div className="glass-effect p-8 rounded-2xl shadow-xl text-center">
+          <h1 className="text-2xl font-bold mb-6 text-gray-700">{t('onboarding.select_language')}</h1>
+          <div className="flex flex-col space-y-3">
+            {getSupportedLanguages().map((lang) => (
+              <motion.button key={lang} onClick={() => handleLanguageSelect(lang as Language)}
+                className="w-full px-4 py-3 bg-white/50 text-gray-800 font-semibold rounded-xl shadow-sm hover:bg-white/80 focus:outline-none focus:ring-2 focus:ring-white/50 transition-all duration-200 ease-in-out transform hover:scale-105"
+                whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                {getLanguageLabel(lang as Language)}
+              </motion.button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  )
+
+  const renderVideo = () => (
+    <motion.div key="video" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
+      className="w-full h-full flex items-center justify-center">
+      <div className="relative w-full h-full sm:max-h-96 sm:aspect-video max-w-2xl lg:max-w-xl">
+        <video ref={videoRef} src={videoSrc} autoPlay playsInline onEnded={handleVideoEnd}
+          className="w-full h-full object-contain sm:rounded-lg sm:shadow-2xl" />
+        {currentCaption && (
+          <div className="absolute left-0 right-0 px-2 sm:px-4 pointer-events-none text-center"
+            style={{ bottom: isMobile ? '100px' : '20px' }}>
+            <div className="bg-black/70 text-white text-center text-xs sm:text-sm md:text-base px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg inline-block"
+              dangerouslySetInnerHTML={{ __html: currentCaption }} />
+          </div>
+        )}
+      </div>
+    </motion.div>
+  )
+
+  const renderRabbitNameStep = () => (
+    <NameInputForm
+      title={t('onboarding.rabbit_name_title')}
+      description={t('onboarding.rabbit_intro')}
+      value={rabbitName}
+      onChange={(e) => setRabbitName(e.target.value)}
+      onSubmit={handleRabbitNameSubmit}
+      buttonText={t('next')}
+      placeholder={t('onboarding.name_placeholder')}
+      maxLength={20}
+      t={t}
+    />
+  );
+
+  const renderUserNameStep = () => (
+    <NameInputForm
+      title={t('onboarding.user_name_title')}
+      description={t('onboarding.user_intro')}
+      value={userName}
+      onChange={(e) => setUserName(e.target.value)}
+      onSubmit={handleUserNameSubmit}
+      buttonText={t('complete')}
+      placeholder={t('onboarding.name_placeholder')}
+      maxLength={30}
+      t={t}
+    />
+  );
+
+  const renderStep = () => {
+    switch (step) {
+      case 'language': return renderLanguageSelection()
+      case 'video': return renderVideo()
+      case 'rabbit-name': return renderRabbitNameStep()
+      case 'user-name': return renderUserNameStep()
+      default: return null
+    }
+  }
+
+  const backgroundUrl = step === 'video'
+    ? (isMobile ? "url('/app_images/mobile-bg.png')" : "url('/app_images/bg.png')")
+    : "url('/app_images/opening.png')";
+
+  return (
+    <div className="min-h-screen w-full flex items-center justify-center bg-cover bg-center transition-all duration-500" style={{ backgroundImage: backgroundUrl }}>
+      <AnimatePresence mode="wait">
+        {renderStep()}
+      </AnimatePresence>
+    </div>
+  )
+}

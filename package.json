@@ -1,6 +1,6 @@
 {
   "name": "teate-wellness-app",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "TE・A・TE - ウェルネス・メンタルヘルス支援PWAアプリ",
   "keywords": [
@@ -15,8 +15,8 @@
   "author": "TE・A・TE Team",
   "license": "MIT",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "next lint",
     "type-check": "tsc --noEmit",
@@ -29,37 +29,38 @@
     "hackathon:demo": "npm run dev"
   },
   "dependencies": {
-    "@supabase/auth-helpers-nextjs": "^0.10.0",
-    "@supabase/ssr": "^0.6.1",
-    "@supabase/supabase-js": "^2.38.4",
+    "clsx": "^2.1.0",
     "date-fns": "^4.1.0",
+    "dexie": "^4.0.1",
+    "dexie-react-hooks": "^1.1.7",
     "framer-motion": "^10.16.16",
     "lucide-react": "^0.294.0",
-    "next": "14.2.30",
-    "next-pwa": "^5.6.0",
+    "next": "latest",
     "openai": "^4.104.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
+    "react": "latest",
+    "react-dom": "latest",
     "react-hot-toast": "^2.4.1",
     "recharts": "^2.8.0",
+    "tailwind-merge": "^2.2.1",
     "tunnel-agent": "^0.6.0",
-    "workbox-webpack-plugin": "^7.0.0"
+    "workbox-webpack-plugin": "^7.0.0",
+    "zod": "^3.22.4"
   },
   "devDependencies": {
-    "@types/node": "^20.9.4",
-    "@types/react": "^18.3.23",
-    "@types/react-dom": "^18.3.7",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
     "autoprefixer": "^10.4.16",
-    "eslint": "^8.54.0",
-    "eslint-config-next": "14.2.30",
+    "eslint": "latest",
+    "eslint-config-next": "latest",
     "postcss": "^8.4.31",
     "tailwindcss": "^3.3.5",
     "tailwindcss-animate": "^1.0.7",
-    "typescript": "^5.2.2"
+    "typescript": "latest"
   },
   "engines": {
-    "node": ">=18.0.0",
-    "npm": ">=8.0.0"
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
   },
   "repository": {
     "type": "git",
